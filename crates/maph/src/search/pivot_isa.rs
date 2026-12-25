@@ -113,6 +113,12 @@ impl Rows {
         let rank = rref_integer(&mut work, &mut dens, verts.len(), self.width, &mut pivots);
         (rank, work, dens, pivots)
     }
+
+    /// The homogeneous rank of a vertex subset — the ridge and face contracts
+    /// stated numerically, for callers that check geometry themselves.
+    pub fn rank_of(&self, verts: &[usize]) -> usize {
+        self.subset_rank(verts).0
+    }
 }
 
 /// A face of the scenario's polytope: a vertex subset whose homogeneous rank is
@@ -165,6 +171,77 @@ impl<'p> Face<'p> {
     /// The rows the face lives in.
     pub fn rows(&self) -> &'p Rows {
         self.rows
+    }
+
+    /// Candidate ridge vertex sets, by bounded vertex drops: every **closed**
+    /// subset of the face with the ridge's rank — each raw drop is extended
+    /// with every face vertex lying in its affine span, so a proposal is the
+    /// maximal rank-`(width-2)` vertex set it spans, and deduplicated as such.
+    /// These are **proposals, not certified faces** — a rank-`(width-2)`
+    /// subset can span a hyperplane that cuts the polytope's interior. A
+    /// proposal becomes a crossing only when [`execute_pivot`] lands on a
+    /// certified hull facet that shares it, and the landing is what certifies
+    /// the ridge retroactively: the shared face of two hull facets at the
+    /// ridge's rank is a face of both, hence a ridge of the polytope.
+    ///
+    /// A simplex facet needs `max_drop = 1` and finds every ridge this way.
+    /// The wider rungs' template facets are not simplices, and their ridges
+    /// drop more vertices — the honest bound is whatever the measurement says,
+    /// with the ADM's recursive descent (which gift-wraps the facet as its own
+    /// polytope) as the general tool when the drops run past the cap.
+    pub fn ridge_candidates(&self, max_drop: usize) -> Vec<Vec<usize>> {
+        let rows = self.rows();
+        let face = self.verts();
+        let mut seen: std::collections::HashSet<Vec<usize>> = std::collections::HashSet::new();
+        let mut out: Vec<Vec<usize>> = Vec::new();
+        for k in 1..=max_drop.min(face.len().saturating_sub(1)) {
+            // each combination of k dropped positions, in index order
+            let mut drop: Vec<usize> = (0..k).collect();
+            loop {
+                let candidate: Vec<usize> = face
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !drop.contains(i))
+                    .map(|(_, &v)| v)
+                    .collect();
+                if rows.rank_of(&candidate) == rows.width - 2 {
+                    // close within the face: every face vertex in the
+                    // candidate's affine span belongs to the same maximal
+                    // rank-`(width-2)` set, and only the closed set can be a
+                    // face — every vertex outside it is genuinely off the
+                    // hyperplane, which is what the moving direction needs
+                    let mut closed = candidate.clone();
+                    for &u in face {
+                        if !closed.contains(&u) {
+                            let mut with = closed.clone();
+                            with.push(u);
+                            if rows.rank_of(&with) == rows.width - 2 {
+                                closed = with;
+                            }
+                        }
+                    }
+                    if seen.insert(closed.clone()) {
+                        out.push(closed);
+                    }
+                }
+                // seek the next combination; the loop exits on the last one
+                let mut next = false;
+                for j in (0..k).rev() {
+                    if drop[j] < face.len() - (k - j) {
+                        drop[j] += 1;
+                        for l in j + 1..k {
+                            drop[l] = drop[l - 1] + 1;
+                        }
+                        next = true;
+                        break;
+                    }
+                }
+                if !next {
+                    break;
+                }
+            }
+        }
+        out
     }
 }
 
@@ -474,14 +551,16 @@ pub fn execute_pivot<'p>(face: &Face<'p>, ridge: &Ridge<'_, 'p>) -> Result<Pivot
         return Err("the swing degenerated".to_string());
     }
     // the receipt: the ridge survives into the neighbour — the swing vanishes on
-    // it by construction, and the landing is certified by the same rule as the
-    // seed
+    // it by construction — and the landing is certified by the same rules as
+    // the seed: rank first, then its own exposing direction, so an interior
+    // cut's zero-set is refused here rather than passed off as a facet
     for &v in ridge.verts() {
         if !verts.contains(&v) {
             return Err("the ridge did not survive the swing".to_string());
         }
     }
     let neighbour = Face::certify(rows, verts)?;
+    FaceDir::certify(&neighbour)?;
     Ok(PivotTrace {
         h,
         u,
