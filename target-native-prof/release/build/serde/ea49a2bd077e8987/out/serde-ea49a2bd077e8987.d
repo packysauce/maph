@@ -1,0 +1,14 @@
+/Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/ea49a2bd077e8987/out/serde-ea49a2bd077e8987.d: /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/a87935fcae677e42/out/private.rs
+
+/Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/ea49a2bd077e8987/out/libserde-ea49a2bd077e8987.rlib: /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/a87935fcae677e42/out/private.rs
+
+/Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/ea49a2bd077e8987/out/libserde-ea49a2bd077e8987.rmeta: /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/a87935fcae677e42/out/private.rs
+
+/Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs:
+/Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs:
+/Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs:
+/Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs:
+/Users/packy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs:
+/Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/a87935fcae677e42/out/private.rs:
+
+# env-dep:OUT_DIR=/Users/packy/src/maph.worktrees/adm-port/target-native-prof/release/build/serde/a87935fcae677e42/out

@@ -72,7 +72,9 @@ pub fn gale(
                     \x20 ns     --scenario <sa,oa,sb,ob> [--ray-cap N]      exact No-Signaling vertices\n\
                     \x20 audit  --checkpoint <ckpt> [--ridges-dir <dir>]    exact pairwise conservation audit\n\
                     \x20 adm    --checkpoint <ckpt> --class <1-based>       recursive ADM closure [--leaf-k N]\n\
-                    \x20 census --checkpoint <ckpt>                        the structural census: containment, bands, trits";
+                    \x20 census --checkpoint <ckpt>                        the structural census: containment, bands, trits\n\
+                    \x20 walk   --scenario <sa,oa,sb,ob> [--out <ckpt>]    exact facet classes of the local polytope\n\
+                    \x20 probe  --scenario <sa,oa,sb,ob> [--ray-cap N]     count-only feasibility probe (no ray materialisation)";
         if json {
             println!(
                 "{}",
@@ -378,6 +380,157 @@ pub fn gale(
                     audit.mismatches, audit.total_bad_swings
                 ))
             }
+        }
+        "group" => {
+            // finish a walk from a dumped mask file: the grouping half as
+            // its own process, never sharing a heap with the DD's ray pool
+            let scen = scenario
+                .as_deref()
+                .ok_or_else(|| "`maph gale group` requires --scenario <sa,oa,sb,ob>".to_string())?;
+            let dump = out_path
+                .as_deref()
+                .ok_or_else(|| "`maph gale group` requires --out <masks file>".to_string())?;
+            let parts: Vec<usize> = scen
+                .split(',')
+                .map(|x| {
+                    x.trim()
+                        .parse::<usize>()
+                        .map_err(|e| format!("--scenario part `{x}`: {e}"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            if parts.len() != 4 {
+                return Err(format!("--scenario expects <sa,oa,sb,ob>, got `{scen}`"));
+            }
+            let supports = maph::search::gale_dd::read_support_masks(Path::new(dump))?;
+            let report = maph::search::gale_dd::group_classes(
+                parts[0], parts[1], parts[2], parts[3], &supports,
+            )?;
+            if let Some(out) = checkpoint.as_deref() {
+                maph::search::gale_dd::write_checkpoint(
+                    Path::new(out),
+                    report.scenario,
+                    &report.rays,
+                    &report.masks,
+                )?;
+            }
+            if json {
+                let classes: Vec<_> = report
+                    .classes
+                    .iter()
+                    .map(|c| serde_json::json!({ "class": c.id, "m": c.m, "orbit": c.orbit }))
+                    .collect();
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "group",
+                            "scenario": report.scenario,
+                            "group_order": report.group_order,
+                            "vertices": report.vertices,
+                            "affine_dim": report.affine_dim,
+                            "facets": report.facets,
+                            "class_count": report.classes.len(),
+                            "classes": classes,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale group: scenario {},{},{},{}: {} masks grouped into {} classes, \
+                     {} facets, |G| = {}, {:.1}s",
+                    parts[0],
+                    parts[1],
+                    parts[2],
+                    parts[3],
+                    supports.len(),
+                    report.classes.len(),
+                    report.facets,
+                    report.group_order,
+                    report.elapsed_s,
+                );
+                for c in &report.classes {
+                    println!("  Class #{:<2}: m={:<3} orbit={}", c.id, c.m, c.orbit);
+                }
+                if let Some(out) = checkpoint.as_deref() {
+                    println!("  checkpoint written: {out}");
+                }
+            }
+            Ok(())
+        }
+        "probe" => {
+            let scen = scenario
+                .as_deref()
+                .ok_or_else(|| "`maph gale probe` requires --scenario <sa,oa,sb,ob>".to_string())?;
+            let parts: Vec<usize> = scen
+                .split(',')
+                .map(|x| {
+                    x.trim()
+                        .parse::<usize>()
+                        .map_err(|e| format!("--scenario part `{x}`: {e}"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            if parts.len() != 4 {
+                return Err(format!("--scenario expects <sa,oa,sb,ob>, got `{scen}`"));
+            }
+            let cap = if ray_cap == 2_000_000 {
+                10_000_000
+            } else {
+                ray_cap
+            };
+            let dump = out_path.as_deref().map(Path::new);
+            let probe = maph::search::gale_dd::walk_probe(
+                parts[0],
+                parts[1],
+                parts[2],
+                parts[3],
+                cap,
+                holo_policy,
+                dump,
+            )?;
+            if !json {
+                if let Some(d) = dump {
+                    println!("  masks dumped: {}", d.display());
+                }
+            }
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "probe",
+                            "scenario": probe.scenario,
+                            "vertices": probe.vertices,
+                            "affine_dim": probe.affine_dim,
+                            "gale_rows": probe.gale_rows,
+                            "facets": probe.facets,
+                            "capped": probe.capped,
+                            "elapsed_s": probe.elapsed_s,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale probe: scenario {},{},{},{}: {} vertices, affine dim {}, gale rows k={}, \
+                     {} facets{}, {:.1}s",
+                    parts[0],
+                    parts[1],
+                    parts[2],
+                    parts[3],
+                    probe.vertices,
+                    probe.affine_dim,
+                    probe.gale_rows,
+                    probe.facets,
+                    if probe.capped { " (RAY CAPPED)" } else { "" },
+                    probe.elapsed_s,
+                );
+            }
+            Ok(())
         }
         "walk" => {
             let scen = scenario
