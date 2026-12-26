@@ -486,6 +486,33 @@ fn the_fourth_rungs_adjacency_is_measured_not_promised() {
 }
 
 #[test]
+fn the_facet_ray_computes_and_recertifies() {
+    // rung E's handoff: the facet's exposing ray, computed exactly from the
+    // tight rows, re-certified by its own zero set — the ray's face IS the
+    // facet, and the ray is positive at every vertex outside it
+    let rows = Rows::of_scenario(2, 2, 2, 2).expect("the scenario certifies");
+    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto).expect("the walk");
+    let seed = Face::certify(&rows, verts_of(&chsh_rep(&report))).expect("the seed certifies");
+    let (ray, den) = rows.facet_ray(seed.verts()).expect("the ray computes");
+    assert!(den > 0, "the ray's denominator is positive");
+
+    let mut zero: Vec<usize> = Vec::new();
+    for v in 0..rows.count() {
+        let s = maph::search::integer_rows::dot_int(&ray, rows.row(v));
+        if s == 0 {
+            zero.push(v);
+        } else {
+            assert!(s > 0, "the exposing ray is positive outside the facet");
+        }
+    }
+    let mut face_verts = seed.verts().to_vec();
+    face_verts.sort_unstable();
+    zero.sort_unstable();
+    assert_eq!(face_verts, zero, "the ray's zero set is the facet");
+    Face::certify(&rows, zero).expect("the ray's zero set re-certifies");
+}
+
+#[test]
 fn the_fourth_rungs_tour_closes_through_the_double_description() {
     // the unlock, measured: with the complete ridge sets from the flat double
     // description — the leaf the ADM's descent also lands on — the fourth
