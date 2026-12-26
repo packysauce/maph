@@ -1,0 +1,18 @@
+//! The theorems' witnesses, invoked: the const ones proved at compile time
+//! (the binary's existence is the proof), the runtime ones executed here.
+
+#[test]
+fn the_theorem_witnesses_hand_over() {
+    let _ = maph::search::theorems::TheClassCensusFollowsFamilies::witness();
+    let _ = maph::search::theorems::TheRydbergLinesAreSquares::witness();
+    let _ = maph::search::theorems::TheGrowthRatiosHold::witness();
+    let _ = maph::search::theorems::TheClassCountStartsAtTheReservedPair::witness();
+    let _ = maph::search::theorems::TheCharacteristicPolynomialMatchesWhitney::witness();
+}
+
+#[test]
+fn the_census_backed_witnesses_hand_over() {
+    let _ = maph::search::theorems::TheTowerSpectrumIsAxial::witness();
+    let _ = maph::search::theorems::TheTowerEnergiesLiveInTheRealSubfield::witness();
+    let _ = maph::search::theorems::TheMarginalSignatureNamesTheOrbit::witness();
+}

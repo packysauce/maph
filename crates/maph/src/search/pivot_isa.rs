@@ -35,6 +35,9 @@
 //! replaced by a listing.
 
 use crate::search::integer_rows::{dot_int, integer_nulls, rref_integer};
+pub use crate::search::periodic::{
+    circle_points, d1_minus_d3, families, legal_modes, torus_shell_capacity,
+};
 use crate::search::pivot::ridges_with_retry;
 
 /// A scenario's vertices as certified integer rows: the deterministic behaviours
@@ -104,7 +107,7 @@ impl Rows {
     }
 
     /// The homogeneous integer row of vertex `v`, already scaled per row.
-    fn row(&self, v: usize) -> &[i128] {
+    pub fn row(&self, v: usize) -> &[i128] {
         &self.nums[v * self.width..][..self.width]
     }
 
@@ -121,8 +124,49 @@ impl Rows {
         ridges_with_retry(verts, &rows, None, 1).expect("no cap means no attempt is abandoned")
     }
 
+    /// The facet's exposing ray, computed exactly: the one-dimensional
+    /// nullspace of the facet's tight rows, signed to be positive at the
+    /// first vertex outside the facet (the [`FaceDir`] convention). The
+    /// rep-emitter's handoff to the ADM closure — a certified facet, as a
+    /// ray.
+    pub fn facet_ray(&self, verts: &[usize]) -> Result<(Vec<i128>, i128), String> {
+        let (rank, work, _dens, pivots) = self.subset_rank(verts);
+        if rank != self.width - 1 {
+            return Err(format!(
+                "not a facet-sized face: rank {rank} over the required {}",
+                self.width - 1
+            ));
+        }
+        let mut null_nums = vec![0i128; self.width * self.width];
+        let mut null_dens = vec![1i128; self.width];
+        let nulls = integer_nulls(
+            &work,
+            rank,
+            self.width,
+            &pivots[..rank],
+            &mut null_nums,
+            &mut null_dens,
+        );
+        if nulls != 1 {
+            return Err(format!(
+                "the face's nullspace is {nulls}-dimensional, not a facet ray"
+            ));
+        }
+        let mut ray = null_nums[..self.width].to_vec();
+        let den = null_dens[0];
+        // the sign: positive at the first vertex outside the facet
+        if let Some(v) = (0..self.count).find(|v| !verts.contains(v)) {
+            if dot_int(&ray, self.row(v)) < 0 {
+                for e in ray.iter_mut() {
+                    *e = e.checked_neg().expect("a ray entry overflowed");
+                }
+            }
+        }
+        Ok((ray, den))
+    }
+
     /// The rank of a vertex subset, over a caller-owned scratch row buffer.
-    fn subset_rank(&self, verts: &[usize]) -> (usize, Vec<i128>, Vec<i128>, Vec<usize>) {
+    pub fn subset_rank(&self, verts: &[usize]) -> (usize, Vec<i128>, Vec<i128>, Vec<usize>) {
         let mut work = vec![0i128; verts.len() * self.width];
         let mut dens = vec![1i128; verts.len()];
         for (i, &v) in verts.iter().enumerate() {

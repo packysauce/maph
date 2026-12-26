@@ -30,24 +30,30 @@
 //! moves the driver out of it; a first generalisation with one user would be a guess about what varies.
 
 pub mod adm;
+pub mod arrangement;
 pub mod block;
 pub mod census;
 pub mod certificate;
 pub mod chart;
 pub mod clifford_action;
+pub mod cyclo;
 pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
+pub mod fourier_ring;
 pub mod gale_dd;
 pub mod gale_metal;
 pub mod group;
 pub mod integer_rows;
 pub mod kernel;
+pub mod mace;
 pub mod orbit_masks;
 pub mod orbits;
+pub mod periodic;
 pub mod pivot;
 pub mod pivot_isa;
 pub mod ternary;
+pub mod theorems;
 pub mod wide;
 
 use std::fmt;
