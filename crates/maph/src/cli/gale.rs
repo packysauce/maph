@@ -12,7 +12,7 @@ use maph::search::census;
 use maph::search::gale_dd::{
     HoloPolicy, audit_checkpoint, checkpoint_classes, dump_gale_matrix,
     enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, parse_checkpoint_file,
-    stabiliser_census,
+    stabiliser_census, walk_classes,
 };
 use maph::search::pivot::canonical_mask_hybrid;
 
@@ -94,6 +94,69 @@ pub fn gale(
     };
 
     match action {
+        "modes" => {
+            // the periodic table's data verb: walk the scenario's facet
+            // classes exactly, then emit each class's lit-mode spectrum —
+            // the nonzero transform indices, decoded into the mode's
+            // (a0, a1, b0, b1) coordinates, with the b-plane ring
+            // occupancy table. The gallery and the table read this.
+            let scen = scenario
+                .as_deref()
+                .ok_or_else(|| "`maph gale modes` requires --scenario <sa,oa,sb,ob>".to_string())?;
+            let parts: Vec<usize> = scen
+                .split(',')
+                .filter_map(|x| x.trim().parse().ok())
+                .collect();
+            let [sa, oa, sb, ob] = parts.as_slice() else {
+                return Err("the scenario wants four numbers".to_string());
+            };
+            let report = walk_classes(*sa, *oa, *sb, *ob, 100_000, HoloPolicy::Auto)?;
+            let vertices = maph::search::facets::behaviours(*sa, *oa, *sb, *ob);
+            let (coords, _) = maph::search::facets::affine_coordinates(&vertices);
+            let mut hom_rows: Vec<Vec<maph::number::frac::Frac>> = coords
+                .iter()
+                .map(|x| {
+                    let mut r = x.clone();
+                    r.push(maph::number::frac::Frac::one());
+                    r
+                })
+                .collect();
+            let q = *ob;
+            let n = vertices.len();
+            let mut classes_json: Vec<String> = Vec::new();
+            for (ci, class) in report.classes.iter().enumerate() {
+                let ray = &report.rays[ci];
+                // f(v) = <ray, hom_row(v)> over the tower's vertices
+                let lit = match q {
+                    2 => lit_modes::<2>(ray, &hom_rows, n, q),
+                    3 => lit_modes::<3>(ray, &hom_rows, n, q),
+                    4 => lit_modes::<4>(ray, &hom_rows, n, q),
+                    5 => lit_modes::<5>(ray, &hom_rows, n, q),
+                    6 => lit_modes::<6>(ray, &hom_rows, n, q),
+                    7 => lit_modes::<7>(ray, &hom_rows, n, q),
+                    8 => lit_modes::<8>(ray, &hom_rows, n, q),
+                    _ => {
+                        return Err(format!(
+                            "the modes verb's ladder covers q = 2..8; q = {q} wants a rung added"
+                        ));
+                    }
+                };
+                classes_json.push(format!(
+                    "{{\"id\": {}, \"m\": {}, \"orbit\": {}, \"lit\": {}}}",
+                    class.id, class.m, class.orbit, lit
+                ));
+            }
+            println!(
+                "{{\"scenario\": \"{},{} {},{}\", \"vertices\": {}, \"classes\": [{}]}}",
+                sa,
+                oa,
+                sb,
+                ob,
+                n,
+                classes_json.join(", ")
+            );
+            Ok(())
+        }
         "stab" => {
             let ckpt = checkpoint
                 .ok_or_else(|| "`maph gale stab` requires --checkpoint <path>".to_string())?;
@@ -786,4 +849,42 @@ pub fn gale(
             "unknown `maph gale` action `{other}`; expected stab, dump, solve, ns, audit, or adm"
         )),
     }
+}
+
+/// One class ray's lit modes, decoded: the transform's nonzero indices
+/// as `[index, a0, a1, b0, b1, b_radius_squared]` tuples — the JSON the
+/// gallery and the periodic table read. The dot, the transform, and the
+/// decode are the witnesses' own machinery, generic over the rung.
+pub fn lit_modes<const Q: usize>(
+    ray: &[i128],
+    hom_rows: &[Vec<maph::number::frac::Frac>],
+    n: usize,
+    q: usize,
+) -> String {
+    use maph::number::frac::Frac;
+    use maph::search::cyclo::{Cyclo, transform4d};
+    let zeta = Cyclo::<Q>::root();
+    let mut f: Vec<Cyclo<Q>> = Vec::with_capacity(n);
+    for row in hom_rows {
+        let mut s = 0i128;
+        for (r, x) in ray.iter().zip(row.iter()) {
+            s += r * x.numerator();
+        }
+        f.push(Cyclo::<Q>::from_frac(Frac::new(s, 1)));
+    }
+    let fwd = transform4d(&f, zeta);
+    let mut tuples: Vec<String> = Vec::new();
+    for (mi, e) in fwd.iter().enumerate() {
+        if e.coeffs.iter().all(|c| c.is_zero()) {
+            continue;
+        }
+        let a0 = (mi / (q * q)) % 2;
+        let a1 = mi / (q * q * 2);
+        let b0 = mi % q;
+        let b1 = (mi / q) % q;
+        let nb = |k: usize| k.min(q - k);
+        let br2 = nb(b0) * nb(b0) + nb(b1) * nb(b1);
+        tuples.push(format!("[{}, {}, {}, {}, {}, {}]", mi, a0, a1, b0, b1, br2));
+    }
+    format!("[{}]", tuples.join(", "))
 }
