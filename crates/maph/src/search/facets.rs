@@ -85,6 +85,41 @@ fn gcd(mut a: i128, mut b: i128) -> i128 {
 /// behaviour answers every setting with one outcome, so there are `outcomes_a^settings_a * outcomes_b^settings_b` of
 /// them. Vertex order is Alice's answer function in the low-order mixed radix, then Bob's: with two settings and two
 /// outcomes each this is `4 * f + g`, the numbering [`crate::local_polytope`] uses.
+/// The deterministic strategy vertices, const width. The scenario's
+/// four consts and the width `W` are bound by an inline const-assert —
+/// rustc refuses a mismatched pair at compile time, the beano pattern
+/// for the widths arithmetic can't live in the type position.
+pub fn behaviours_const<
+    const SA: usize,
+    const OA: usize,
+    const SB: usize,
+    const OB: usize,
+    const W: usize,
+>() -> Vec<[i128; W]> {
+    const {
+        assert!(W == SA * SB * OA * OB, "the width must be SA*SB*OA*OB");
+    }
+    let fibres_a = OA.pow(SA as u32);
+    let fibres_b = OB.pow(SB as u32);
+    let mut out: Vec<[i128; W]> = Vec::with_capacity(fibres_a * fibres_b);
+    for fa in 0..fibres_a {
+        for fb in 0..fibres_b {
+            let mut row = [0i128; W];
+            // the answers of each setting, decoded from the fibre indices
+            for x in 0..SA {
+                let answer_a = (fa / OA.pow(x as u32)) % OA;
+                for y in 0..SB {
+                    let answer_b = (fb / OB.pow(y as u32)) % OB;
+                    let cell = ((x * SB + y) * OA + answer_a) * OB + answer_b;
+                    row[cell] = 1;
+                }
+            }
+            out.push(row);
+        }
+    }
+    out
+}
+
 pub fn behaviours(
     settings_a: usize,
     outcomes_a: usize,
@@ -951,12 +986,17 @@ fn fold(a: &[Frac], b: &[Frac]) -> Frac {
 ///
 /// Returns the coordinates and `k`. Vertices are mapped by picking an affine basis among them and reading each
 /// vertex in that basis; the map is a bijection on the affine hull, so the facet count is the polytope's own.
-pub fn affine_coordinates(vertices: &[Vec<i128>]) -> (Vec<Vec<Frac>>, usize) {
-    let ambient = vertices[0].len();
-    let base = &vertices[0];
+pub fn affine_coordinates<V: AsRef<[i128]>>(vertices: &[V]) -> (Vec<Vec<Frac>>, usize) {
+    let ambient = vertices[0].as_ref().len();
+    let base = vertices[0].as_ref();
     let mut basis: Vec<Vec<Frac>> = Vec::new();
     for v in &vertices[1..] {
-        let difference: Vec<Frac> = (0..ambient).map(|j| Frac::new(v[j] - base[j], 1)).collect();
+        let difference: Vec<Frac> = {
+            let row = v.as_ref();
+            (0..ambient)
+                .map(|j| Frac::new(row[j] - base[j], 1))
+                .collect()
+        };
         if difference.iter().all(|x| x.is_zero()) {
             continue;
         }
@@ -995,7 +1035,7 @@ pub fn affine_coordinates(vertices: &[Vec<i128>]) -> (Vec<Vec<Frac>>, usize) {
             .map(|c_index| {
                 let column = columns[c_index];
                 let mut row: Vec<Frac> = (0..k).map(|r| basis[r][column]).collect();
-                row.push(Frac::new(v[column] - base[column], 1));
+                row.push(Frac::new(v.as_ref()[column] - base[column], 1));
                 row
             })
             .collect();

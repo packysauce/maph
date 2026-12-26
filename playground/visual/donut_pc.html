@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>donut program counter</title>
+<style>
+  :root{
+    --void:#04070e; --pane:#0b111e; --card:#0d1424; --line:#1c2b47;
+    --ink:#e3ebf9; --dim:#8394b2; --cyan:#62e3ff; --gold:#ffd479; --mint:#6cf0b5; --rose:#ff6b8b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--void); color:var(--ink);
+    font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-variant-numeric:tabular-nums;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .bar{flex:0 0 auto;display:flex;align-items:baseline;gap:16px;padding:9px 14px;border-bottom:1px solid var(--line);background:#080d18}
+  .bar .brand{color:var(--dim);letter-spacing:.08em;font-size:10px}
+  .bar .ttl{color:var(--ink);font-weight:700;letter-spacing:.12em}
+  .bar .sub{color:var(--dim);font-size:11px}
+  .bench{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:10px;padding:10px}
+  body.ui-hidden .bench{grid-template-columns:1fr}
+  body.ui-hidden .rail,body.ui-hidden .foot{display:none}
+  .pane{background:var(--pane);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+  .phdr{flex:0 0 auto;display:flex;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);color:var(--dim);font-size:10px;letter-spacing:.08em}
+  .phdr #qtag{color:var(--gold);white-space:nowrap}
+  .cwrap{flex:1 1 auto;position:relative;min-height:0}
+  canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+  .pill{position:absolute;top:10px;left:10px;pointer-events:none;background:rgba(4,7,14,.75);border:1px solid var(--line);border-radius:6px;padding:5px 9px;color:var(--cyan);font-size:11px;white-space:nowrap}
+  .hint{position:absolute;bottom:8px;right:10px;pointer-events:none;color:var(--dim);font-size:10px}
+  .rail{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .chdr{color:var(--dim);font-size:10px;letter-spacing:.14em;margin-bottom:8px}
+  .rowbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .btn{background:#0d1424;border:1px solid var(--line);color:var(--dim);font:inherit;font-size:10px;letter-spacing:.06em;padding:5px 9px;border-radius:6px;cursor:pointer}
+  .btn:hover{color:var(--ink);border-color:#2c4470}
+  .btn.on{color:var(--cyan);border-color:var(--cyan)}
+  .btn.gold{color:var(--gold);border-color:#6b5a2a}
+  .btn.gold:hover{color:#ffe3a3}
+  .chk{color:var(--dim);font-size:10px;display:flex;gap:5px;align-items:center;cursor:pointer}
+  .srow{display:flex;align-items:center;gap:8px;margin:7px 0;color:var(--dim);font-size:10px}
+  .srow .val{color:var(--gold);min-width:56px;text-align:right}
+  input[type=range]{flex:1 1 auto;-webkit-appearance:none;appearance:none;height:3px;background:var(--line);border-radius:2px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--gold);border:1px solid #04070e;cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--gold);border:1px solid #04070e;cursor:pointer}
+  .qbtns{display:flex;gap:5px;flex:1 1 auto;flex-wrap:wrap}
+  .qbtns .btn{min-width:24px;text-align:center}
+  .stat{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+  .stat div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #14203a;padding:3px 0;color:var(--dim);font-size:10px}
+  .stat b{color:var(--ink);font-weight:600;font-size:11px}
+  .stamp{margin-top:8px;color:var(--mint);font-size:10px;line-height:1.5;display:none}
+  .stamp.on{display:block}
+  table.ledger{width:100%;border-collapse:collapse;font-size:10px}
+  .ledger th{color:var(--dim);text-align:right;padding:3px 4px;border-bottom:1px solid var(--line);font-weight:400;letter-spacing:.06em}
+  .ledger td{padding:3px 4px;text-align:right;color:var(--ink);border-bottom:1px solid #101a30}
+  .ledger th:first-child,.ledger td:first-child{text-align:left;color:var(--dim)}
+  .ledger td.num{color:var(--gold)}
+  .ledger tr.cur td{color:var(--cyan);background:rgba(98,227,255,.05)}
+  .ledger tr.cur td.num{color:var(--gold)}
+  .fine{color:var(--dim);font-size:10px;margin-top:7px;line-height:1.5}
+  .fine b{color:var(--gold);font-weight:600}
+  .note p{color:var(--dim);font-size:10.5px;line-height:1.55;margin-bottom:7px}
+  .note p:last-child{margin-bottom:0}
+  .note i{color:var(--ink);font-style:normal}
+  .c-gold{color:var(--gold)}.c-cyan{color:var(--cyan)}.c-mint{color:var(--mint)}.c-rose{color:var(--rose)}
+  .foot{flex:0 0 auto;padding:7px 14px;border-top:1px solid var(--line);color:var(--dim);font-size:10px;letter-spacing:.02em;background:#080d18}
+  .foot b{color:var(--gold);font-weight:600}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">MAPH · BELL POLYTOPE CAMPAIGN</div>
+  <div class="ttl">DONUT PROGRAM COUNTER</div>
+  <div class="sub">a descending sweep certifies the tight sets — donuts all the way down</div>
+</header>
+
+<main class="bench">
+  <section class="pane">
+    <div class="phdr"><span>MODE TORUS (Z/2)² × (Z/q)² · WIREFRAME + SWEEP PLANE</span><span id="qtag">q = 8</span></div>
+    <div class="cwrap">
+      <canvas id="view"></canvas>
+      <div class="pill" id="expr">—</div>
+      <div class="hint">drag orbit · wheel zoom · space play · r reset · h zen</div>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <div class="card">
+      <div class="chdr">VIEWS</div>
+      <div class="rowbtns">
+        <button id="vIso" class="btn on" data-view>ISO</button>
+        <button id="vTop" class="btn" data-view>TOP · concentric</button>
+        <button id="vSide" class="btn" data-view>SIDE · neighbors</button>
+        <label class="chk"><input type="checkbox" id="spin" checked> auto-orbit</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chdr">SWEEP</div>
+      <div class="rowbtns">
+        <button id="play" class="btn gold">❚❚ PAUSE</button>
+        <button id="reset" class="btn">↺ RESET</button>
+        <label class="chk"><input type="checkbox" id="loop" checked> loop</label>
+      </div>
+      <div class="srow"><span>plane h</span><input type="range" id="sweep" min="0" max="1000" value="0"><span id="sweepV" class="val">+0.000</span></div>
+      <div class="srow"><span>speed</span><input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"><span id="speedV" class="val">1×</span></div>
+      <div class="srow"><span>q</span><span class="qbtns" id="qbtns"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="chdr">LIVE COUNTER</div>
+      <div class="stat">
+        <div><span>plane h</span><b id="stH">—</b></div>
+        <div><span>mask (plane=0)</span><b id="stMask">—</b></div>
+        <div><span>traced circles</span><b id="stCirc">—</b></div>
+        <div><span>verts pinged</span><b id="stPing">—</b></div>
+        <div><span>levels</span><b id="stLvl">—</b></div>
+        <div><span>lattice</span><b id="stLat">—</b></div>
+      </div>
+      <div class="stamp" id="stamp"></div>
+    </div>
+
+    <div class="card">
+      <div class="chdr">CERTIFIED LEDGER</div>
+      <table class="ledger" id="ledger"></table>
+      <div class="fine">rays: the q12 double-description run peaked at <b>9.9M</b> intermediate rays — the orbit group folds the explosion back: the machine's tail call.</div>
+      <div class="fine">ring capacity: <b>3</b> at the origin · <b>12</b> interior · <b>6</b> at the q/2 boundary ring (the circle's antipodes collapse).</div>
+    </div>
+
+    <div class="card note">
+      <div class="chdr">THE MATH THIS TOY IS</div>
+      <p><b class="c-gold">Facet law.</b> A facet's functional vanishes exactly on its tight vertex set. The descending plane is that functional: wherever <i>plane = 0</i>, the lit vertices are the certified mask — each ping is the law firing, and the circles it locks in are the facet traced on the torus surface.</p>
+      <p><b class="c-cyan">Moment map.</b> The descent is the tropical / moment-map reading: from the top the sweep draws concentric circles; from the side, neighboring circle orbits — the cyclic coordinates of (Z/2)² × (Z/q)².</p>
+      <p><b class="c-mint">Donuts all the way down.</b> Every traced circle is itself a wireframe donut riding the surface: the resampling tower ζ_N ↪ ζ_lcm and its iterated Fourier transform.</p>
+      <p><b class="c-rose">Why the search is hard.</b> The same sweep is double description's constraint sweep: intermediate rays explode (9.9M at the q12 peak), then the orbit symmetry collapses them — ×9.3 at q3, ×24.3 at q4, ×72.5 at q5.</p>
+    </div>
+  </aside>
+</main>
+
+<footer class="foot">facet law: plane = 0 exactly on the tight set · certified ledger q2:24 → q8:129,096 · (2,2,4,4): <b>11,665,992</b> facets in 34 classes · orbit collapse ×9.3 / ×24.3 / ×72.5</footer>
+
+<script type="x-shader/x-vertex" id="vs">
+attribute vec3 aPos;
+attribute vec3 aCol;
+attribute float aSize;
+uniform mat4 uMVP;
+uniform float uScale;
+varying vec3 vCol;
+void main(){
+  gl_Position = uMVP * vec4(aPos, 1.0);
+  float w = max(gl_Position.w, 0.05);
+  gl_PointSize = clamp(aSize * uScale / w, 1.0, 64.0);
+  vCol = aCol;
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs">
+precision mediump float;
+varying vec3 vCol;
+uniform float uAlpha;
+uniform float uPoints;
+void main(){
+  float a = uAlpha;
+  if(uPoints > 0.5){
+    float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+    a *= 1.0 - smoothstep(0.25, 1.0, d);
+  }
+  gl_FragColor = vec4(vCol * a, a);
+}
+</script>
+
+<script>
+(function(){
+'use strict';
+window.__errs = [];
+window.onerror = function(m, s, l, c){ window.__errs.push(String(m) + ' @' + l + ':' + c); };
+
+var $ = function(id){ return document.getElementById(id); };
+var TAU = Math.PI * 2;
+var R = 1.0, RT = 0.42;                       // major radius, tube radius
+var CYAN  = [0.384, 0.890, 1.000];            // #62e3ff
+var GOLD  = [1.000, 0.831, 0.475];            // #ffd479
+var MINT  = [0.424, 0.941, 0.710];            // #6cf0b5
+var ROSE  = [1.000, 0.420, 0.545];            // #ff6b8b
+var PHASES = [CYAN, GOLD, MINT, ROSE];        // the four (Z/2)^2 a-phases
+// Certified campaign numbers (hardcoded on purpose — these are banked receipts):
+var FACETS   = {2:24, 3:96, 4:424, 5:1840, 6:7736, 7:31808, 8:129096};
+var COLLAPSE = {3:'×9.3', 4:'×24.3', 5:'×72.5'};
+
+// ---------------- state ----------------
+var S = {
+  q: 8,
+  h: RT + 0.24, hTop: RT + 0.24, hBot: -(RT + 0.24),
+  playing: true, loop: true, speed: 1,
+  levels: [], lattice: [], flashes: {}, dwell: 0,
+  yaw: 0.85, pitch: 0.50, dist: 3.35,
+  tYaw: 0.85, tPitch: 0.50, tDist: 3.35,
+  auto: true, scrub: false, now: 0, dpr: 1
+};
+
+// ---------------- torus math ----------------
+function tp(u, v){
+  var cu = Math.cos(u), su = Math.sin(u), cv = Math.cos(v), sv = Math.sin(v);
+  return [(R + RT * cv) * cu, (R + RT * cv) * su, RT * sv];
+}
+// levels: distinct heights of the lattice circles. sin(v)=h/RT pairs v <-> q/2 - v (q even),
+// so the equivalence key is min(b, q/2 - b mod q); q odd -> every b is its own level.
+function lkey(q, b){
+  return (q % 2 === 0) ? Math.min(b, ((q / 2 - b) % q + q) % q) : b;
+}
+function buildLevels(q){
+  var m = new Map();
+  for(var b = 0; b < q; b++){
+    var k = lkey(q, b);
+    if(!m.has(k)) m.set(k, []);
+    m.get(k).push(b);
+  }
+  var lv = [];
+  m.forEach(function(bs, k){
+    lv.push({ key: k, bs: bs, h: RT * Math.sin(TAU * k / q), mask: bs.length * 4 * q });
+  });
+  lv.sort(function(a, b){ return b.h - a.h; });
+  return lv;
+}
+function buildLattice(q){
+  var pts = [];
+  for(var ph = 0; ph < 4; ph++)
+    for(var b = 0; b < q; b++)
+      for(var a = 0; a < q; a++)
+        pts.push({ p: tp(TAU * a / q, TAU * b / q), ph: ph, key: lkey(q, b) });
+  return pts;
+}
+// the horizontal plane z=h cuts the torus in two concentric circles (one at tangency):
+function surfaceCircles(h){
+  var y = Math.max(-1, Math.min(1, h / RT));
+  var v1 = Math.asin(y), v2 = Math.PI - v1;
+  return Math.abs(v2 - v1) < 1e-4 ? [v1] : [v1, v2];
+}
+
+// ---------------- certified-computed formulas ----------------
+function isPrime(p){
+  if(p < 2) return false;
+  for(var d = 2; d * d <= p; d++) if(p % d === 0) return false;
+  return true;
+}
+// class accumulator: classes(q) = 2 + sum over odd primes p <= q-1 of (p+1)/2
+// -> 2,2,4,4,7,7,11,11,11,17 at q = 2..12
+function classesAcc(q){
+  var s = 2;
+  for(var p = 3; p <= q - 1; p += 2) if(isPrime(p)) s += (p + 1) / 2;
+  return s;
+}
+function fmt(n){ return n.toLocaleString('en-US'); }
+function fmtH(h){ return (h < 0 ? '−' : '+') + Math.abs(h).toFixed(3); }
+
+// ---------------- WebGL ----------------
+var canvas = $('view');
+var gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+if(!gl){
+  $('expr').textContent = 'WebGL unavailable';
+  return;
+}
+function shader(src, type){
+  var sh = gl.createShader(type);
+  gl.shaderSource(sh, src); gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) window.__errs.push('shader: ' + gl.getShaderInfoLog(sh));
+  return sh;
+}
+var prog = gl.createProgram();
+gl.attachShader(prog, shader($('vs').textContent, gl.VERTEX_SHADER));
+gl.attachShader(prog, shader($('fs').textContent, gl.FRAGMENT_SHADER));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) window.__errs.push('link: ' + gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+var vbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+var aPos  = gl.getAttribLocation(prog, 'aPos');
+var aCol  = gl.getAttribLocation(prog, 'aCol');
+var aSize = gl.getAttribLocation(prog, 'aSize');
+gl.enableVertexAttribArray(aPos);  gl.vertexAttribPointer(aPos,  3, gl.FLOAT, false, 28, 0);
+gl.enableVertexAttribArray(aCol);  gl.vertexAttribPointer(aCol,  3, gl.FLOAT, false, 28, 12);
+gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize, 1, gl.FLOAT, false, 28, 24);
+var loc = {
+  uMVP:    gl.getUniformLocation(prog, 'uMVP'),
+  uScale:  gl.getUniformLocation(prog, 'uScale'),
+  uAlpha:  gl.getUniformLocation(prog, 'uAlpha'),
+  uPoints: gl.getUniformLocation(prog, 'uPoints')
+};
+
+// ---------------- matrices ----------------
+function persp(fovy, aspect, near, far){
+  var f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return [f / aspect,0,0,0,  0,f,0,0,  0,0,(far + near) * nf,-1,  0,0,2 * far * near * nf,0];
+}
+function lookAt(eye, c, up){
+  var zx = eye[0]-c[0], zy = eye[1]-c[1], zz = eye[2]-c[2];
+  var l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+  var xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+  l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+  var yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+  return [xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+    -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1];
+}
+function mul(a, b){
+  var o = new Array(16);
+  for(var c = 0; c < 4; c++) for(var r = 0; r < 4; r++)
+    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o;
+}
+
+// ---------------- geometry pushers ----------------
+function pushPt(a, p, c, s){ a.push(p[0], p[1], p[2], c[0], c[1], c[2], s); }
+function pushLine(a, p1, p2, c, s){ pushPt(a, p1, c, s); pushPt(a, p2, c, s); }
+function pushCurve(a, f, n, c, s){
+  var prev = f(0);
+  for(var i = 1; i <= n; i++){ var cur = f(i / n); pushLine(a, prev, cur, c, s); prev = cur; }
+}
+
+function resize(){
+  S.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var r = canvas.getBoundingClientRect();
+  canvas.width  = Math.max(2, Math.round(r.width  * S.dpr));
+  canvas.height = Math.max(2, Math.round(r.height * S.dpr));
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+
+// ---------------- render ----------------
+function draw(arr, mode, uPoints, uAlpha){
+  if(arr.length === 0) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+  gl.uniform1f(loc.uPoints, uPoints);
+  gl.uniform1f(loc.uAlpha, uAlpha);
+  gl.drawArrays(mode, 0, arr.length / 7);
+}
+
+function render(){
+  gl.clearColor(0.0157, 0.0275, 0.055, 1);   // void #04070e
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);        // additive: the whole scene is glowing filament on void
+
+  var eye = [
+    S.dist * Math.cos(S.pitch) * Math.sin(S.yaw),
+    S.dist * Math.cos(S.pitch) * Math.cos(S.yaw),
+    S.dist * Math.sin(S.pitch)
+  ];
+  var MVP = mul(persp(0.9, canvas.width / Math.max(1, canvas.height), 0.1, 30), lookAt(eye, [0,0,0], [0,0,1]));
+  gl.uniformMatrix4fv(loc.uMVP, false, new Float32Array(MVP));
+  gl.uniform1f(loc.uScale, 3.2 * S.dpr);
+
+  var crossed = S.levels.filter(function(l){ return l.h >= S.h - 1e-9; });
+
+  // 1. the sweep plane (translucent rose sheet)
+  var H = 1.8, z = S.h, q4 = [];
+  var corner = [[-H,-H],[H,-H],[H,H],[-H,H]];
+  var idx = [0,1,2, 0,2,3];
+  for(var i = 0; i < 6; i++){
+    var c = corner[idx[i]];
+    pushPt(q4, [c[0], c[1], z], ROSE, 1);
+  }
+  draw(q4, gl.TRIANGLES, 0, 0.05);
+
+  // 2. wireframe: axis + q meridians + q orbits + plane rim
+  var w = [];
+  pushLine(w, [0,0,-1.4], [0,0,1.4], [0.16,0.22,0.35], 1);
+  for(var a = 0; a < S.q; a++){
+    var u0 = TAU * a / S.q;
+    pushCurve(w, function(t){ return tp(u0, TAU * t); }, 120, [0.26,0.36,0.55], 1);
+  }
+  for(var b = 0; b < S.q; b++){
+    var v0 = TAU * b / S.q;
+    pushCurve(w, function(t){ return tp(TAU * t, v0); }, 120, [0.22,0.42,0.58], 1);
+  }
+  for(i = 0; i < 4; i++){
+    var p1 = corner[i], p2 = corner[(i + 1) % 4];
+    pushLine(w, [p1[0], p1[1], z], [p2[0], p2[1], z], [0.45,0.22,0.28], 1);
+  }
+  draw(w, gl.LINES, 0, 1);
+
+  // 3. glow points: lattice + traced tube-donuts + live cut + ping flashes
+  var g = [];
+  var crossedSet = new Set(crossed.map(function(l){ return l.key; }));
+  for(var j = 0; j < S.lattice.length; j++){
+    var pt = S.lattice[j];
+    var col = PHASES[pt.ph], sz = 2.3, amp = 0.55;
+    if(crossedSet.has(pt.key)){ sz = 3.0; amp = 0.95; }
+    var fT = S.flashes[pt.key];
+    if(fT !== undefined){
+      var dS = S.now - fT;
+      if(dS < 0.9){
+        var k = Math.exp(-dS / 0.22);
+        sz = 3 + 26 * k; amp = 1;
+        col = [col[0] + (1 - col[0]) * k, col[1] + (1 - col[1]) * k, col[2] + (1 - col[2]) * k];
+      }
+    }
+    pushPt(g, pt.p, [col[0] * amp, col[1] * amp, col[2] * amp], sz);
+  }
+
+  // traced circles persist as mini-donuts riding the surface (resampling tower)
+  var gc = GOLD, gdim = [0.42, 0.35, 0.20];
+  for(i = 0; i < crossed.length; i++){
+    var circs = surfaceCircles(crossed[i].h);
+    for(j = 0; j < circs.length; j++){
+      var vv = circs[j];
+      pushCurve(g, function(t){ return tp(TAU * t, vv); }, 140, gc, 3.4);
+      var st = 16, psn = 10, tt = 0.05;
+      for(var si = 0; si < st; si++){
+        var uu = TAU * si / st;
+        var P0 = tp(uu, vv);
+        var cu = Math.cos(uu), su = Math.sin(uu), cv = Math.cos(vv), sv = Math.sin(vv);
+        var Vx = -sv * cu, Vy = -sv * su, Vz = cv;      // meridian tangent (unit)
+        var Nx = cv * cu, Ny = cv * su, Nz = sv;        // surface normal (unit)
+        var prev = null;
+        for(var pj = 0; pj <= psn; pj++){
+          var an = TAU * pj / psn, cp = Math.cos(an), sp = Math.sin(an);
+          var Q = [P0[0] + tt * (cp * Vx + sp * Nx), P0[1] + tt * (cp * Vy + sp * Ny), P0[2] + tt * (cp * Vz + sp * Nz)];
+          if(prev) pushLine(g, prev, Q, gdim, 1.5);
+          prev = Q;
+        }
+      }
+    }
+  }
+
+  // live cut circles: the sweep drawing concentric circles right now
+  if(Math.abs(S.h) <= RT){
+    var pul = 1 + 0.3 * Math.sin(S.now * 7);
+    var live = surfaceCircles(S.h);
+    for(i = 0; i < live.length; i++){
+      var vl = live[i];
+      pushCurve(g, function(t){ return tp(TAU * t, vl); }, 140, ROSE, 2.6 * pul);
+    }
+  }
+  draw(g, gl.POINTS, 1, 1);
+}
+
+// ---------------- sweep logic ----------------
+function firePings(prev, cur){
+  for(var i = 0; i < S.levels.length; i++){
+    var l = S.levels[i];
+    if(l.h <= prev + 1e-9 && l.h > cur) S.flashes[l.key] = S.now;
+  }
+}
+function resetSweep(){
+  S.h = S.hTop; S.flashes = {}; S.dwell = 0;
+}
+function update(dt){
+  S.now += dt;
+  if(S.auto) S.tYaw += dt * 0.12;
+  var k = Math.min(1, dt * 7);
+  S.yaw   += (S.tYaw   - S.yaw)   * k;
+  S.pitch += (S.tPitch - S.pitch) * k;
+  S.dist  += (S.tDist  - S.dist)  * k;
+
+  var span = S.hTop - S.hBot;
+  if(S.playing){
+    if(S.dwell > 0){
+      S.dwell -= dt;
+      if(S.dwell <= 0){
+        if(S.loop){ resetSweep(); }
+        else { S.playing = false; syncPlay(); }
+      }
+    } else {
+      var prev = S.h;
+      S.h -= dt * 0.13 * S.speed * span;      // full sweep ~7.7 s at 1×
+      firePings(prev, S.h);
+      if(S.h <= S.hBot){ S.h = S.hBot; S.dwell = 1.8; }
+    }
+  }
+  if(!S.scrub){
+    $('sweep').value = String(Math.round((S.hTop - S.h) / span * 1000));
+  }
+  refreshHUD();
+}
+
+function refreshHUD(){
+  var crossed = S.levels.filter(function(l){ return l.h >= S.h - 1e-9; });
+  var verts = 0, circ = 0;
+  for(var i = 0; i < crossed.length; i++){
+    verts += crossed[i].mask;
+    circ  += surfaceCircles(crossed[i].h).length;
+  }
+  var maskNow = 0;
+  for(i = 0; i < S.lattice.length; i++)
+    if(Math.abs(S.lattice[i].p[2] - S.h) < 0.004) maskNow++;
+
+  $('stH').textContent    = fmtH(S.h);
+  $('stMask').textContent = maskNow ? maskNow + ' verts' : '—';
+  $('stCirc').textContent = String(circ);
+  $('stPing').textContent = fmt(verts);
+  $('stLvl').textContent  = crossed.length + ' / ' + S.levels.length;
+  $('stLat').textContent  = fmt(4 * S.q * S.q) + ' pts';
+  $('expr').textContent   = 'h ' + fmtH(S.h) + ' · plane=0 mask ' + maskNow + ' · traced ' + circ + ' circles · pinged ' + fmt(verts);
+  $('sweepV').textContent = fmtH(S.h);
+
+  var stamp = $('stamp');
+  if(S.dwell > 0){
+    stamp.textContent = 'SWEEP COMPLETE — ' + crossed.length + ' levels · ' + circ +
+      ' circles · ' + fmt(verts) + ' verts pinged. orbit collapse folds the tail → see ledger.';
+    stamp.classList.add('on');
+  } else stamp.classList.remove('on');
+}
+
+// ---------------- ledger + controls ----------------
+function buildLedger(){
+  var html = '<tr><th>rung</th><th>modes 6q−3</th><th>classes</th><th>facets</th><th>collapse</th></tr>';
+  for(var q = 2; q <= 8; q++){
+    html += '<tr data-q="' + q + '"><td>q' + q + '</td><td>' + (6 * q - 3) + '</td><td>' +
+      classesAcc(q) + '</td><td class="num">' + fmt(FACETS[q]) + '</td><td>' + (COLLAPSE[q] || '—') + '</td></tr>';
+  }
+  html += '<tr><td>(2,2,4,4)</td><td>—</td><td>34</td><td class="num">' + fmt(11665992) + '</td><td>—</td></tr>';
+  $('ledger').innerHTML = html;
+}
+
+function setQ(q){
+  S.q = q;
+  S.levels = buildLevels(q);
+  S.lattice = buildLattice(q);
+  resetSweep();
+  $('qtag').textContent = 'q = ' + q + ' · modes ' + (6 * q - 3) + ' · classes ' + classesAcc(q);
+  var btns = document.querySelectorAll('#qbtns button');
+  for(var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', +btns[i].dataset.q === q);
+  var rows = document.querySelectorAll('#ledger tr[data-q]');
+  for(i = 0; i < rows.length; i++) rows[i].classList.toggle('cur', +rows[i].dataset.q === q);
+}
+
+function syncPlay(){ $('play').textContent = S.playing ? '❚❚ PAUSE' : '▶ PLAY'; }
+function togglePlay(){
+  S.playing = !S.playing;
+  if(S.playing && S.dwell <= 0 && S.h <= S.hBot + 1e-9) resetSweep();
+  syncPlay();
+}
+
+// wire up
+var qb = $('qbtns');
+for(var q = 2; q <= 8; q++){
+  (function(qq){
+    var b = document.createElement('button');
+    b.className = 'btn'; b.textContent = qq; b.dataset.q = qq;
+    b.onclick = function(){ setQ(qq); };
+    qb.appendChild(b);
+  })(q);
+}
+$('play').onclick  = togglePlay;
+$('reset').onclick = resetSweep;
+$('loop').onchange = function(e){ S.loop = e.target.checked; };
+$('speed').oninput = function(e){
+  S.speed = +e.target.value;
+  $('speedV').textContent = (S.speed % 1 ? S.speed.toFixed(2) : S.speed.toFixed(0)) + '×';
+};
+var sw = $('sweep');
+sw.addEventListener('pointerdown', function(){ S.scrub = true; });
+window.addEventListener('pointerup', function(){ S.scrub = false; });
+sw.addEventListener('input', function(){
+  var prev = S.h;
+  S.h = S.hTop - (+sw.value) / 1000 * (S.hTop - S.hBot);
+  firePings(prev, S.h);
+});
+var views = {
+  vIso:  { p: 0.50, y: 0.85, d: 3.35 },
+  vTop:  { p: 1.45, y: 0.85, d: 3.50 },
+  vSide: { p: 0.05, y: 0.85, d: 3.80 }
+};
+var vbtns = document.querySelectorAll('.rowbtns .btn[data-view]');
+for(var vi = 0; vi < vbtns.length; vi++){
+  (function(btn){
+    btn.onclick = function(){
+      var v = views[btn.id];
+      S.tPitch = v.p; S.tYaw = v.y; S.tDist = v.d;
+      for(var i = 0; i < vbtns.length; i++) vbtns[i].classList.toggle('on', vbtns[i] === btn);
+    };
+  })(vbtns[vi]);
+}
+$('spin').onchange = function(e){ S.auto = e.target.checked; };
+
+var drag = null;
+canvas.addEventListener('mousedown', function(e){
+  drag = { x: e.clientX, y: e.clientY };
+  S.auto = false; $('spin').checked = false;
+});
+window.addEventListener('mousemove', function(e){
+  if(!drag) return;
+  S.tYaw += (e.clientX - drag.x) * 0.006;
+  S.tPitch = Math.max(-1.5, Math.min(1.52, S.tPitch + (e.clientY - drag.y) * 0.006));
+  drag = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mouseup', function(){ drag = null; });
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  S.tDist = Math.max(2.1, Math.min(6.5, S.tDist + e.deltaY * 0.002));
+}, { passive: false });
+
+window.addEventListener('keydown', function(e){
+  var t = e.target && e.target.tagName;
+  if(t === 'INPUT' || t === 'TEXTAREA' || t === 'BUTTON') return;
+  if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if(e.key === 'r'){ resetSweep(); }
+  else if(e.key === 'h'){
+    document.body.classList.toggle('ui-hidden');
+    window.dispatchEvent(new Event('resize'));
+  }
+});
+window.addEventListener('resize', resize);
+
+// ---------------- boot ----------------
+buildLedger();
+setQ(8);
+syncPlay();
+resize();
+
+var last = performance.now();
+function frame(t){
+  var dt = Math.min((t - last) / 1000, 0.05);
+  last = t;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// timer watchdog: keeps the sweep alive when rAF is throttled or absent
+setInterval(function(){
+  if(performance.now() - last > 220){
+    var t = performance.now();
+    var dt = Math.min((t - last) / 1000, 0.05);
+    last = t;
+    update(dt);
+    render();
+  }
+}, 120);
+
+// verification hooks (headless harness drives these)
+window.__donut = {
+  S: S,
+  levels: function(){ return S.levels; },
+  pill: function(){ return $('expr').textContent; },
+  stat: function(id){ return $(id).textContent; },
+  errs: function(){ return window.__errs; },
+  step: function(d){ update(d); render(); },
+  sample: function(){
+    render();
+    var px = new Uint8Array(4 * 240);
+    gl.readPixels(Math.floor(canvas.width / 2) - 120, Math.floor(canvas.height / 2), 240, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    var n = 0;
+    for(var i = 0; i < px.length; i += 4) if(px[i] + px[i+1] + px[i+2] > 20) n++;
+    return n;
+  }
+};
+})();
+</script>
+</body>
+</html>

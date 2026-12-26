@@ -26,7 +26,7 @@
 
 use crate::number::frac::Frac;
 use crate::search::cyclo::{Cyclo, conj, transform4d};
-use crate::search::facets::{affine_coordinates, behaviours};
+use crate::search::facets::{affine_coordinates, behaviours, behaviours_const};
 
 /// A facet of the tower's local polytope: the primitive integer inequality
 /// `c · v + b >= 0` over the raw strategy vertices.
@@ -122,29 +122,38 @@ fn dot(a: &[Frac], b: &[Frac]) -> Frac {
 /// The tower's polytope data: raw vertices, centered vectors, affine dim.
 /// The rung is the type: `Tower<Q>` serves (2,2,2,Q) and nothing else — a
 /// mismatched rung is unrepresentable, not an assert.
-pub struct Tower<const Q: usize> {
-    pub verts: Vec<Vec<i128>>,
-    pub y: Vec<Vec<Frac>>,
-    pub x_bar: Vec<Frac>,
+pub struct Tower<const Q: usize, const W: usize> {
+    pub verts: Vec<[i128; W]>,
+    pub y: Vec<[Frac; W]>,
+    pub x_bar: [Frac; W],
     pub dim: usize,
 }
 
-impl<const Q: usize> Tower<Q> {
+impl<const Q: usize, const W: usize> Tower<Q, W> {
     pub fn new() -> Self {
-        let q = Q;
-        let verts = behaviours(2, 2, 2, q);
+        const {
+            assert!(W == 8 * Q, "the tower's ambient width is 8q");
+        }
+        let verts = behaviours_const::<2, 2, 2, Q, W>();
         let (_, dim) = affine_coordinates(&verts);
+        // the tower's rank is a const fact: 6q - 4, verified at the
+        // walked rungs (q3: 14, q8: 44, q12: 68)
+        assert_eq!(dim, 6 * Q - 4, "the tower's rank moved");
         let n = verts.len();
-        let width = verts[0].len();
-        let x_bar: Vec<Frac> = (0..width)
-            .map(|j| {
-                let s: i128 = verts.iter().map(|v| v[j]).sum();
-                Frac::new(s, n as i128)
-            })
-            .collect();
-        let y: Vec<Vec<Frac>> = verts
+        let mut x_bar = [Frac::zero(); W];
+        for j in 0..W {
+            let s: i128 = verts.iter().map(|v| v[j]).sum();
+            x_bar[j] = Frac::new(s, n as i128);
+        }
+        let y: Vec<[Frac; W]> = verts
             .iter()
-            .map(|v| (0..width).map(|j| Frac::new(v[j], 1) - x_bar[j]).collect())
+            .map(|v| {
+                let mut row = [Frac::zero(); W];
+                for j in 0..W {
+                    row[j] = Frac::new(v[j], 1) - x_bar[j];
+                }
+                row
+            })
             .collect();
         Tower {
             verts,
@@ -167,7 +176,7 @@ impl<const Q: usize> Tower<Q> {
 /// the hyperplane bonks the polytope, tilt in the pinned vertices'
 /// nullspace until full rank, then exact polar simplex ascent.
 /// Pebble's swingMace, sign conventions verbatim.
-pub fn swing<const Q: usize>(t: &Tower<Q>, dir0: &[Frac]) -> Facet {
+pub fn swing<const Q: usize, const W: usize>(t: &Tower<Q, W>, dir0: &[Frac]) -> Facet {
     let width = t.y[0].len();
     let dim = t.dim;
     let dir: Vec<Frac> = if dir0.iter().all(|x| x.is_zero()) {
@@ -196,8 +205,8 @@ pub fn swing<const Q: usize>(t: &Tower<Q>, dir0: &[Frac]) -> Facet {
     to_primitive(&c_final, &b)
 }
 
-fn polar_tilt_loop<const Q: usize>(
-    t: &Tower<Q>,
+fn polar_tilt_loop<const Q: usize, const W: usize>(
+    t: &Tower<Q, W>,
     obj: &[Frac],
     c: &[Frac],
     slacks: &mut Vec<Frac>,
@@ -307,8 +316,8 @@ fn polar_tilt_loop<const Q: usize>(
 
 /// Exact polar simplex ascent: Bland's rule over the polar dual, Sherman-
 /// Morrison rank-1 inverse updates. Pebble's polarSimplex, 200-iter cap.
-fn polar_simplex<const Q: usize>(
-    t: &Tower<Q>,
+fn polar_simplex<const Q: usize, const W: usize>(
+    t: &Tower<Q, W>,
     obj: &[Frac],
     c: &[Frac],
     slacks: &[Frac],
@@ -463,7 +472,10 @@ fn gcd_i(mut a: i128, mut b: i128) -> i128 {
 
 /// The certification triad: slack exactly 0; homogenized affine rank exactly
 /// D; zero energy on every forbidden mode of the tower DFT over Q(ζ_q).
-pub fn certify<const Q: usize>(t: &Tower<Q>, f: &Facet) -> Result<FacetCert, String> {
+pub fn certify<const Q: usize, const W: usize>(
+    t: &Tower<Q, W>,
+    f: &Facet,
+) -> Result<FacetCert, String> {
     // the Facet stays a Vec for the census machinery's sake; the width is
     // the one runtime check the Vec forces, and it refuses loudly
     assert_eq!(f.c.len(), 8 * Q, "the facet's coordinate width is 8*Q");
@@ -520,7 +532,7 @@ pub fn certify<const Q: usize>(t: &Tower<Q>, f: &Facet) -> Result<FacetCert, Str
 
 /// The seed directions: PR-box parity relations (even seeds) and LCG random
 /// directions (odd seeds). Pebble's seedDirection, tower edition.
-pub fn seed_direction<const Q: usize>(t: &Tower<Q>, seed: usize) -> Vec<Frac> {
+pub fn seed_direction<const Q: usize, const W: usize>(t: &Tower<Q, W>, seed: usize) -> Vec<Frac> {
     let width = t.y[0].len();
     if seed % 2 == 0 {
         // the parity PR-box, in COORDINATE space: on each setting pair, a
@@ -561,13 +573,13 @@ pub fn seed_direction<const Q: usize>(t: &Tower<Q>, seed: usize) -> Vec<Frac> {
 
 /// The hunt: swing from `budget` seeds, certify each strike, keep the
 /// certified facets (deduplication happens downstream via the orbits).
-pub fn hunt<const Q: usize>(budget: usize) -> Vec<(Facet, FacetCert)> {
-    let t = Tower::<Q>::new();
+pub fn hunt<const Q: usize, const W: usize>(budget: usize) -> Vec<(Facet, FacetCert)> {
+    let t = Tower::<Q, W>::new();
     let mut out = Vec::new();
     for seed in 0..budget {
         let dir = seed_direction(&t, seed);
         let f = swing(&t, &dir);
-        match certify::<Q>(&t, &f) {
+        match certify::<Q, W>(&t, &f) {
             Ok(cert) => out.push((f, cert)),
             Err(e) => println!("seed {seed} refused: {e}"),
         }
@@ -591,10 +603,10 @@ mod tests {
         // affine dim 8, 24 facets in 2 classes (16 positivity + 8 CHSH),
         // families(2) = 2. Twelve swings must strike certified facets with
         // zero forbidden modes, covering both classes.
-        let t = Tower::<2>::new();
+        let t = Tower::<2, 16>::new();
         assert_eq!(t.verts.len(), 16, "CHSH vertex count");
         assert_eq!(t.dim, 8, "CHSH affine dimension");
-        let strikes = hunt::<2>(12);
+        let strikes = hunt::<2, 16>(12);
         assert!(!strikes.is_empty(), "the mace struck nothing");
         let mut distinct: Vec<Facet> = Vec::new();
         for (f, cert) in &strikes {
@@ -616,10 +628,10 @@ mod tests {
     fn tower_q3_the_mace_certifies_over_the_real_field() {
         // q=3: 36 vertices, dim 14, the census's silence rung (families(3)=2:
         // no births). Every strike must certify exactly over Q(zeta_3).
-        let t = Tower::<3>::new();
+        let t = Tower::<3, 24>::new();
         assert_eq!(t.verts.len(), 36, "the q=3 vertex count");
         assert_eq!(t.dim, 14, "the q=3 affine dimension");
-        let strikes = hunt::<3>(6);
+        let strikes = hunt::<3, 24>(6);
         assert!(!strikes.is_empty(), "the q=3 mace struck nothing");
         for (f, cert) in &strikes {
             assert_eq!(cert.forbidden, 0, "a q=3 strike lit a forbidden mode");
@@ -646,7 +658,7 @@ pub struct TowerF64 {
     pub dim: usize,
 }
 
-impl<const Q: usize> Tower<Q> {
+impl<const Q: usize, const W: usize> Tower<Q, W> {
     /// The f64 shadow of the tower: same centered vectors, same dim.
     pub fn as_f64(&self) -> TowerF64 {
         TowerF64 {
@@ -923,8 +935,11 @@ pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
 /// The measured hunter's hand-off: swing in f64, scale the functional to
 /// primitive integers at `scale`, and hand the rounded (c, b) to the exact
 /// certifier. The certification is the truth; a drifted strike refuses.
-pub fn hunt_measured<const Q: usize>(budget: usize, scale: i128) -> Vec<(Facet, FacetCert)> {
-    let exact = Tower::<Q>::new();
+pub fn hunt_measured<const Q: usize, const W: usize>(
+    budget: usize,
+    scale: i128,
+) -> Vec<(Facet, FacetCert)> {
+    let exact = Tower::<Q, W>::new();
     let t = exact.as_f64();
     let mut out = Vec::new();
     for seed in 0..budget {
@@ -969,7 +984,7 @@ pub fn hunt_measured<const Q: usize>(budget: usize, scale: i128) -> Vec<(Facet, 
                 facet.b = -facet.b;
             }
         }
-        match certify::<Q>(&exact, &facet) {
+        match certify::<Q, W>(&exact, &facet) {
             Ok(cert) => out.push((facet, cert)),
             Err(e) => println!("seed {seed} refused: {e}"),
         }
@@ -1062,8 +1077,8 @@ fn nullspace_int(rows: &[Vec<i128>], width: usize) -> Option<Vec<i128>> {
 /// per candidate hit set, the certifier judges, violated vertices pivot
 /// in, and the loop is clamped — exceeded is an honest refusal, a repeated
 /// hit set is a detected cycle, both named.
-pub fn swing_refined<const Q: usize>(
-    t: &Tower<Q>,
+pub fn swing_refined<const Q: usize, const W: usize>(
+    t: &Tower<Q, W>,
     dir: &[Frac],
     pivot_budget: usize,
 ) -> Result<(Facet, FacetCert), String> {
@@ -1180,7 +1195,7 @@ pub fn swing_refined<const Q: usize>(
                 facet.b = -facet.b;
             }
         }
-        match certify::<Q>(t, &facet) {
+        match certify::<Q, W>(t, &facet) {
             Ok(cert) => return Ok((facet, cert)),
             Err(msg) => {
                 // Bland's rule, both ends: the lowest-index violated vertex

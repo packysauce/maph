@@ -83,7 +83,7 @@ fn signature(ray: &[i128], q: usize) -> String {
 }
 
 fn main() {
-    let t = Tower::<12>::new();
+    let t = Tower::<12, 96>::new();
     println!(
         "rung 12: {} vertices, affine dim {}, the wall's rung on the mace's path",
         t.verts.len(),
@@ -97,7 +97,7 @@ fn main() {
     let mut refusals: Vec<String> = Vec::new();
     for seed in 0..budget {
         let dir = maph::search::mace::seed_direction(&t, seed);
-        match maph::search::mace::swing_refined::<12>(&t, &dir, 32) {
+        match maph::search::mace::swing_refined::<12, 96>(&t, &dir, 32) {
             Ok(pair) => strikes_vec.push(pair),
             Err(e) => refusals.push(format!("seed {seed}: {e}")),
         }
