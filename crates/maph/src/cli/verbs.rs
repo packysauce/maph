@@ -1422,9 +1422,11 @@ pub fn mathlib_home(symbol: &str) -> Option<&'static str> {
     }
 }
 
-/// The import preamble for a config.
+/// The import preamble for a config. Mathlib is a dependency of the lake
+/// tree (Contour.lean imports it), so the generated module stands on it —
+/// the delegation is the standing posture, not an alternate mode.
 pub fn preamble(cfg: &LeanConfig) -> String {
-    let mut s = String::from("import Std\n");
+    let mut s = String::from("import Std\nimport Mathlib\n");
     if cfg.mathlib {
         s.push_str("import Mathlib.Analysis.SpecialFunctions.Gamma.Basic\n");
         s.push_str("import Mathlib.Analysis.SpecialFunctions.Trigonometric\n");

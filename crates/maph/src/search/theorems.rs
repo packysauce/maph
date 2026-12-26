@@ -20,7 +20,12 @@ use maph_macros::maph;
 /// ```
 #[maph(
     subject = crate::subject::NumberTheory,
-    const_check = true
+    const_check = true,
+    lean(
+        body = "def families (q : ℕ) : ℕ :=\n  let births := fun (r : ℕ) => if Nat.Prime (r - 1) ∧ r ≥ 4 ∧ r % 2 = 0 then r / 2 else 0\n  2 + ((List.range (q + 1)).map births).sum - births 2",
+        prop = "families 2 = 2 ∧ families 3 = 2 ∧ families 4 = 4 ∧ families 5 = 4 ∧ families 6 = 7 ∧ families 7 = 7 ∧ families 8 = 11",
+        by = "decide"
+    )
 )]
 pub struct TheClassCensusFollowsFamilies;
 
@@ -54,7 +59,11 @@ impl TheClassCensusFollowsFamilies {
 /// ```
 #[maph(
     subject = crate::subject::NumberTheory,
-    const_check = true
+    const_check = true,
+    lean(
+        prop = "(512^2 - 2*256^2 : ℤ) = 2^17 ∧ (1024^2 - 2*512^2 : ℤ) = 2^19 ∧ (768^2 - 2*512^2 : ℤ) = 2^16 ∧ (16*3 : ℤ)^2 = 2304",
+        by = "decide"
+    )
 )]
 pub struct TheRydbergLinesAreSquares;
 
@@ -106,7 +115,12 @@ impl TheRydbergLinesAreSquares {
 /// ```
 #[maph(
     subject = crate::subject::NumberTheory,
-    const_check = false
+    const_check = false,
+    lean(
+        // the ratio band 4.0..4.3 as integer inequalities: 4.0 = 40/10, 4.3 = 43/10
+        prop = "(40 * 1840 : ℤ) ≤ 10 * 7736 ∧ 10 * 7736 ≤ 43 * 1840 ∧ (40 * 7736 : ℤ) ≤ 10 * 31808 ∧ 10 * 31808 ≤ 43 * 7736 ∧ (40 * 31808 : ℤ) ≤ 10 * 129096 ∧ 10 * 129096 ≤ 43 * 31808",
+        by = "decide"
+    )
 )]
 pub struct TheGrowthRatiosHold;
 
