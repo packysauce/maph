@@ -328,6 +328,71 @@ fn q3_setup() -> (crate::search::gale_dd::WalkReport, Vec<Vec<Frac>>, usize) {
     (report, hom_rows, n)
 }
 
+/// The characteristic polynomial — the wall's candidate law. Engine:
+/// mankind's (Whitney 1932 deletion-contraction; Zaslavsky 1975's
+/// regions = (−1)^rank · χ(−1)); ours: the exact implementation
+/// (search/arrangement.rs) and the measured cost. The pre-registered
+/// hypothesis this claim rides beside: the DD's intermediate ray count at
+/// step t equals (−1)^rank · χ(−1) of the step-t constraint matroid — the
+/// one quantity no law predicts yet, the telemetry's whole reason.
+///
+/// Receipts the witness executes: the known matroids' polynomials —
+/// U_{2,3}: (t−1)(t−2); the parallel pair: t²−2t+1 (the case that caught
+/// the row-space collision); the loop matroid: χ = 0 by exact
+/// cancellation. Plus the Zaslavsky sign: (−1)^rank · χ(−1) > 0 on each.
+///
+/// What the Lean mirror says: the decided evaluations pin the quadratics
+/// (three points each) — the interpreter's self-check on the transcribed
+/// cases. It does NOT say the correspondence hypothesis; that is the
+/// per-step referee's job, running against the walk telemetry.
+///
+/// The measured cost (the honest receipt): the naive memo's span lattice
+/// grows x11-16 per four elements — 255, 4095, 56991, 645289, 8665393 at
+/// the q3 prefixes 8..24, ~12 billion extrapolated at m=36. The naive
+/// full-rung evaluation is retired by arithmetic; the mandated fix is the
+/// flail's own lesson — collapse the memo keys under the scenario group
+/// (χ is automorphism-invariant; orbit invariants carry the information).
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheCharacteristicPolynomialMatchesWhitney::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        // three points pin each quadratic; the loop case is exact zero
+        prop = "(2 - 3*(0:ℤ) + 0^2 = 2 ∧ 2 - 3*1 + 1^2 = 0 ∧ 2 - 3*2 + 2^2 = 2) ∧ (1 - 2*(0:ℤ) + 0^2 = 1 ∧ 1 - 2*1 + 1^2 = 0 ∧ 1 - 2*2 + 2^2 = 1) ∧ ((0:ℤ) = 0)",
+        by = "decide"
+    )
+)]
+pub struct TheCharacteristicPolynomialMatchesWhitney;
+
+impl TheCharacteristicPolynomialMatchesWhitney {
+    /// Hand over the claim, or refuse.
+    pub fn witness() -> Self {
+        // U_{2,3}: every pair independent, chi = (t-1)(t-2) = t^2 - 3t + 2
+        let u23 =
+            maph::search::arrangement::characteristic_polynomial(&[vec![1, 0, 1], vec![0, 1, 1]]);
+        assert_eq!(u23, vec![2, -3, 1], "chi_U23 != (t-1)(t-2)");
+        // the parallel pair + one: chi = t^2 - 2t + 1, same as U_{2,2}
+        let par =
+            maph::search::arrangement::characteristic_polynomial(&[vec![1, 0, 1], vec![0, 1, 0]]);
+        assert_eq!(par, vec![1, -2, 1], "the parallel pair's collapse broke");
+        // a loop: chi = 0 by exact cancellation
+        let loop_mat =
+            maph::search::arrangement::characteristic_polynomial(&[vec![1, 0], vec![0, 0]]);
+        assert_eq!(
+            maph::search::arrangement::chi_at_minus_one(&loop_mat),
+            0,
+            "the loop's cancellation broke"
+        );
+        // the Zaslavsky sign on the loop-free cases: rank 2, so chi(-1) > 0
+        assert!(maph::search::arrangement::chi_at_minus_one(&u23) == 6);
+        assert!(maph::search::arrangement::chi_at_minus_one(&par) == 4);
+        Self
+    }
+}
+
 /// The vertex-value function of a ray, exact: f(v) = ⟨ray, hom_row(v)⟩.
 fn f_of(ray: &[i128], hom_rows: &[Vec<Frac>], n: usize) -> Vec<Cyclo<3>> {
     (0..n)
