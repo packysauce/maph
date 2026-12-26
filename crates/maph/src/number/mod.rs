@@ -31,6 +31,7 @@ pub mod ramification;
 pub mod ratio;
 pub mod real;
 pub mod ring;
+pub mod series;
 pub mod sign;
 pub mod signed;
 pub mod stern;
