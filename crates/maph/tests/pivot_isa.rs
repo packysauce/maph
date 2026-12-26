@@ -490,7 +490,11 @@ fn the_periodic_skeleton_is_closed_form() {
     // the O(1) skeleton, checked against the walked and measured facts
     use maph::search::periodic::*;
     // Gauss's representation numbers at the walked shell radii
-    assert_eq!((circle_points(0), circle_points(1)), (4, 4));
+    assert_eq!(
+        (circle_points(0), circle_points(1)),
+        (1, 4),
+        "the degenerate circle is one point"
+    );
     assert_eq!((circle_points(2), circle_points(3)), (4, 4));
     assert_eq!(circle_points(4), 4, "16 = 0²+4² only");
     assert_eq!(circle_points(5), 12, "25 = 0²+5² and 3²+4²: 4 + 8");
