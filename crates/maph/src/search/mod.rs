@@ -47,6 +47,7 @@ pub mod group;
 pub mod integer_rows;
 pub mod kernel;
 pub mod mace;
+pub mod mode_law;
 pub mod orbit_dd;
 pub mod orbit_masks;
 pub mod orbits;
