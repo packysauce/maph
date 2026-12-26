@@ -12,7 +12,7 @@
 use maph_macros::Refs;
 
 /// A signed exact fraction, reduced, with the denominator positive.
-#[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Refs, Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Frac {
     /// The top, which carries the sign.
     numerator: i128,

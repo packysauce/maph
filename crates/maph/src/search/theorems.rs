@@ -125,8 +125,12 @@ impl TheIterationEqualsTheCheapCalculation {
     }
 }
 
-/// The class count starts at the reserved pair — the IPv6 reading: the
-/// classes are a subnet's usable hosts. The census satisfies
+/// The class count starts at the reserved pair. Engine: the cyclotomic
+/// arithmetic — the reserved rays are the all-ones solution and its
+/// antisymmetric partner, the phase rotations. Lens: the IPv6 reading
+/// (Patrick White's, a monkey-mode visual helper) — the classes are a
+/// subnet's usable hosts, ordered prefix-first by popcount. The census
+/// satisfies
 /// families(q) = 2 + Σ births, the base 2 fixed at every rung: the router
 /// (the all-ones ray) and the broadcast (its antisymmetric partner), the
 /// tower's reserved addresses, never counted as hosts. The births are the
@@ -135,7 +139,7 @@ impl TheIterationEqualsTheCheapCalculation {
 /// What the Lean mirror says: the kernel verifies the census is always at
 /// least the reserved pair, for all q, by induction — the base is structural,
 /// not sampled. The decomposition (census = base + births' sum) is the
-/// const-checked subnet arithmetic.
+/// const-checked census arithmetic.
 ///
 /// ```ignore
 /// let _ = crate::search::theorems::TheClassCountStartsAtTheReservedPair::witness();
