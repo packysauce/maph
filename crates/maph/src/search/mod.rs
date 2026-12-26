@@ -35,6 +35,7 @@ pub mod census;
 pub mod certificate;
 pub mod chart;
 pub mod clifford_action;
+pub mod cyclo;
 pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
