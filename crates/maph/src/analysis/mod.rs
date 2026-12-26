@@ -18,6 +18,7 @@ pub mod distance;
 pub mod eighth;
 pub mod error;
 pub mod euler;
+pub mod redheffer;
 pub use crate::circle::exp;
 pub mod explicit;
 pub mod fourier;
