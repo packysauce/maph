@@ -1393,10 +1393,54 @@ pub fn annotated_theorems() -> Vec<(String, String, String, String)> {
 }
 
 /// A claim the renderer cannot write is refused by name instead of printed as `sorry`.
+/// The lowering's dispatch — the `target-cpu` of the Lean rendering. The
+/// default (`mathlib: false`) lowers self-contained: every leaf a theorem,
+/// every citation an axiom. `mathlib: true` is the human-target rendering:
+/// known-named mathematics delegates to Mathlib's imports instead of
+/// re-deriving centuries of it, the way a compiler delegates to the runtime
+/// rather than emitting its own malloc. The `std::fmt::Debug` alternate mode
+/// (`{:#?}`) of the proof tree.
+#[derive(Clone, Copy, Debug)]
+pub struct LeanConfig {
+    pub mathlib: bool,
+}
+
+impl Default for LeanConfig {
+    fn default() -> Self {
+        LeanConfig { mathlib: false }
+    }
+}
+
+/// The delegation table: a symbol's name in Mathlib, when the lowering knows
+/// one. Grows by the wheel-check rule — an entry lands only when the Mathlib
+/// name has been verified to exist, not guessed.
+pub fn mathlib_home(symbol: &str) -> Option<&'static str> {
+    match symbol {
+        "gamma" => Some("Mathlib.Analysis.SpecialFunctions.Gamma.Basic (Complex.Gamma)"),
+        "pi" => Some("Mathlib.Analysis.SpecialFunctions.Trigonometric (Real.pi)"),
+        _ => None,
+    }
+}
+
+/// The import preamble for a config.
+pub fn preamble(cfg: &LeanConfig) -> String {
+    let mut s = String::from("import Std\n");
+    if cfg.mathlib {
+        s.push_str("import Mathlib.Analysis.SpecialFunctions.Gamma.Basic\n");
+        s.push_str("import Mathlib.Analysis.SpecialFunctions.Trigonometric\n");
+    }
+    s
+}
+
 pub fn lean() -> Result<(), String> {
-    // The argument itself, into the kernel: theorems for the checked steps, axioms for
-    // the cited ones, and `#print axioms` on the conclusion.
-    let mut text = String::from("import Std\n");
+    let cfg = LeanConfig::default();
+    lean_with(&cfg)
+}
+
+/// The argument itself, into the kernel: theorems for the checked steps, axioms for
+/// the cited ones, and `#print axioms` on the conclusion.
+pub fn lean_with(cfg: &LeanConfig) -> Result<(), String> {
+    let mut text = preamble(cfg);
 
     // The claims that carry a statement of their own, **before** the argument: a statement may name a `def` the
     // body writes, and Lean's only ordering is the file's. This is the coverage mechanism: a claim reaches Lean by

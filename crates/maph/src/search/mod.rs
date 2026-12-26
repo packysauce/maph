@@ -51,6 +51,7 @@ pub mod periodic;
 pub mod pivot;
 pub mod pivot_isa;
 pub mod ternary;
+pub mod theorems;
 pub mod wide;
 
 use std::fmt;

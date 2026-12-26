@@ -879,7 +879,7 @@ pub fn parse_checkpoint_file(
 }
 
 /// Reconstruct an exact primitive integer facet ray directly from its tight-vertex bitmask.
-fn ray_from_tight_mask(mask: &[u64], hom_rows: &[Vec<Frac>]) -> Result<Vec<i128>, String> {
+pub fn ray_from_tight_mask(mask: &[u64], hom_rows: &[Vec<Frac>]) -> Result<Vec<i128>, String> {
     let n = hom_rows.len();
     let dim = hom_rows[0].len();
     let mut sub = Vec::new();
