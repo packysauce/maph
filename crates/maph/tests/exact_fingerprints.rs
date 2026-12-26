@@ -5,9 +5,9 @@
 //! baked spectra) is the comparison target: the screener is validated or
 //! corrected by this run.
 
-use maph::number::ring::Ring;
 use maph::number::Frac;
-use maph::search::cyclo::{cyclotomic_poly, euler_phi, Cyclo, MAX_PHI};
+use maph::number::ring::Ring;
+use maph::search::cyclo::{Cyclo, MAX_PHI, cyclotomic_poly, euler_phi};
 use maph::search::fourier_ring::{check_root, dft_raw, idft_raw, pow};
 use maph::search::integer_rows::dot_int;
 use maph::search::pivot_isa::Rows;
@@ -135,7 +135,9 @@ fn transform4d<const Q: usize>(f: &[Cyclo<Q>], q: usize, zeta: Cyclo<Q>) -> Vec<
                 for h0 in 0..2 {
                     let mut s = Cyclo::<Q>::ZERO;
                     for a0 in 0..2 {
-                        s = s.plus(p2[at(a0, a1, k0, k1)].times(pow(minus_one, ((a0 * h0) % 2) as u32)));
+                        s = s.plus(
+                            p2[at(a0, a1, k0, k1)].times(pow(minus_one, ((a0 * h0) % 2) as u32)),
+                        );
                     }
                     p3[at(h0, a1, k0, k1)] = s;
                 }
@@ -149,7 +151,9 @@ fn transform4d<const Q: usize>(f: &[Cyclo<Q>], q: usize, zeta: Cyclo<Q>) -> Vec<
                 for h1 in 0..2 {
                     let mut s = Cyclo::<Q>::ZERO;
                     for a1 in 0..2 {
-                        s = s.plus(p3[at(h0, a1, k0, k1)].times(pow(minus_one, ((a1 * h1) % 2) as u32)));
+                        s = s.plus(
+                            p3[at(h0, a1, k0, k1)].times(pow(minus_one, ((a1 * h1) % 2) as u32)),
+                        );
                     }
                     out[((h0 * 2 + h1) * q + k0) * q + k1] = s;
                 }
@@ -190,7 +194,9 @@ fn run_scenario<const Q: usize>() {
                 exact_lit.push(m);
             }
         }
-        let tight = (0..rows.count()).filter(|&v| dot_int(ray, rows.row(v)) == 0).count();
+        let tight = (0..rows.count())
+            .filter(|&v| dot_int(ray, rows.row(v)) == 0)
+            .count();
         eprintln!(
             "class {ci} (m {tight}): {} modes lit exactly: {:?}",
             exact_lit.len(),
@@ -198,11 +204,7 @@ fn run_scenario<const Q: usize>() {
         );
         // the round-trip receipt: the 4D inverse (the b-axes ride ζ^{−1}, the
         // a-axes self-inverse) composed with the forward = n·f, exact
-        let back = transform4d(
-            &fwd,
-            Q,
-            pow(Cyclo::<Q>::root(), (Q - 1) as u32),
-        );
+        let back = transform4d(&fwd, Q, pow(Cyclo::<Q>::root(), (Q - 1) as u32));
         let nf = Cyclo::<Q>::from_frac(Frac::new(n as i128, 1));
         for (i, b) in back.iter().enumerate() {
             assert_eq!(*b, f[i].times(nf), "the exact round-trip at {i}");

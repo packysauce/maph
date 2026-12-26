@@ -11,9 +11,9 @@
 //!
 //! Run: cargo run -p maph --all-features --example class_catalogue
 
-use maph::number::ring::Ring;
 use maph::number::Frac;
-use maph::search::cyclo::{cyclotomic_poly, euler_phi, Cyclo, MAX_PHI};
+use maph::number::ring::Ring;
+use maph::search::cyclo::{Cyclo, MAX_PHI, cyclotomic_poly, euler_phi};
 use maph::search::fourier_ring::{check_root, dft_raw, pow};
 use maph::search::integer_rows::dot_int;
 use maph::search::periodic::families;
@@ -178,11 +178,11 @@ fn exact_energy<const Q: usize>(f: &Cyclo<Q>, q: usize) -> (Frac, Frac) {
     let e: Vec<Frac> = energy.coeffs.to_vec();
     match q {
         8 => {
-            assert!(e[2].is_zero(), "the ζ²-pair vanishes: the energy is real-subfield");
             assert!(
-                e[3] == e[1].neg(),
-                "the conjugate-skew pairing: e₃ = −e₁"
+                e[2].is_zero(),
+                "the ζ²-pair vanishes: the energy is real-subfield"
             );
+            assert!(e[3] == e[1].neg(), "the conjugate-skew pairing: e₃ = −e₁");
             (e[0], e[1])
         }
         _ => {
@@ -214,7 +214,11 @@ fn upgma(specs: &[(Vec<f64>, String)]) -> String {
     // the mean over the cross member distances, taken fresh each merge —
     // no index bookkeeping to get wrong
     let d_full: Vec<Vec<f64>> = (0..n)
-        .map(|i| (0..n).map(|j| if i == j { 0.0 } else { dist(i, j) }).collect())
+        .map(|i| {
+            (0..n)
+                .map(|j| if i == j { 0.0 } else { dist(i, j) })
+                .collect()
+        })
         .collect();
     let pair_d = |a: &[usize], b: &[usize]| -> f64 {
         let mut s = 0.0f64;
@@ -260,9 +264,15 @@ fn build_scenario<const Q: usize>(out: &mut Vec<String>) -> serde_json::Value {
     // q = 2 has no banked checkpoint: the two classes are walked live and
     // their rays computed exactly; the wider rungs read the banked files
     let (rays, _scenario) = if Q == 2 {
-        let report =
-            maph::search::gale_dd::walk_classes(2, 2, 2, 2, 1_000, maph::search::gale_dd::HoloPolicy::Auto)
-                .expect("the q=2 walk");
+        let report = maph::search::gale_dd::walk_classes(
+            2,
+            2,
+            2,
+            2,
+            1_000,
+            maph::search::gale_dd::HoloPolicy::Auto,
+        )
+        .expect("the q=2 walk");
         let mut rays = Vec::new();
         for mk in &report.masks {
             let face = Face::certify(&rows, verts_of(mk)).expect("the class certifies");
@@ -282,7 +292,10 @@ fn build_scenario<const Q: usize>(out: &mut Vec<String>) -> serde_json::Value {
         (rays, scenario)
     };
     let n = 4 * Q * Q;
-    assert!(check_root(Q, Cyclo::<Q>::root()).is_ok(), "the root's two laws");
+    assert!(
+        check_root(Q, Cyclo::<Q>::root()).is_ok(),
+        "the root's two laws"
+    );
     let zeta = Cyclo::<Q>::root();
     let mut cards = Vec::new();
     let mut specs_f64: Vec<(Vec<f64>, String)> = Vec::new();
@@ -294,7 +307,9 @@ fn build_scenario<const Q: usize>(out: &mut Vec<String>) -> serde_json::Value {
                 Cyclo::<Q>::from_frac(Frac::new(s as i128, 1))
             })
             .collect();
-        let tight = (0..rows.count()).filter(|&v| dot_int(ray, rows.row(v)) == 0).count();
+        let tight = (0..rows.count())
+            .filter(|&v| dot_int(ray, rows.row(v)) == 0)
+            .count();
         let fwd = transform4d(&f, Q, zeta);
         let mut lit = 0usize;
         let mut spec = vec![0.0f64; n];
@@ -308,8 +323,7 @@ fn build_scenario<const Q: usize>(out: &mut Vec<String>) -> serde_json::Value {
             lit += 1;
             all_modes.insert(m);
             let v = e0.numerator() as f64 / e0.denominator() as f64
-                + (e1.numerator() as f64 / e1.denominator() as f64)
-                    * std::f64::consts::SQRT_2;
+                + (e1.numerator() as f64 / e1.denominator() as f64) * std::f64::consts::SQRT_2;
             spec[m] = v;
             top.push((v, m));
             exact_pairs.push((
@@ -331,11 +345,26 @@ fn build_scenario<const Q: usize>(out: &mut Vec<String>) -> serde_json::Value {
     let degenerate: Vec<(usize, usize)> = (0..cards.len())
         .flat_map(|a| (a + 1..cards.len()).map(move |b| (a, b)))
         .filter(|&(a, b)| {
-            let sa: Vec<bool> = cards[a]["spec"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap() > 1e-9).collect();
-            let sb: Vec<bool> = cards[b]["spec"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap() > 1e-9).collect();
+            let sa: Vec<bool> = cards[a]["spec"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_f64().unwrap() > 1e-9)
+                .collect();
+            let sb: Vec<bool> = cards[b]["spec"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_f64().unwrap() > 1e-9)
+                .collect();
             sa == sb
         })
-        .map(|(a, b)| (cards[a]["id"].as_i64().unwrap() as usize, cards[b]["id"].as_i64().unwrap() as usize))
+        .map(|(a, b)| {
+            (
+                cards[a]["id"].as_i64().unwrap() as usize,
+                cards[b]["id"].as_i64().unwrap() as usize,
+            )
+        })
         .collect();
     out.push(format!("q{Q}"));
     serde_json::json!({
@@ -364,5 +393,8 @@ fn main() {
     let end = html[start..].find(";\n").expect("the DATA terminator") + start + 1;
     let fresh = format!("{}{}{}", &html[..start], bundle, &html[end..]);
     std::fs::write(html_path, fresh).expect("the page writes");
-    println!("the catalogue rebuilt: the bundle {} bytes, the page refreshed", bundle.len());
+    println!(
+        "the catalogue rebuilt: the bundle {} bytes, the page refreshed",
+        bundle.len()
+    );
 }
