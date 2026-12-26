@@ -24,7 +24,7 @@
 //! Engine: Connes–Consani (the Weil explicit formula); ours: the port and
 //! the receipt at Pebble's own parameters (l = 1.6, m_dim = 24).
 
-pub const EULER_GAMMA: f64 = 0.5772156649015329;
+pub const EULER_GAMMA: f64 = std::f64::consts::EULER_GAMMA;
 
 /// `psi(1/4) = -gamma - pi/2 - 3 log 2`, the exact digamma identity.
 pub const PSI_QUARTER: f64 =
