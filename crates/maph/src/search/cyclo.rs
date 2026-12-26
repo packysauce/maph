@@ -239,6 +239,56 @@ impl<const N: usize> Ring for Cyclo<N> {
     }
 }
 
+// The operators are the Ring methods. A cyclotomic is a value; the native
+// spelling belongs at concrete call sites (the resampler, the witnesses),
+// while the ring-generic core stays on the Ring contract by design.
+impl<const N: usize> core::ops::Add for Cyclo<N> {
+    type Output = Cyclo<N>;
+    fn add(self, rhs: Cyclo<N>) -> Cyclo<N> {
+        self.plus(rhs)
+    }
+}
+
+impl<const N: usize> core::ops::Sub for Cyclo<N> {
+    type Output = Cyclo<N>;
+    fn sub(self, rhs: Cyclo<N>) -> Cyclo<N> {
+        self.minus(rhs)
+    }
+}
+
+impl<const N: usize> core::ops::Mul for Cyclo<N> {
+    type Output = Cyclo<N>;
+    fn mul(self, rhs: Cyclo<N>) -> Cyclo<N> {
+        self.times(rhs)
+    }
+}
+
+impl<const N: usize> core::ops::Neg for Cyclo<N> {
+    type Output = Cyclo<N>;
+    fn neg(self) -> Cyclo<N> {
+        let mut c = [Frac::ZERO; MAX_PHI];
+        for i in 0..MAX_PHI {
+            c[i] = -self.coeffs[i];
+        }
+        Cyclo { coeffs: c }
+    }
+}
+
+// Characteristic zero: every nonzero n divides exactly, per coefficient.
+impl<const N: usize> crate::search::fourier_ring::DivN for Cyclo<N> {
+    fn div_by_n(n: usize, x: Self) -> Option<Self> {
+        if n == 0 {
+            return None;
+        }
+        let d = Frac::new(n as i128, 1);
+        let mut c = [Frac::ZERO; MAX_PHI];
+        for i in 0..MAX_PHI {
+            c[i] = x.coeffs[i].div(&d);
+        }
+        Some(Cyclo { coeffs: c })
+    }
+}
+
 // ---- the tower transform: the 4D separable spectrum over Q(ζ_N) ----
 
 /// The conjugate automorphism: ζ ↦ ζ^{q−1} — the coefficients walk to

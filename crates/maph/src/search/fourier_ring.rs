@@ -169,3 +169,170 @@ impl Ring for Wide {
         self.0 == 0
     }
 }
+
+// ---- the generic zeta_N <-> zeta_M resampler (Pebble.Mace's Zeta core) ----
+//
+// Why lcm (not gcd): every N-th root zeta_N = zeta_L^(L/N) AND every M-th
+// root zeta_M = zeta_L^(L/M) live side-by-side in the ONE exact field
+// Q(zeta_L), L = lcm(N, M). gcd(N, M) is the number of points where the two
+// circles physically overlap. The carrier ring needs only a primitive
+// L-th root `wL` and DivN (characteristic zero always divides).
+
+/// Shift an `n`-point signal by `steps / l` of a full turn (`n | l`), inside
+/// any ring carrying a primitive `l`-th root `wl`: the modes ride
+/// `dft(n, wL^(l/n))`, mode `k` is multiplied by `wl^(-k*steps)`, and the
+/// unnormalized inverse comes home divided by `n`. The sign convention
+/// matches `dft_raw`'s `w^(k*j)`: `steps = +1` evaluates the trigonometric
+/// polynomial at `x = j/n + 1/l`.
+pub fn shift_in_lcm<R: DivN>(n: usize, l: usize, wl: R, steps: i64, sig: &[R]) -> Vec<R> {
+    assert!(n > 0 && l % n == 0, "shift_in_lcm needs n | l, n > 0");
+    assert!(
+        l <= u32::MAX as usize,
+        "the exponent arithmetic is u32-wide"
+    );
+    let stride = (l / n) as u32;
+    let wn = pow(wl, stride);
+    let modes = dft_raw(n, wn, sig);
+    let shifted: Vec<R> = modes
+        .iter()
+        .enumerate()
+        .map(|(k, m)| {
+            let e = ((-(k as i64) * steps).rem_euclid(l as i64)) as u32;
+            m.times(pow(wl, e))
+        })
+        .collect();
+    idft_raw(n, wn, &shifted)
+        .into_iter()
+        .map(|x| R::div_by_n(n, x).expect("DivN ring: n divides"))
+        .collect()
+}
+
+/// Lift an `n`-point signal onto the `l`-point common circle (`n | l`),
+/// evaluating the exact trigonometric polynomial at every slot. The
+/// original samples sit untouched at indices `0, l/n, 2(l/n), ...`.
+pub fn resample_to_lcm<R: DivN>(n: usize, l: usize, wl: R, sig: &[R]) -> Vec<R> {
+    assert!(n > 0 && l % n == 0, "resample_to_lcm needs n | l, n > 0");
+    let stride = l / n;
+    let cosets: Vec<Vec<R>> = (0..stride)
+        .map(|r| shift_in_lcm(n, l, wl, r as i64, sig))
+        .collect();
+    (0..l)
+        .map(|idx| cosets[idx % stride][idx / stride])
+        .collect()
+}
+
+/// Resample an `n`-point signal onto an `m`-point circle through the common
+/// home `l` (`n | l`, `m | l`): lossless when `n <= m`; exact aliasing when
+/// `n > m` — the high mode `k` folds cleanly onto `k mod m`.
+pub fn resample_n_to_m<R: DivN>(n: usize, m: usize, l: usize, wl: R, sig: &[R]) -> Vec<R> {
+    assert!(
+        n > 0 && m > 0 && l % n == 0 && l % m == 0,
+        "resample_n_to_m needs n | l and m | l"
+    );
+    let on_l = resample_to_lcm(n, l, wl, sig);
+    let step_m = l / m;
+    (0..m).map(|j| on_l[j * step_m]).collect()
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::number::frac::Frac;
+    use crate::search::cyclo::Cyclo;
+
+    /// The constant cyclotomic: the rational `v` carried in Q(zeta_N).
+    fn rat<const N: usize>(num: i128, den: i128) -> Cyclo<N> {
+        let mut c = [Frac::ZERO; crate::search::cyclo::MAX_PHI];
+        c[0] = Frac::new(num, den);
+        Cyclo { coeffs: c }
+    }
+
+    /// The k-th mode basis element: the signal whose DFT is 1 at k, 0
+    /// elsewhere — `f[j] = w^(-k*j)`, since `dft_raw` rides `w^(+kj)`.
+    fn mode<const N: usize>(n: usize, w: Cyclo<N>, k: usize) -> Vec<Cyclo<N>> {
+        let e = (n - k % n) % n;
+        (0..n).map(|j| pow(w, ((e * j) % n) as u32)).collect()
+    }
+
+    #[test]
+    fn zeta8_squared_is_the_fourth_root_and_the_real_part_squares_to_two() {
+        let z8 = Cyclo::<8>::root();
+        // zeta_8^2 = i: the coefficient of zeta^2 is exactly 1
+        let sq = z8 * z8;
+        let expected = {
+            let mut c = [Frac::ZERO; crate::search::cyclo::MAX_PHI];
+            c[2] = Frac::one();
+            Cyclo::<8> { coeffs: c }
+        };
+        assert_eq!(sq, expected, "zeta_8^2 is i, exactly");
+        // (zeta_8 + zeta_8^-1)^2 == 2: the compass sum's square is the rational two
+        let part = z8 + pow(z8, 7);
+        assert_eq!(part * part, rat::<8>(2, 1), "(z+z^-1)^2 = 2, exactly");
+    }
+
+    #[test]
+    fn refine_4_to_8_is_lossless_and_the_diagonals_are_exact() {
+        let w8 = Cyclo::<8>::root();
+        // an honest rational 4-point signal
+        let sig4: Vec<Cyclo<8>> = vec![rat(1, 1), rat(2, 1), rat(-1, 1), rat(0, 1)];
+        let sig8 = resample_n_to_m(4, 8, 8, w8, &sig4);
+        assert_eq!(sig8.len(), 8);
+        // the compass samples sit untouched at even slots
+        for j in 0..4 {
+            assert_eq!(sig8[2 * j], sig4[j], "the compass slot {j} moved");
+        }
+        // subsampling back recovers the signal exactly (8 -> 4, modes 4..7 zero)
+        let back = resample_n_to_m(8, 4, 8, w8, &sig8);
+        assert_eq!(back, sig4, "the 4->8->4 roundtrip is lossless");
+    }
+
+    #[test]
+    fn eight_half_step_shifts_return_cleanly() {
+        let w8 = Cyclo::<8>::root();
+        let sig4: Vec<Cyclo<8>> = vec![rat(3, 1), rat(-2, 1), rat(1, 1), rat(0, 1)];
+        let mut cur = sig4.clone();
+        for _ in 0..8 {
+            cur = shift_in_lcm(4, 8, w8, 1, &cur);
+        }
+        assert_eq!(cur, sig4, "eight half-step shifts are the identity");
+    }
+
+    #[test]
+    fn square_to_hexagon_to_square_is_lossless_in_q_zeta_12() {
+        let w12 = Cyclo::<12>::root();
+        let sig4: Vec<Cyclo<12>> = vec![rat(1, 1), rat(0, 1), rat(-3, 1), rat(2, 1)];
+        let sig6 = resample_n_to_m(4, 6, 12, w12, &sig4);
+        assert_eq!(sig6.len(), 6);
+        let back = resample_n_to_m(6, 4, 12, w12, &sig6);
+        assert_eq!(back, sig4, "4->6->4 in Q(zeta_12) is lossless");
+    }
+
+    #[test]
+    fn hexagon_to_square_aliases_mode_4_onto_mode_0() {
+        let w12 = Cyclo::<12>::root();
+        // a pure mode-4 signal on Z_6
+        let w6 = pow(w12, 2); // zeta_12^2 = zeta_6
+        let sig6 = mode(6, w6, 4);
+        let sig4 = resample_n_to_m(6, 4, 12, w12, &sig6);
+        // the aliased spectrum is pure DC on Z_4
+        let w4 = pow(w12, 3); // zeta_12^3 = zeta_4
+        let spec = dft_raw(4, w4, &sig4);
+        for (k, s) in spec.iter().enumerate() {
+            let zero = s.is_zero();
+            if k == 0 {
+                assert!(!zero, "mode 4 folded onto mode 0: the DC line must be lit");
+            } else {
+                assert!(zero, "mode {k} must be dark after the fold");
+            }
+        }
+    }
+
+    #[test]
+    fn triangle_to_pentagon_roundtrips_in_q_zeta_15() {
+        let w15 = Cyclo::<15>::root();
+        let sig3: Vec<Cyclo<15>> = vec![rat(1, 1), rat(4, 1), rat(-2, 1)];
+        let sig5 = resample_n_to_m(3, 5, 15, w15, &sig3);
+        assert_eq!(sig5.len(), 5);
+        let back = resample_n_to_m(5, 3, 15, w15, &sig5);
+        assert_eq!(back, sig3, "3->5->3 in Q(zeta_15) is lossless");
+    }
+}
