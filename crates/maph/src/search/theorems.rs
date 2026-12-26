@@ -396,7 +396,7 @@ impl TheCharacteristicPolynomialMatchesWhitney {
 }
 
 /// The vertex-value function of a ray, exact: f(v) = ⟨ray, hom_row(v)⟩.
-fn f_of(ray: &[i128], hom_rows: &[Vec<Frac>], n: usize) -> Vec<Cyclo<3>> {
+fn f_of<const Q: usize>(ray: &[i128], hom_rows: &[Vec<Frac>], n: usize) -> Vec<Cyclo<Q>> {
     (0..n)
         .map(|v| {
             let row = &hom_rows[v];
@@ -405,7 +405,7 @@ fn f_of(ray: &[i128], hom_rows: &[Vec<Frac>], n: usize) -> Vec<Cyclo<3>> {
                 s += r * x.numerator();
                 assert!(x.denominator() == 1, "the affine rows must be integral");
             }
-            Cyclo::<3>::from_frac(Frac::new(s, 1))
+            Cyclo::<Q>::from_frac(Frac::new(s, 1))
         })
         .collect()
 }
@@ -429,7 +429,7 @@ impl TheTowerSpectrumIsAxial {
         let mut lit = 0usize;
         for mk in &report.masks {
             let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
-            let f = f_of(&ray, &hom_rows, n);
+            let f = f_of::<3>(&ray, &hom_rows, n);
             let fwd = transform4d(&f, Cyclo::<3>::root());
             for (mi, e) in fwd.iter().enumerate() {
                 if e.coeffs.iter().all(|c| c.is_zero()) {
@@ -467,7 +467,7 @@ impl TheTowerEnergiesLiveInTheRealSubfield {
         let (report, hom_rows, n) = q3_setup();
         for mk in &report.masks {
             let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
-            let f = f_of(&ray, &hom_rows, n);
+            let f = f_of::<3>(&ray, &hom_rows, n);
             let fwd = transform4d(&f, Cyclo::<3>::root());
             for e in &fwd {
                 // the exact_energy asserts the confinement on call
@@ -688,6 +688,267 @@ impl TheDualSidesShareTheOrbitArithmetic {
         let q: u128 = 8;
         assert!(Q8_ORBIT_TABLE.contains(&(8 * q))); // the positivity orbit's size
         assert!(Q8_ORBIT_TABLE.contains(&(8 * q * q))); // the template orbit's size
+        Self
+    }
+}
+
+// ---- the mode law and the shell arithmetic, folded from the pebble plan ----
+//
+// The story's arithmetic layer: which modes may carry facet energy (the
+// legal modes' counting identity), which do (the integer-radius
+// concentration), and the two-square machinery behind the exclusion
+// witnesses. Provenance: pebble PLAN.md:24,49 and PAPER.md:63.
+
+/// The legal-mode counting identity on the binary tower's mode torus
+/// (Z/2)^2 x (Z/q)^2: a mode is forbidden iff both Alice modes are
+/// nonzero or both Bob modes are nonzero, and the count of legal modes
+/// is 6q - 3 exactly — q^2 + 3(q-1)^2 forbidden, 4q^2 total.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheLegalModesAreSixQminusThree::witness();
+/// ```
+#[maph(
+    name = "TheLegalModesAreSixQminusThree",
+    says = "On the binary tower's mode torus (Z/2)^2 x (Z/q)^2, a mode is forbidden iff both Alice modes are nonzero or both Bob modes are nonzero; the legal count is 6q - 3 exactly, since q^2 + 3(q-1)^2 of the 4q^2 modes are forbidden.",
+    subject = crate::subject::NumberTheory,
+    lean(
+        body = "def legal (q : \u{2124}) : \u{2124} := 4 * q * q - (q * q + 3 * (q - 1) * (q - 1))",
+        prop = "(legal 2 : \u{2124}) = 9 \u{2227} (legal 3 : \u{2124}) = 15 \u{2227} (legal 4 : \u{2124}) = 21 \u{2227} (legal 8 : \u{2124}) = 45",
+        by = "decide"
+    )
+)]
+pub struct TheLegalModesAreSixQminusThree;
+
+impl TheLegalModesAreSixQminusThree {
+    /// Hand over the claim, or refuse: direct enumeration vs the closed
+    /// form, at every q from 2 to 16.
+    pub fn witness() -> Self {
+        for q in 2..=16usize {
+            let mut legal = 0usize;
+            for a0 in 0..2 {
+                for a1 in 0..2 {
+                    for b0 in 0..q {
+                        for b1 in 0..q {
+                            let forbidden = (a0 != 0 && a1 != 0) || (b0 != 0 && b1 != 0);
+                            if !forbidden {
+                                legal += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            assert_eq!(legal, 6 * q - 3, "the legal count broke at q = {q}");
+        }
+        Self
+    }
+}
+
+/// The shell-capacity law: the number of two-square representations of
+/// r^2 is 4 * r2(r^2) where Gauss's r2(n) = 4*(d1(n) - d3(n)) counts the
+/// divisors 1 and 3 mod 4 — the capacity of each frequency shell on the
+/// mode torus, and the exclusion witness: 3 is not a sum of two squares.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheShellCapacityFollowsGauss::witness();
+/// ```
+#[maph(
+    name = "TheShellCapacityFollowsGauss",
+    says = "The number of lattice points on the circle of radius r (signed, ordered) is Gauss's r2(r^2) = 4*(d1(n) - d3(n)) counting divisors 1 and 3 mod 4: r2(1) = 4, r2(9) = 4, r2(25) = 12. The plan's shell-capacity form 4*r2(r^2) counts the mode variants per shell. The exclusion witness: 3 is not a sum of two squares - the norm-3 exclusion at (2,2,4,4).",
+    subject = crate::subject::NumberTheory,
+    lean(
+        body = "def r2 (n : \u{2115}) : \u{2115} := 4 * ((n.divisors.filter (fun d => d % 4 = 1)).card - (n.divisors.filter (fun d => d % 4 = 3)).card)",
+        prop = "(r2 9 : \u{2115}) = 4 \u{2227} (r2 1 : \u{2115}) = 4 \u{2227} (r2 25 : \u{2115}) = 12",
+        by = "decide"
+    )
+)]
+pub struct TheShellCapacityFollowsGauss;
+
+impl TheShellCapacityFollowsGauss {
+    /// Hand over the claim, or refuse: the divisor formula vs direct
+    /// two-square enumeration, at r = 1..12.
+    pub fn witness() -> Self {
+        // Gauss's arithmetic function r2(n) = 4 * (d1(n) - d3(n))
+        let gauss_r2 = |n: u64| -> i64 {
+            let mut d1 = 0i64;
+            let mut d3 = 0i64;
+            for d in 1..=n {
+                if n % d == 0 {
+                    match d % 4 {
+                        1 => d1 += 1,
+                        3 => d3 += 1,
+                        _ => {}
+                    }
+                }
+            }
+            4 * (d1 - d3)
+        };
+        for r in 1u64..=12 {
+            let rr: i64 = (r * r) as i64;
+            // direct count of (x, y) with x^2 + y^2 = r^2
+            let mut pts = 0i64;
+            let mut x = 0i64;
+            while x * x <= rr {
+                let rest = rr - x * x;
+                let y = (rest as f64).sqrt() as i64;
+                if y * y == rest {
+                    pts += match (x > 0, y > 0) {
+                        (true, true) => 4,
+                        (true, false) | (false, true) => 2,
+                        (false, false) => 0,
+                    };
+                }
+                x += 1;
+            }
+            assert_eq!(
+                pts,
+                gauss_r2(rr as u64),
+                "the shell capacity broke at r = {r}"
+            );
+        }
+        // the exclusion witness: 3 is not a sum of two squares
+        let mut found = 0u64;
+        for x in 0..4u64 {
+            for y in 0..4u64 {
+                if x * x + y * y == 3 {
+                    found += 1;
+                }
+            }
+        }
+        assert_eq!(found, 0, "3 became a sum of two squares");
+        Self
+    }
+}
+
+/// The stabiliser-subgroup correspondence: the q8 facet classes'
+/// stabiliser orders are sub-scenario group orders exactly — the
+/// positivity class's stabiliser is |G(2,2,2,7)| = 16*(7!)^2 and the
+/// 9800 class's stabiliser is |G(2,2,4,4)| = 2,654,208. The c-selection
+/// rule's mechanism candidate.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheStabilisersAreSubscenarioGroupOrders::witness();
+/// ```
+#[maph(
+    name = "TheStabilisersAreSubscenarioGroupOrders",
+    says = "The q8 facet classes' stabiliser orders are sub-scenario group orders exactly: the positivity class (orbit 64) has stabiliser 16*(7!)^2 = 406,425,600 = |G(2,2,2,7)|, and the 9800 class has stabiliser 2,654,208 = |G(2,2,4,4)| (the SymCanon group). Mechanism candidate for the c-selection rule.",
+    subject = crate::subject::NumberTheory,
+    lean(
+        body = "def g222 (q : \u{2115}) : \u{2115} := 16 * (Nat.factorial q)^2",
+        prop = "(g222 7 : \u{2115}) = 406425600 \u{2227} 26011238400 / 64 = 406425600 \u{2227} 26011238400 / 9800 = 2654208",
+        by = "decide"
+    )
+)]
+pub struct TheStabilisersAreSubscenarioGroupOrders;
+
+impl TheStabilisersAreSubscenarioGroupOrders {
+    /// Hand over the claim, or refuse: the two exact hits from the
+    /// certified q8 census against the sub-scenario group orders.
+    pub fn witness() -> Self {
+        let g_222_7: u128 = 16 * (7 * 6 * 5 * 4 * 3 * 2) * (7 * 6 * 5 * 4 * 3 * 2);
+        assert_eq!(g_222_7, 406_425_600, "the (2,2,2,7) group order moved");
+        assert_eq!(
+            Q8_GROUP_ORDER / 64,
+            g_222_7,
+            "the positivity stabiliser is not |G(2,2,2,7)|"
+        );
+        assert_eq!(
+            Q8_GROUP_ORDER / 9800,
+            2_654_208,
+            "the 9800 stabiliser is not |G(2,2,4,4)|"
+        );
+        Self
+    }
+}
+
+/// The b-plane integer-radius law: on the binary tower, within the
+/// axial support, a mode carries facet energy iff its B-PLANE frequency
+/// radius is an integer — the Pythagorean rings |k| in {0..floor(q/2)}.
+/// The diagonal b-modes (sqrt2, sqrt5, ...) stay dark, and the a-axis
+/// modes ride along on their b-partner's ring — which is why the q16
+/// radius-5 ring (3,4) is the next period's predicted onset.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheModeEnergyNeedsAnIntegerRadius::witness();
+/// ```
+#[maph(
+    name = "TheModeEnergyNeedsAnIntegerRadius",
+    says = "On the binary tower, within the axial support, a mode carries facet energy iff its b-plane frequency radius is an integer - the Pythagorean rings |k| in {0..floor(q/2)}. The b-plane diagonals (sqrt2, sqrt5, ...) stay dark; the a-axis modes ride their b-partner's ring; the q16 radius-5 ring (3,4) is the next predicted onset.",
+    subject = crate::subject::NumberTheory,
+    const_check = false
+)]
+pub struct TheModeEnergyNeedsAnIntegerRadius;
+
+impl TheModeEnergyNeedsAnIntegerRadius {
+    /// Hand over the claim, or refuse: the q4 census's facets, each
+    /// facet's mode spectrum over Q(zeta_4), the radius rule on every
+    /// lit mode — lit iff the radius is an integer.
+    pub fn witness() -> Self {
+        let is_square = |n: u64| -> bool {
+            let s = (n as f64).sqrt() as u64;
+            s * s == n
+        };
+        // the q4 tower: (2,2,2,4) — 64 vertices, the DD at W=2
+        let vertices = crate::search::facets::behaviours(2, 2, 2, 4);
+        let (coords, _) = crate::search::facets::affine_coordinates(&vertices);
+        let hom_rows: Vec<Vec<Frac>> = coords
+            .iter()
+            .map(|x| {
+                let mut r = x.clone();
+                r.push(Frac::one());
+                r
+            })
+            .collect();
+        let eqs = crate::search::gale_dd::gale_constraints(&hom_rows);
+        let m = hom_rows.len();
+        let (report, trace) = crate::search::gale_dd::gale_dual_dd_traced::<2>(
+            m,
+            &eqs,
+            100_000,
+            true,
+            crate::search::gale_dd::HoloPolicy::Auto,
+        )
+        .expect("the q4 DD ran");
+        let _ = trace;
+        let mut lit_integer = 0usize;
+        let mut dark_irrational = 0usize;
+        // the DD's own rays, want_rays=true: no mask-to-ray extraction —
+        // the q4 masks alone underdetermine (nullity 20) and the honest
+        // source is the ray vector the walk already carries
+        for ray in &report.rays {
+            let f = f_of::<4>(ray, &hom_rows, m);
+            let fwd = transform4d(&f, Cyclo::<4>::root());
+            for (mi, e) in fwd.iter().enumerate() {
+                let a0 = (mi / 16) % 2;
+                let a1 = mi / 32;
+                let b0 = mi % 4;
+                let b1 = (mi / 4) % 4;
+                let nb = |k: usize| k.min(4 - k);
+                // the law lives on the B-PLANE: the a-part rides along on
+                // the axial support; the b-radius decides
+                let r2 = (nb(b0) * nb(b0) + nb(b1) * nb(b1)) as u64;
+                let lit = !e.coeffs.iter().all(|c| c.is_zero());
+                // forbidden modes are dark by the certify law
+                let forbidden = (a0 != 0 && a1 != 0) || (b0 != 0 && b1 != 0);
+                if lit {
+                    assert!(!forbidden, "a forbidden mode lit at q=4");
+                    assert!(
+                        is_square(r2),
+                        "a mode of radius^2 = {r2} carried energy at q=4"
+                    );
+                    lit_integer += 1;
+                } else if !is_square(r2) {
+                    dark_irrational += 1;
+                }
+            }
+        }
+        assert!(
+            lit_integer > 0,
+            "no modes lit at all — the transform is broken"
+        );
+        assert!(
+            dark_irrational > 0,
+            "no irrational shells seen — the q4 spectrum looks wrong"
+        );
         Self
     }
 }

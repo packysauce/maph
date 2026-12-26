@@ -22,4 +22,8 @@ fn the_orbit_arithmetic_witnesses_hand_over() {
     let _ = maph::search::theorems::TheFacetStabilisersAreSmooth::witness();
     let _ = maph::search::theorems::TheTemplateStabiliserIsTheLadderBase::witness();
     let _ = maph::search::theorems::TheDualSidesShareTheOrbitArithmetic::witness();
+    let _ = maph::search::theorems::TheLegalModesAreSixQminusThree::witness();
+    let _ = maph::search::theorems::TheShellCapacityFollowsGauss::witness();
+    let _ = maph::search::theorems::TheStabilisersAreSubscenarioGroupOrders::witness();
+    let _ = maph::search::theorems::TheModeEnergyNeedsAnIntegerRadius::witness();
 }
