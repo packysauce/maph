@@ -588,7 +588,8 @@ fn marginals(
 // The banked q8 census's certified orbit table is the data; the claims
 // check the ARITHMETIC the campaign already read off it. Provenance: the
 // facet classes and their orbit sizes come from the certified q8 walk
-// (129,085 facets, 11 classes); the smoothness and the ladder base are
+// (129,096 facets, 11 classes — the census count; PAPER.md:137's 129,085
+// is a typo the session memory inherited); the smoothness and the ladder base are
 // what the factorizations actually show.
 
 /// The q8 orbit arithmetic: the group order 16*(q!)^2, the banked orbit
