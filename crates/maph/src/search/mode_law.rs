@@ -180,3 +180,127 @@ const fn axis_points(r: usize) -> usize {
 }
 const _: () = assert!(ring_modes::<16>(25) == 3 * axis_points(5));
 const _: () = assert!(ring_modes::<16>(9) == 3 * axis_points(3));
+
+// ---- the capacity is a step function of the ring's POSITION ----
+//
+// "12 for everybody" was the interior-ring sample talking. The honest
+// law: the circle's ±r antipodes collapse at the top ring — k = q/2 is
+// self-inverse, so the boundary ring carries 2 axis points (6 modes),
+// the interior rings carry 4 (12 modes), the origin carries 1 (3 modes).
+// The radius's two-square richness NEVER matters: the axiality forbids
+// every off-axis point at every rung.
+const _: () = assert!(ring_modes::<4>(4) == 6); // r = q/2: the boundary ring halves
+const _: () = assert!(ring_modes::<2>(1) == 6); // q=2's only ring is the boundary
+const _: () = assert!(ring_modes::<4>(1) == 12); // interior: full
+const _: () = assert!(ring_modes::<6>(9) == 6); // r=3 = q/2 at q=6: boundary
+const _: () = assert!(ring_modes::<6>(4) == 12); // r=2 interior at q=6
+
+/// The lit capacity of the ring at coordinate r, rung Q — the step
+/// function: 3 at the origin, 12 in the interior, 6 at the q/2 boundary.
+pub const fn ring_capacity<const Q: usize>(r: usize) -> usize {
+    if r == 0 {
+        3
+    } else if 2 * r < Q {
+        12
+    } else {
+        6
+    }
+}
+const _: () = assert!(ring_capacity::<16>(5) == 12);
+const _: () = assert!(ring_capacity::<16>(8) == 6);
+const _: () = assert!(ring_capacity::<10>(5) == 6);
+const _: () = assert!(ring_capacity::<11>(5) == 12);
+
+// the total: the legal modes = the sum of the ring capacities over the
+// visible rings — the counting identity rebuilt from the step function
+const fn ring_sum<const Q: usize>() -> usize {
+    let mut total = 0usize;
+    let mut r = 0usize;
+    while 2 * r <= Q {
+        total += ring_capacity::<Q>(r);
+        r += 1;
+    }
+    total
+}
+const _: () = assert!(ring_sum::<2>() == 9);
+const _: () = assert!(ring_sum::<4>() == 21);
+const _: () = assert!(ring_sum::<8>() == 45);
+const _: () = assert!(ring_sum::<12>() == 69);
+
+// ---- the periodic table, as const code ----
+//
+// Pebble's table thread (PLAN.md §1) becomes maph code with the
+// corrections this week earned: the shell capacity is the axiality-
+// filtered 3 * axis_points(r), not the plan's unfiltered 4 * r2(r^2) —
+// rustc refused the 48 and measured the 12.
+
+/// One rung's periodic-table row, evaluated by rustc: the classes so
+/// far (the accumulator), the births this rung, the visible rings
+/// (|k| in {0..floor(q/2)}, the last one fully visible when q is odd),
+/// and the lit capacity each visible ring carries.
+pub const fn periodic_row<const Q: usize>() -> (usize, usize, usize, usize) {
+    // the accumulator classes(q) = 2 + sum over odd primes p <= q-1 of (p+1)/2
+    let mut classes = 2usize;
+    let mut p = 3usize;
+    while p < Q {
+        // odd prime test, const
+        let mut is_p = true;
+        let mut d = 3usize;
+        while d * d <= p {
+            if p % d == 0 {
+                is_p = false;
+            }
+            d += 2;
+        }
+        if is_p {
+            classes += (p + 1) / 2;
+        }
+        p += 2;
+    }
+    // the births this rung: q/2 when q-1 is an odd prime and q >= 4 even
+    let mut births = 0usize;
+    if Q >= 4 && Q % 2 == 0 {
+        let n = Q - 1;
+        let mut is_p = n >= 3;
+        if is_p {
+            let mut d = 3usize;
+            while d * d <= n {
+                if n % d == 0 {
+                    is_p = false;
+                }
+                d += 2;
+            }
+        }
+        if is_p {
+            births = Q / 2;
+        }
+    }
+    let rings = Q / 2 + 1; // |k| in {0..floor(q/2)}
+    let capacity = ring_modes::<Q>(1); // every r >= 1 ring carries 12 at the tower
+    (classes, births, rings, capacity)
+}
+
+/// The table's spine, compiled: the class ledger at the certified rungs
+/// against the accumulator — the same rows the disk census banked
+/// (SNAPSHOT.md's 96/2, 424/4, 1840/4, 7736/7, 31808/7, 129096/11).
+const _: () = assert!(periodic_row::<2>().0 == 2);
+const _: () = assert!(periodic_row::<3>().0 == 2);
+const _: () = assert!(periodic_row::<4>().0 == 4);
+const _: () = assert!(periodic_row::<5>().0 == 4);
+const _: () = assert!(periodic_row::<6>().0 == 7);
+const _: () = assert!(periodic_row::<7>().0 == 7);
+const _: () = assert!(periodic_row::<8>().0 == 11);
+
+// the births: silence through q=10, the pulse at q=12 (the pre-registered
+// 17 = 11 + 6: the q=12 birth is 12/2 = 6 since 11 is an odd prime)
+const _: () = assert!(periodic_row::<10>().1 == 0);
+const _: () = assert!(periodic_row::<11>().1 == 0);
+const _: () = assert!(periodic_row::<12>().1 == 6);
+const _: () = assert!(periodic_row::<12>().0 == 17);
+
+// the shell structure: the rings and their capacity at the walked rungs
+const _: () = assert!(periodic_row::<4>().2 == 3);
+const _: () = assert!(periodic_row::<8>().2 == 5);
+const _: () = assert!(periodic_row::<16>().2 == 9);
+const _: () = assert!(periodic_row::<4>().3 == 12);
+const _: () = assert!(periodic_row::<16>().3 == 12);
