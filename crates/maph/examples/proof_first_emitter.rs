@@ -95,6 +95,7 @@ fn main() {
             if rank + 2 == width {
                 shared_total += 1;
                 shared_for_i += 1;
+                println!("EDGE {i} {j}");
             }
         }
         if shared_for_i == 0 {
