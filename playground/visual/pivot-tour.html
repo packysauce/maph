@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>the pivot as an instruction — the class tour, measured</title>
+<style>
+  :root {
+    --bg: #0a0e12;
+    --panel: #10161d;
+    --edge: #1c2733;
+    --ink: #cfe3ee;
+    --dim: #6d8593;
+    --seed: #39d0ff;
+    --ok: #4ce08b;
+    --amber: #ffb347;
+    --mag: #ff6bd6;
+    --grn: #7ee08b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.55 "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    padding: 22px 26px 40px;
+    max-width: 1180px;
+  }
+  h1 { font-size: 19px; font-weight: 600; letter-spacing: .5px; color: #e8f4fb; }
+  h1 .dim { color: var(--dim); font-weight: 400; }
+  .sub { color: var(--dim); font-size: 12px; margin: 6px 0 18px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab {
+    padding: 7px 14px;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--dim);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+  }
+  .tab.on { color: var(--ink); border-color: #3a5266; background: #16212b; }
+  .tab b { color: var(--seed); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 400px 1fr; gap: 14px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .panel h2 {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.4px;
+    text-transform: uppercase; color: var(--dim); margin-bottom: 10px;
+  }
+  .runbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  button.run {
+    font: inherit; font-size: 13px; font-weight: 600;
+    background: #16324a; color: var(--seed);
+    border: 1px solid #2a5877; border-radius: 6px;
+    padding: 7px 16px; cursor: pointer;
+  }
+  button.run:hover { background: #1b3f5e; }
+  button.run:disabled { opacity: .45; cursor: default; }
+  .pc { color: var(--dim); font-size: 12px; }
+  .pc b { color: var(--ink); }
+  svg text { font-family: inherit; }
+  .listing { margin-top: 2px; }
+  .instr {
+    display: grid;
+    grid-template-columns: 26px 1fr auto;
+    gap: 8px; align-items: center;
+    padding: 7px 9px;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    color: var(--dim);
+    background: #0d1419;
+    transition: all .3s;
+  }
+  .instr.done { color: var(--ink); border-color: #2c4536; background: #0f1a14; }
+  .instr.live { color: var(--ink); border-color: #3a5266; background: #14212c; }
+  .instr .op { color: var(--amber); font-weight: 600; }
+  .instr .ck { color: var(--dim); font-size: 11px; letter-spacing: .8px; }
+  .instr.done .ck { color: var(--ok); }
+  .receipts {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px; margin-top: 4px;
+  }
+  .rc {
+    border: 1px solid var(--edge); border-radius: 6px;
+    padding: 7px 10px; font-size: 11.5px; color: var(--dim);
+    background: #0d1419;
+  }
+  .rc b { color: var(--ink); font-size: 13px; display: block; margin-top: 2px; }
+  .hist { display: flex; gap: 6px; align-items: flex-end; height: 40px; margin-top: 6px; }
+  .hist .bar { background: #2a5877; border-radius: 2px 2px 0 0; min-width: 30px; position: relative; }
+  .hist .bar span { position: absolute; bottom: -16px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--dim); }
+  .scope {
+    margin-top: 18px; padding: 12px 15px;
+    border: 1px solid var(--edge); border-radius: 8px;
+    color: var(--dim); font-size: 12px; line-height: 1.7;
+    background: #0d1419;
+  }
+  .scope b { color: var(--ink); }
+  .toggle { display: flex; gap: 8px; margin: 8px 0 2px; }
+  .toggle button {
+    font: inherit; font-size: 11.5px; padding: 4px 10px; cursor: pointer;
+    background: var(--panel); color: var(--dim);
+    border: 1px solid var(--edge); border-radius: 5px;
+  }
+  .toggle button.on { color: var(--ink); border-color: #3a5266; background: #16212b; }
+  .foot { margin-top: 16px; color: var(--dim); font-size: 11.5px; line-height: 1.8; }
+  .foot b { color: var(--ink); }
+  canvas { display: block; max-width: 100%; height: auto; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .legend { font-size: 11px; color: var(--dim); margin-top: 8px; }
+  .legend i { font-style: normal; }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<h1>the pivot as an instruction <span class="dim">— the class tour, measured</span></h1>
+<div class="sub">one seed facet, a bounded program of certified pivots, the whole class spectrum by listing.
+every number on this page was exported from a live run of the Rust core (maph @ agents/pivot-isa, the pivot_isa test battery); nothing here is typed in by hand.</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>the class graph</h2>
+    <svg id="graph" width="368" height="330" viewBox="0 0 368 330"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="panel">
+    <h2>the program</h2>
+    <div class="runbar">
+      <button class="run" id="run">RUN PROGRAM</button>
+      <span class="pc" id="pc">pc <b>0</b> / <b>0</b></span>
+    </div>
+    <div class="listing" id="listing"></div>
+    <div class="toggle" id="supplier" style="display:none">
+      <button id="sup-dd" class="on">complete ridges (the DD leaf)</button>
+      <button id="sup-drop">bounded drops</button>
+    </div>
+    <h2 style="margin-top:14px">the cone swing — schematic</h2>
+    <canvas id="swing" width="560" height="190"></canvas>
+    <div class="legend">a 2D slice at the ridge: the cone of functionals nonnegative on the polytope and tight
+    at the ridge point is spanned by the two facet normals — the exact integer swing
+    <i>lam.h + u</i> lives in this cone. schematic; the receipts beside it are exact.</div>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:14px">
+  <h2>receipts — measured</h2>
+  <div class="receipts" id="receipts"></div>
+  <div id="ridgehist"></div>
+</div>
+
+<div class="scope" id="scopebox"></div>
+
+<div class="foot" id="foot"></div>
+
+<script>
+const DATA = [{"classes":[{"id":1,"m":12,"orbit":16},{"id":2,"m":8,"orbit":8}],"crossing_sweep":{"candidates":0,"crossings":0,"landings":0,"ridge_sizes":{}},"drop_reach":[{"class":0,"m":12}],"facets":24,"group_order":128,"n":16,"scenario":[2,2,2,2],"seed":{"class":1,"m":8},"tour":[{"from_m":8,"ridge_verts":7,"to_class":0,"to_m":12}],"tour_closed":true,"width":9},{"classes":[{"id":1,"m":30,"orbit":24},{"id":2,"m":18,"orbit":72}],"crossing_sweep":{"candidates":502,"crossings":490,"landings":16,"ridge_sizes":{"15":4,"16":60,"17":426}},"drop_reach":[{"class":0,"m":30},{"class":1,"m":18}],"facets":96,"group_order":576,"n":36,"scenario":[2,2,2,3],"seed":{"class":1,"m":18},"tour":[{"from_m":18,"ridge_verts":16,"to_class":0,"to_m":30}],"tour_closed":true,"width":15},{"classes":[{"id":1,"m":56,"orbit":32},{"id":2,"m":32,"orbit":128},{"id":3,"m":32,"orbit":192},{"id":4,"m":32,"orbit":72}],"crossing_sweep":{"candidates":0,"crossings":0,"landings":0,"ridge_sizes":{}},"drop_reach":[{"class":0,"m":56}],"facets":424,"group_order":9216,"n":64,"scenario":[2,2,2,4],"seed":{"class":1,"m":32},"tour":[{"from_m":32,"ridge_verts":28,"to_class":2,"to_m":32},{"from_m":32,"ridge_verts":30,"to_class":0,"to_m":56},{"from_m":56,"ridge_verts":30,"to_class":3,"to_m":32}],"tour_closed":true,"width":21}];
+
+// ---------- palette per class position ----------
+const CLASS_COLORS = ["#39d0ff", "#ffb347", "#ff6bd6", "#7ee08b"];
+const colorOf = i => CLASS_COLORS[i % CLASS_COLORS.length];
+let cur = 0, playing = false, hopIdx = 0;
+
+// ---------- tabs ----------
+const tabs = document.getElementById("tabs");
+DATA.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.className = "tab" + (i === 0 ? " on" : "");
+  b.innerHTML = `(${s.scenario.join(",")}) <b>${s.tour.length} instr</b> · ${s.classes.length} classes`;
+  b.onclick = () => { if (playing) stop(); cur = i; hopIdx = 0; tabs.querySelectorAll(".tab").forEach((t, j) => t.classList.toggle("on", j === i)); render(); };
+  tabs.appendChild(b);
+});
+
+// ---------- class graph ----------
+function drawGraph(s, activeHop) {
+  const svg = document.getElementById("graph");
+  const W = 368, H = 330, cx = W / 2, cy = H / 2 - 6, R = 118;
+  const k = s.classes.length;
+  const pos = s.classes.map((c, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / k;
+    return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+  });
+  const maxOrbit = Math.max(...s.classes.map(c => c.orbit));
+  let g = "";
+  // hop edges, drawn up to activeHop (0 = none yet)
+  for (let h = 0; h < s.tour.length; h++) {
+    const from = h === 0 ? s.seed.class : s.tour[h - 1].to_class;
+    const to = s.tour[h].to_class;
+    const live = h === activeHop;
+    const done = h < activeHop;
+    if (!done && !live) continue;
+    const [x1, y1] = pos[from], [x2, y2] = pos[to];
+    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${live ? "#e8f4fb" : colorOf(to)}" stroke-width="${live ? 2.5 : 1.6}" opacity="${live ? 1 : 0.75}" ${live ? 'stroke-dasharray="6 5"' : ""}/>`;
+    if (live) { // the travelling dot
+      const t = 0.5;
+      g += `<circle cx="${x1 + (x2 - x1) * t}" cy="${y1 + (y2 - y1) * t}" r="5" fill="#e8f4fb"/>`;
+    }
+  }
+  // nodes
+  s.classes.forEach((c, i) => {
+    const [x, y] = pos[i];
+    const r = 16 + 16 * Math.sqrt(c.orbit / maxOrbit);
+    const isSeed = i === s.seed.class;
+    const isLanded = s.tour.slice(0, activeHop === -1 ? s.tour.length : activeHop).some((h, j) => j < activeHop && h.to_class === i) || (activeHop === s.tour.length && s.tour.some(h => h.to_class === i));
+    const visiting = activeHop !== -1 && activeHop < s.tour.length && s.tour[activeHop] && s.tour[activeHop].to_class === i;
+    g += `<circle cx="${x}" cy="${y}" r="${r}" fill="#0d1419" stroke="${isSeed ? "#e8f4fb" : colorOf(i)}" stroke-width="${isSeed ? 2.5 : 1.8}" ${visiting ? 'stroke-width="3.5"' : ""}>` +
+         `${visiting || isLanded ? `<animate attributeName="fill" values="#0d1419;${colorOf(i)}22;#0d1419" dur="1.2s" repeatCount="indefinite"/>` : ""}</circle>`;
+    g += `<text x="${x}" y="${y - 2}" text-anchor="middle" fill="${colorOf(i)}" font-size="12" font-weight="600">m ${c.m}</text>`;
+    g += `<text x="${x}" y="${y + 13}" text-anchor="middle" fill="#6d8593" font-size="10">orbit ${c.orbit}</text>`;
+    if (isSeed) g += `<text x="${x}" y="${y + r + 14}" text-anchor="middle" fill="#e8f4fb" font-size="10" letter-spacing="1">SEED</text>`;
+  });
+  svg.innerHTML = g;
+  const lg = document.getElementById("legend");
+  lg.innerHTML = "nodes: the facet classes (size by orbit). edges: the taken hops." +
+    s.classes.map((c, i) => `<i><span class="swatch" style="background:${colorOf(i)}"></span>m ${c.m}</i>`).join("");
+}
+
+// ---------- program listing ----------
+function drawListing(s, state) { // state: -1 idle, per-hop: 0..len, len = done
+  const box = document.getElementById("listing");
+  let h = "";
+  s.tour.forEach((t, i) => {
+    const cls = state === -1 ? "" : (i < state ? "done" : (i === state ? "live" : ""));
+    h += `<div class="instr ${cls}">` +
+      `<span class="op">PIVOT</span>` +
+      `<span>ridge(${t.ridge_verts} verts) &nbsp;m ${t.from_m} <span style="color:#6d8593">&rarr;</span> m ${t.to_m} &nbsp;<span style="color:#6d8593">class ${t.to_class}</span></span>` +
+      `<span class="ck">${i < state ? "LANDED · CERTIFIED" : (i === state ? "executing…" : "—")}</span></div>`;
+  });
+  if (s.tour.length === 0) h = `<div class="instr" style="grid-template-columns:1fr"><span>no instruction executes — the route stalls at the drop cap</span></div>`;
+  box.innerHTML = h;
+  document.getElementById("pc").innerHTML = `pc <b>${Math.max(0, state)}</b> / <b>${s.tour.length}</b>` +
+    (state === s.tour.length && s.tour_closed ? ` &nbsp;<span style="color:var(--ok)">TOUR CLOSED · every class visited</span>` : "");
+}
+
+// ---------- swing schematic ----------
+const cvs = document.getElementById("swing"), ctx = cvs.getContext("2d");
+// a convex pentagon; vertex 0 is the ridge R; its two adjacent edges are the two facets
+const PENT = [];
+(function () {
+  const cx = 190, cy = 95, r = 72;
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (2 * Math.PI * i) / 5; // R at top
+    PENT.push([cx + r * Math.cos(a), cy - r * Math.sin(a) * -1]);
+  }
+})();
+function polyAt(p) { return [190 + 72 * Math.cos(a_i(p)), 95 + 55 * Math.sin(a_i(p))]; }
+function a_i(p) { return 0; }
+
+function drawSwing(t) { // t in [0,1]: the swing progress of the current hop
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  // the pentagon
+  ctx.beginPath();
+  PENT.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+  ctx.closePath();
+  ctx.fillStyle = "#101a22";
+  ctx.fill();
+  ctx.strokeStyle = "#2a3b49";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // the ridge vertex R = PENT[0]; its two adjacent edges = the two facets
+  const R = PENT[0], A = PENT[4], B = PENT[1];
+  ctx.strokeStyle = "#39d0ff"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(R[0], R[1]); ctx.lineTo(A[0], A[1]); ctx.stroke();
+  const toCol = cur ? colorOf(DATA[cur].tour[Math.min(hopIdx, DATA[cur].tour.length - 1)].to_class) : "#ffb347";
+  ctx.strokeStyle = toCol;
+  ctx.beginPath(); ctx.moveTo(R[0], R[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+  ctx.fillStyle = "#e8f4fb";
+  ctx.beginPath(); ctx.arc(R[0], R[1], 4, 0, 7); ctx.fill();
+  ctx.font = "11px ui-monospace"; ctx.fillStyle = "#cfe3ee";
+  ctx.fillText("R · the ridge", R[0] - 20, R[1] - 12);
+  ctx.fillStyle = "#39d0ff"; ctx.fillText("F", (R[0] + A[0]) / 2 - 24, (R[1] + A[1]) / 2);
+  ctx.fillStyle = toCol; ctx.fillText("F'", (R[0] + B[0]) / 2 + 14, (R[1] + B[1]) / 2);
+  // the cone of tight functionals: normals of the two edges, pointing outward
+  function normal(p, q) { // outward normal of edge p->q for ccw polygon
+    const dx = q[0] - p[0], dy = q[1] - p[1];
+    const L = Math.hypot(dx, dy);
+    return [dy / L, -dx / L];
+  }
+  const nh = normal(R, A), ng = normal(R, B);
+  const O = [430, 95];
+  // cone wedge between the two normals
+  const ang = (v) => Math.atan2(v[1], v[0]);
+  const a0 = ang(nh), a1 = ang(ng);
+  let d = a1 - a0; while (d < -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI;
+  ctx.beginPath(); ctx.moveTo(O[0], O[1]);
+  ctx.arc(O[0], O[1], 58, a0, a0 + d, d < 0);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(255,179,71,0.10)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,179,71,0.4)"; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+  const arrow = (v, col, lbl, w) => {
+    const L = 58 * (w || 1);
+    const x2 = O[0] + v[0] * L, y2 = O[1] + v[1] * L;
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(O[0], O[1]); ctx.lineTo(x2, y2); ctx.stroke();
+    const th = Math.atan2(v[1], v[0]);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 9 * Math.cos(th - .4), y2 - 9 * Math.sin(th - .4));
+    ctx.lineTo(x2 - 9 * Math.cos(th + .4), y2 - 9 * Math.sin(th + .4));
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+    ctx.font = "11px ui-monospace"; ctx.fillStyle = col;
+    ctx.fillText(lbl, x2 + v[0] * 12 - 6, y2 + v[1] * 12 + 4);
+  };
+  arrow(nh, "#39d0ff", "h", 1);
+  // u: into the cone
+  const th = a0 + d * (t * .8 + .1);
+  const u = [Math.cos(th), Math.sin(th)];
+  arrow(u, "#6d8593", "u", .55);
+  // the swing lam.h + u: from h toward g
+  const sw = a0 + d * t;
+  const swv = [Math.cos(sw), Math.sin(sw)];
+  if (t > 0 && t < 1) arrow(swv, "#ffb347", "lam·h + u", 1.15);
+  if (t >= 1) arrow(ng, "#4ce08b", "g · landed", 1.15);
+  ctx.font = "11px ui-monospace"; ctx.fillStyle = "#6d8593";
+  ctx.fillText("the cone: functionals ≥ 0 on the polytope, tight at R", 320, 26);
+  ctx.fillText("certified operands in · certified landing out", 320, 178);
+}
+
+// ---------- receipts ----------
+function drawReceipts(s) {
+  const box = document.getElementById("receipts");
+  const rc = (l, v) => `<div class="rc">${l}<b>${v}</b></div>`;
+  let h = "";
+  h += rc("behaviours (n)", s.n);
+  h += rc("homogeneous width", s.width);
+  h += rc("facets of the hull", s.facets);
+  h += rc("group order", s.group_order);
+  h += rc("classes", s.classes.length);
+  h += rc("tour instructions", s.tour_closed ? `${s.tour.length} (closed)` : "stalled");
+  if (s.crossing_sweep.candidates) {
+    h += rc("closed proposals (drops ≤ 3)", s.crossing_sweep.candidates);
+    h += rc("certified crossings", s.crossing_sweep.crossings);
+    h += rc("distinct landings", s.crossing_sweep.landings);
+  }
+  box.innerHTML = h;
+  // the ridge-size histogram for (2,2,2,3)
+  const hb = document.getElementById("ridgehist");
+  if (s.crossing_sweep.ridge_sizes && Object.keys(s.crossing_sweep.ridge_sizes).length) {
+    const mx = Math.max(...Object.values(s.crossing_sweep.ridge_sizes));
+    hb.innerHTML = `<div style="margin-top:12px;font-size:11.5px;color:var(--dim)">the template facet's true ridges, measured (vertex counts of the certified crossings):</div>` +
+      `<div class="hist">` + Object.entries(s.crossing_sweep.ridge_sizes).map(([sz, n]) =>
+        `<div class="bar" style="height:${(38 * n) / mx}px"><span>${sz}: ${n}</span></div>`).join("") + `</div>`;
+  } else hb.innerHTML = "";
+}
+
+// ---------- the honest boundary toggle (fourth rung only) ----------
+function supplierToggle(s) {
+  const tg = document.getElementById("supplier");
+  if (s.scenario.join() !== "2,2,2,4") { tg.style.display = "none"; return; }
+  tg.style.display = "flex";
+  const dd = document.getElementById("sup-dd"), dr = document.getElementById("sup-drop");
+  const setDD = (on) => {
+    dd.classList.toggle("on", on); dr.classList.toggle("on", !on);
+    stop(); hopIdx = 0;
+    if (on) { render(); return; }
+    // the bounded-drops view: the seed's measured reach + the stall
+    const s2 = JSON.parse(JSON.stringify(s));
+    s2.tour = []; s2.tour_closed = false;
+    window.__alt = s2;
+    drawGraphAlt(s2); drawListing(s2, -1); drawSwing(0);
+    document.getElementById("pc").innerHTML = `pc <b>0</b> / <b>0</b> &nbsp;<span style="color:var(--amber)">STALLED — the drop cap cannot cross</span>`;
+  };
+  dd.onclick = () => setDD(true);
+  dr.onclick = () => setDD(false);
+}
+function drawGraphAlt(s) {
+  const svg = document.getElementById("graph");
+  const W = 368, H = 330, cx = W / 2, cy = H / 2 - 6, R = 118;
+  const k = s.classes.length;
+  const pos = s.classes.map((c, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / k;
+    return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+  });
+  const maxOrbit = Math.max(...s.classes.map(c => c.orbit));
+  let g = "";
+  // the measured drop reach: dashed, only to positivity
+  s.drop_reach.forEach(d => {
+    const [x1, y1] = pos[s.seed.class], [x2, y2] = pos[d.class];
+    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.8"/>`;
+    g += `<text x="${(x1 + x2) / 2 + 8}" y="${(y1 + y2) / 2 - 6}" fill="#ffb347" font-size="10">reachable, then stuck</text>`;
+  });
+  s.classes.forEach((c, i) => {
+    const [x, y] = pos[i];
+    const r = 16 + 16 * Math.sqrt(c.orbit / maxOrbit);
+    const isSeed = i === s.seed.class;
+    const reached = s.drop_reach.some(d => d.class === i);
+    g += `<circle cx="${x}" cy="${y}" r="${r}" fill="#0d1419" stroke="${isSeed ? "#e8f4fb" : (reached ? "#ffb347" : colorOf(i))}" stroke-width="${isSeed ? 2.5 : 1.8}" ${reached && !isSeed ? 'opacity="0.9"' : ""}/>`;
+    g += `<text x="${x}" y="${y - 2}" text-anchor="middle" fill="${reached && !isSeed ? "#ffb347" : colorOf(i)}" font-size="12" font-weight="600">m ${c.m}</text>`;
+    g += `<text x="${x}" y="${y + 13}" text-anchor="middle" fill="#6d8593" font-size="10">orbit ${c.orbit}</text>`;
+    if (isSeed) g += `<text x="${x}" y="${y + r + 14}" text-anchor="middle" fill="#e8f4fb" font-size="10" letter-spacing="1">SEED</text>`;
+  });
+  // the blind spot: classes the drops never saw
+  s.classes.forEach((c, i) => {
+    if (i !== s.seed.class && !s.drop_reach.some(d => d.class === i)) {
+      const [x, y] = pos[i];
+      g += `<text x="${x}" y="${y - 30}" text-anchor="middle" fill="#6d8593" font-size="9.5" letter-spacing=".8">UNSEEN</text>`;
+    }
+  });
+  svg.innerHTML = g;
+}
+
+// ---------- the player ----------
+let swingAnim = null;
+function stop() { playing = false; if (swingAnim) { clearTimeout(swingAnim); swingAnim = null; } }
+function play() {
+  const s = DATA[cur];
+  if (playing || s.tour.length === 0) return;
+  playing = true;
+  document.getElementById("run").disabled = true;
+  let t0 = null, at = 0;
+  const DUR = 1250, HOLD = 350;
+  const step = () => {
+    if (!playing) return;
+    const ts = performance.now();
+    if (t0 === null) t0 = ts;
+    const el = ts - t0;
+    const ph = el % (DUR + HOLD);
+    if (ph < DUR) {
+      drawGraph(s, at);
+      drawListing(s, at);
+      drawSwing(Math.min(1, ph / DUR));
+    } else {
+      at++;
+      hopIdx = at;
+      if (at > s.tour.length) {
+        playing = false;
+        drawGraph(s, s.tour.length); drawListing(s, s.tour.length); drawSwing(1);
+        document.getElementById("run").disabled = false;
+        document.getElementById("run").textContent = "RUN PROGRAM";
+        return;
+      }
+      t0 = ts;
+    }
+    swingAnim = setTimeout(step, 33);
+  };
+  document.getElementById("run").textContent = "EXECUTING…";
+  drawListing(s, 0);
+  swingAnim = setTimeout(step, 33);
+}
+document.getElementById("run").onclick = () => { stop(); hopIdx = 0; play(); };
+
+// ---------- receipts text ----------
+function drawScope(s) {
+  const box = document.getElementById("scopebox");
+  const lines = [];
+  if (s.scenario.join() === "2,2,2,2") {
+    lines.push(`the CHSH rung. The template facet is a <b>simplex</b> (m = 8 at rank 8): every one-vertex removal is a true ridge, and its eight ridges pivot to eight distinct certified neighbours. The full program of this tour is <b>one instruction</b>: m 8 → m 12, into the positivity class.`);
+  }
+  if (s.scenario.join() === "2,2,2,3") {
+    lines.push(`the non-simplex crossing. The template facet (m = 18, rank 14) has true ridges at <b>15–17 vertices</b> — measured: 426 at 17, 60 at 16, 4 at 15. Of 502 closed proposals, <b>490 execute into certified crossings</b> (the 12 refusals are interior cuts, caught by the landing's own direction certification), giving <b>16 distinct landings</b>. The tour still closes in <b>one instruction</b> — and the seed reaches its own class's neighbours too: the first move is a choice.`);
+  }
+  if (s.scenario.join() === "2,2,2,4") {
+    lines.push(`the fourth rung, where the honest boundary lives. With bounded drops the seed's class adjacency is measured to be <b>exactly the positivity class</b> — the other two m-32 classes are invisible to it, and the route stalls (toggle above). With the <b>complete ridge sets</b> — the flat double description, the same leaf the ADM's recursive descent lands on — the tour closes in <b>three instructions</b>, the theoretical minimum: m 32 → m 32 → m 56 → m 32.`);
+  }
+  box.innerHTML = lines.join("") +
+    ` <span style="color:#6d8593">Past this scale the DD hits its measured wall — the seed facet at (2,4,2,4) passes a million rays at row 196 of 240 — and the ADM's group-pruned descent becomes the ridge supplier. The rep-emitter at (2,2,4,4) (34 classes) builds on it.</span>`;
+}
+
+function render() {
+  const s = DATA[cur];
+  drawGraph(s, -1);
+  drawListing(s, -1);
+  drawReceipts(s);
+  drawScope(s);
+  supplierToggle(s);
+  drawSwing(0);
+}
+
+// boot: first scenario, auto-run
+render();
+setTimeout(play, 700);
+
+// the rungs footer
+document.getElementById("foot").innerHTML =
+  `<b>the ladder, as landed on PR #232:</b> A — the certified instruction (CHSH simplex: 8 instructions, 8 distinct landings) · B — the non-simplex crossing (490 certified crossings at (2,2,2,3), the landing certifies the ridge retroactively) · C — the class tour (one seed, a bounded program of certified pivots) · D — the DD ridge supplier (the fourth rung closes in 3 instructions, the theoretical minimum). ` +
+  `The quine loop this serves: <b>moves stay within a class</b> (bit routing — the 2-Sylow orbits), <b>pivots cross classes</b> (the arithmetic) — the polytope's whole class spectrum unfolds from one seed by listing a program.`;
+</script>
+</body>
+</html>

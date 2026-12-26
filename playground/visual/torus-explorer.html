@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Pebble &middot; Moment Polytope &harr; Recursive Clifford Torus Explorer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070b14; color: #e8edf7; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 14px 22px; border-bottom: 1px solid #1e293b; background: #0b1120; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  header .sub { font-size: 12px; color: #8b98b0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button.pill { background: #131d31; color: #cbd5e1; border: 1px solid #263550; border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; font-weight: 600; transition: all 0.12s; }
+  button.pill:hover { border-color: #38bdf8; color: #fff; }
+  button.pill.active { background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #7dd3fc; }
+  .grid { flex: 1; display: grid; grid-template-columns: minmax(290px, 0.9fr) minmax(360px, 1.3fr); gap: 16px; padding: 16px 20px; align-items: stretch; }
+  .card { background: #0d1424; border: 1px solid #1e293b; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+  .card-title strong { color: #e2e8f0; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 10px; background: #080d18; border: 1px solid #172236; }
+  #polyCanvas { cursor: grab; touch-action: none; }
+  #polyCanvas:active { cursor: grabbing; }
+  #torusCanvas { cursor: move; touch-action: none; }
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .slider-row { background: #111a2e; border: 1px solid #1e2d48; border-radius: 10px; padding: 8px 10px; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 11.5px; color: #94a3b8; margin-bottom: 4px; font-family: ui-monospace, Menlo, monospace; }
+  .slider-row input[type=range] { width: 100%; accent-color: #38bdf8; }
+  .status-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .badge { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; padding: 4px 10px; border-radius: 8px; border: 1px solid #263550; background: #111a2e; color: #e2e8f0; }
+  .badge.t2 { border-color: rgba(56,189,248,0.5); color: #7dd3fc; }
+  .badge.t1 { border-color: rgba(251,191,36,0.6); color: #fde68a; }
+  .badge.t0 { border-color: rgba(251,113,133,0.6); color: #fda4af; }
+  .pebble-line { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: #080d18; border: 1px solid #1d2b44; border-radius: 10px; padding: 10px 12px; color: #93c5fd; line-height: 1.55; white-space: pre-wrap; }
+  .pebble-line .kw { color: #c084fc; }
+  .pebble-line .num { color: #6ee7b7; }
+  .pebble-line .cm { color: #64748b; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+</style></head><body>
+<header>
+  <div>
+    <h1>Moment Polytope &harr; Recursive Clifford Torus</h1>
+    <div class="sub">Drag the point across the polytope: interior = full life raft T&sup2;, wall = circle S&sup1;, corner = pinched point T&sup0;.</div>
+  </div>
+  <div class="controls">
+    <button class="pill active" data-shape="triangle">Triangle (CP&sup2;)</button>
+    <button class="pill" data-shape="segment">Segment (S&sup3; Hopf)</button>
+    <button class="pill" data-shape="square">Square (S&sup2;&times;S&sup2;)</button>
+    <button class="pill active" id="zetaBtn">Lights: &zeta;<sub>4</sub></button>
+    <button class="pill active" id="depthBtn">Chain: 3 links</button>
+    <button class="pill active" id="spinBtn">Spin: ON</button>
+  </div>
+</header>
+<div class="grid">
+  <div class="card">
+    <div class="card-title"><span>1. Moment Polytope &Delta;</span><strong id="faceLabel">Interior (full T&sup2;)</strong></div>
+    <canvas id="polyCanvas" width="360" height="340"></canvas>
+    <div class="status-bar">
+      <span class="badge t2" id="fiberBadge">Fiber: T&sup2; = S&sup1; &times; S&sup1;</span>
+      <span class="badge" id="radiiBadge">r1 = 0.71, r2 = 0.71</span>
+    </div>
+    <div class="pebble-line" id="pebbleCode"></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>2. Clifford Torus in Cl(4,0) &mdash; Stereographic S&sup3; &rarr; R&sup3;</span><strong>Drag to orbit 3D view</strong></div>
+    <canvas id="torusCanvas" width="540" height="420"></canvas>
+    <div class="sliders">
+      <div class="slider-row">
+        <label><span>Ring phase &theta;1 (e1 ^ e2)</span><span id="t1Val">1/4 turn</span></label>
+        <input type="range" id="t1Slider" min="0" max="1000" value="250">
+      </div>
+      <div class="slider-row">
+        <label><span>Tube phase &theta;2 (e3 ^ e4)</span><span id="t2Val">1/6 turn</span></label>
+        <input type="range" id="t2Slider" min="0" max="1000" value="167">
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const polyCanvas = document.getElementById('polyCanvas');
+const pctx = polyCanvas.getContext('2d');
+const torusCanvas = document.getElementById('torusCanvas');
+const tctx = torusCanvas.getContext('2d');
+const faceLabel = document.getElementById('faceLabel');
+const fiberBadge = document.getElementById('fiberBadge');
+const radiiBadge = document.getElementById('radiiBadge');
+const pebbleCode = document.getElementById('pebbleCode');
+const t1Slider = document.getElementById('t1Slider');
+const t2Slider = document.getElementById('t2Slider');
+const t1Val = document.getElementById('t1Val');
+const t2Val = document.getElementById('t2Val');
+const zetaBtn = document.getElementById('zetaBtn');
+const depthBtn = document.getElementById('depthBtn');
+const spinBtn = document.getElementById('spinBtn');
+
+let shape = 'triangle'; // 'triangle' | 'segment' | 'square'
+let zetaOrder = 4;      // cycles 4 -> 6 -> 8 -> 12
+let nestDepth = 3;      // 1 = single torus, 2 = 2 linked chain tori, 3 = 3 linked chain tori, 4 = 4 links!
+let autoSpin = true;
+let pt = { u: 0.36, v: 0.36 }; // normalized coordinates in the polytope
+let theta1 = 0.25 * Math.PI * 2;
+let theta2 = (1 / 6) * Math.PI * 2;
+let theta3 = 0.1 * Math.PI * 2;
+let theta4 = 0.3 * Math.PI * 2;
+let camYaw = 0.55, camPitch = 0.42;
+let draggingPoly = false, draggingCam = false, lastMouse = null;
+
+document.querySelectorAll('button[data-shape]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('button[data-shape]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    shape = btn.dataset.shape;
+    pt = shape === 'triangle' ? { u: 0.34, v: 0.34 } : { u: 0.5, v: 0.5 };
+  });
+});
+
+const ZETAS = [4, 6, 8, 12];
+zetaBtn.addEventListener('click', () => {
+  zetaOrder = ZETAS[(ZETAS.indexOf(zetaOrder) + 1) % ZETAS.length];
+  zetaBtn.innerHTML = `Lights: &zeta;<sub>${zetaOrder}</sub>`;
+});
+
+depthBtn.addEventListener('click', () => {
+  nestDepth = (nestDepth % 4) + 1;
+  depthBtn.textContent = nestDepth === 1 ? 'Chain: 1 torus' : `Chain: ${nestDepth} links`;
+  depthBtn.classList.toggle('active', nestDepth > 1);
+});
+
+spinBtn.addEventListener('click', () => {
+  autoSpin = !autoSpin;
+  spinBtn.classList.toggle('active', autoSpin);
+  spinBtn.textContent = autoSpin ? 'Spin: ON' : 'Spin: OFF';
+});
+
+t1Slider.addEventListener('input', () => { autoSpin = false; spinBtn.classList.remove('active'); spinBtn.textContent = 'Spin: OFF'; theta1 = (t1Slider.value / 1000) * Math.PI * 2; });
+t2Slider.addEventListener('input', () => { autoSpin = false; spinBtn.classList.remove('active'); spinBtn.textContent = 'Spin: OFF'; theta2 = (t2Slider.value / 1000) * Math.PI * 2; });
+
+// Map polytope point -> (r1, r2, faceKind, description) on the Clifford torus
+// On S^3 (Hopf segment): r1 = cos(t), r2 = sin(t) so r1^2 + r2^2 = 1!
+// On Triangle (CP^2): r1 = sqrt(u), r2 = sqrt(v), and third weight w = 1 - u - v pinches the diagonal wall.
+// On Square (S^2 x S^2): r1 = sin(pi*u), r2 = sin(pi*v) (independent latitude rings!).
+function computeFiber() {
+  const eps = 0.035;
+  if (shape === 'segment') {
+    const t = Math.max(0, Math.min(1, pt.u));
+    const ang = t * Math.PI * 0.5;
+    const r1 = Math.cos(ang), r2 = Math.sin(ang);
+    if (t < eps) return { r1: 1, r2: 0, dim: 1, face: 'Left end (tube pinched -> ring S1)' };
+    if (t > 1 - eps) return { r1: 0, r2: 1, dim: 1, face: 'Right end (ring pinched -> core S1)' };
+    return { r1, r2, dim: 2, face: 'Interior of segment (Clifford torus T2 in S3)' };
+  }
+  if (shape === 'triangle') {
+    const u = Math.max(0, pt.u), v = Math.max(0, pt.v), w = Math.max(0, 1 - u - v);
+    const r1 = Math.sqrt(u), r2 = Math.sqrt(v);
+    const pinched = (u < eps ? 1 : 0) + (v < eps ? 1 : 0) + (w < eps ? 1 : 0);
+    if (pinched >= 2) return { r1: u < eps ? 0 : r1, r2: v < eps ? 0 : r2, dim: 0, face: 'Vertex (corner: both circles pinched -> point T0)' };
+    if (u < eps) return { r1: 0, r2, dim: 1, face: 'Left wall u=0 (ring circle pinched -> S1)' };
+    if (v < eps) return { r1, r2: 0, dim: 1, face: 'Bottom wall v=0 (tube circle pinched -> S1)' };
+    if (w < eps) return { r1, r2, dim: 1, face: 'Diagonal wall u+v=1 (diagonal circle pinched -> S1)' };
+    return { r1, r2, dim: 2, face: 'Interior of triangle (full life raft T2 in CP2)' };
+  }
+  // square: S^2 x S^2
+  const u = Math.max(0, Math.min(1, pt.u)), v = Math.max(0, Math.min(1, pt.v));
+  const r1 = Math.sin(Math.PI * u), r2 = Math.sin(Math.PI * v);
+  const p1 = (u < eps || u > 1 - eps), p2 = (v < eps || v > 1 - eps);
+  if (p1 && p2) return { r1: 0, r2: 0, dim: 0, face: 'Corner of square (both spheres at poles -> T0)' };
+  if (p1) return { r1: 0, r2, dim: 1, face: 'Vertical wall (first sphere at pole -> S1)' };
+  if (p2) return { r1, r2: 0, dim: 1, face: 'Horizontal wall (second sphere at pole -> S1)' };
+  return { r1, r2, dim: 2, face: 'Interior of square (T2 = latitude x latitude in S2 x S2)' };
+}
+
+// Polytope canvas geometry
+function polyToScreen(u, v) {
+  const pad = 54, W = polyCanvas.width - 2 * pad, H = polyCanvas.height - 2 * pad;
+  if (shape === 'segment') return [pad + u * W, polyCanvas.height / 2];
+  return [pad + u * W, polyCanvas.height - pad - v * H];
+}
+function screenToPoly(sx, sy) {
+  const pad = 54, W = polyCanvas.width - 2 * pad, H = polyCanvas.height - 2 * pad;
+  let u = (sx - pad) / W;
+  let v = (polyCanvas.height - pad - sy) / H;
+  if (shape === 'segment') {
+    u = Math.max(0, Math.min(1, u));
+    if (u < 0.025) u = 0; if (u > 0.975) u = 1;
+    return { u, v: 0.5 };
+  }
+  if (shape === 'triangle') {
+    u = Math.max(0, u); v = Math.max(0, v);
+    if (u + v > 1) { const s = u + v; u /= s; v /= s; }
+    if (u < 0.025) u = 0; if (v < 0.025) v = 0; if (1 - u - v < 0.025) { const s = u + v; u /= s; v /= s; }
+    return { u, v };
+  }
+  u = Math.max(0, Math.min(1, u)); v = Math.max(0, Math.min(1, v));
+  if (u < 0.025) u = 0; if (u > 0.975) u = 1;
+  if (v < 0.025) v = 0; if (v > 0.975) v = 1;
+  return { u, v };
+}
+
+function handlePolyPtr(ev) {
+  const rect = polyCanvas.getBoundingClientRect();
+  const sx = (ev.clientX - rect.left) * (polyCanvas.width / rect.width);
+  const sy = (ev.clientY - rect.top) * (polyCanvas.height / rect.height);
+  pt = screenToPoly(sx, sy);
+}
+polyCanvas.addEventListener('pointerdown', ev => { draggingPoly = true; polyCanvas.setPointerCapture(ev.pointerId); handlePolyPtr(ev); });
+polyCanvas.addEventListener('pointermove', ev => { if (draggingPoly) handlePolyPtr(ev); });
+polyCanvas.addEventListener('pointerup', () => { draggingPoly = false; });
+
+torusCanvas.addEventListener('pointerdown', ev => { draggingCam = true; lastMouse = [ev.clientX, ev.clientY]; torusCanvas.setPointerCapture(ev.pointerId); });
+torusCanvas.addEventListener('pointermove', ev => {
+  if (!draggingCam) return;
+  const dx = ev.clientX - lastMouse[0], dy = ev.clientY - lastMouse[1];
+  lastMouse = [ev.clientX, ev.clientY];
+  camYaw += dx * 0.009;
+  camPitch = Math.max(-1.35, Math.min(1.35, camPitch + dy * 0.009));
+});
+torusCanvas.addEventListener('pointerup', () => { draggingCam = false; });
+
+// 3D projection helper
+function project3D(x, y, z) {
+  const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+  const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+  const x1 = cy * x - sy * z;
+  const z1 = sy * x + cy * z;
+  const y2 = cp * y - sp * z1;
+  const z2 = sp * y + cp * z1;
+  const dist = 4.2;
+  const persp = dist / (dist - z2 * 0.55);
+  const scale = 128;
+  return [torusCanvas.width / 2 + x1 * scale * persp, torusCanvas.height / 2 - y2 * scale * persp, z2];
+}
+
+// Embed point on T^2 into R^3:
+//   * For S^3 Hopf segment: true 4D stereographic projection of (r1 cos a, r1 sin a, r2 cos b, r2 sin b)
+//   * For Triangle/Square: smooth life-raft torus with ring radius R = 0.55 + 0.65*r1, tube radius r = 0.52*r2
+//     so hitting r1=0 collapses the ring to a vertical circle, hitting r2=0 collapses the tube to a horizontal ring,
+//     and hitting both=0 collapses the entire torus into a single glowing point!
+function torusPoint3D(r1, r2, a, b) {
+  if (shape === 'segment') {
+    const x4 = r1 * Math.cos(a), y4 = r1 * Math.sin(a);
+    const z4 = r2 * Math.cos(b), w4 = r2 * Math.sin(b);
+    const denom = 1.65 - w4;
+    return [x4 / denom, z4 / denom, y4 / denom];
+  }
+  const R = 1.05 * r1;
+  const r = 0.58 * r2;
+  const rr = R + r * Math.cos(b);
+  return [rr * Math.cos(a), r * Math.sin(b), rr * Math.sin(a)];
+}
+
+function drawPolytope(fiber) {
+  pctx.clearRect(0, 0, polyCanvas.width, polyCanvas.height);
+  // Grid dots
+  pctx.fillStyle = '#18243b';
+  for (let gx = 24; gx < polyCanvas.width; gx += 24)
+    for (let gy = 24; gy < polyCanvas.height; gy += 24) pctx.fillRect(gx, gy, 1.5, 1.5);
+
+  pctx.lineWidth = 2.4;
+  if (shape === 'segment') {
+    const p0 = polyToScreen(0, 0.5), p1 = polyToScreen(1, 0.5);
+    pctx.strokeStyle = '#38bdf8';
+    pctx.beginPath(); pctx.moveTo(p0[0], p0[1]); pctx.lineTo(p1[0], p1[1]); pctx.stroke();
+    for (const [p, lbl] of [[p0, 'r2=0 (ring S1)'], [p1, 'r1=0 (core S1)']]) {
+      pctx.fillStyle = '#fbbf24'; pctx.beginPath(); pctx.arc(p[0], p[1], 6, 0, Math.PI * 2); pctx.fill();
+      pctx.fillStyle = '#94a3b8'; pctx.font = '11px ui-monospace, monospace'; pctx.textAlign = 'center';
+      pctx.fillText(lbl, p[0], p[1] + 24);
+    }
+  } else if (shape === 'triangle') {
+    const a = polyToScreen(0, 0), b = polyToScreen(1, 0), c = polyToScreen(0, 1);
+    pctx.fillStyle = 'rgba(56, 189, 248, 0.10)';
+    pctx.strokeStyle = '#38bdf8';
+    pctx.beginPath(); pctx.moveTo(a[0], a[1]); pctx.lineTo(b[0], b[1]); pctx.lineTo(c[0], c[1]); pctx.closePath();
+    pctx.fill(); pctx.stroke();
+    pctx.fillStyle = '#94a3b8'; pctx.font = '11px ui-monospace, monospace';
+    pctx.textAlign = 'center';
+    pctx.fillText('v=0 (tube pinches)', (a[0]+b[0])/2, a[1] + 22);
+    pctx.fillText('u=0 (ring pinches)', a[0] - 26, (a[1]+c[1])/2);
+    pctx.fillText('u+v=1 (S1)', (b[0]+c[0])/2 + 36, (b[1]+c[1])/2 - 10);
+    for (const vtx of [a, b, c]) {
+      pctx.fillStyle = '#fb7185'; pctx.beginPath(); pctx.arc(vtx[0], vtx[1], 5.5, 0, Math.PI * 2); pctx.fill();
+    }
+  } else {
+    const a = polyToScreen(0, 0), b = polyToScreen(1, 0), c = polyToScreen(1, 1), d = polyToScreen(0, 1);
+    pctx.fillStyle = 'rgba(56, 189, 248, 0.10)';
+    pctx.strokeStyle = '#38bdf8';
+    pctx.beginPath(); pctx.moveTo(a[0], a[1]); pctx.lineTo(b[0], b[1]); pctx.lineTo(c[0], c[1]); pctx.lineTo(d[0], d[1]); pctx.closePath();
+    pctx.fill(); pctx.stroke();
+    for (const vtx of [a, b, c, d]) {
+      pctx.fillStyle = '#fb7185'; pctx.beginPath(); pctx.arc(vtx[0], vtx[1], 5.5, 0, Math.PI * 2); pctx.fill();
+    }
+  }
+
+  // Draw dragged handle
+  const [hx, hy] = polyToScreen(pt.u, pt.v);
+  const handleCol = fiber.dim === 2 ? '#38bdf8' : (fiber.dim === 1 ? '#fbbf24' : '#fb7185');
+  pctx.strokeStyle = handleCol; pctx.lineWidth = 2;
+  pctx.beginPath(); pctx.arc(hx, hy, 13, 0, Math.PI * 2); pctx.stroke();
+  pctx.fillStyle = handleCol; pctx.beginPath(); pctx.arc(hx, hy, 6.5, 0, Math.PI * 2); pctx.fill();
+}
+
+function drawTorus(fiber) {
+  tctx.clearRect(0, 0, torusCanvas.width, torusCanvas.height);
+  const { r1, r2, dim } = fiber;
+
+  // If completely pinched (T^0), draw a glowing collapsed point!
+  if (r1 < 0.02 && r2 < 0.02) {
+    const [px, py] = project3D(0, 0, 0);
+    const g = tctx.createRadialGradient(px, py, 2, px, py, 44);
+    g.addColorStop(0, 'rgba(251, 113, 133, 0.95)');
+    g.addColorStop(1, 'rgba(251, 113, 133, 0)');
+    tctx.fillStyle = g; tctx.beginPath(); tctx.arc(px, py, 44, 0, Math.PI * 2); tctx.fill();
+    tctx.fillStyle = '#fff'; tctx.beginPath(); tctx.arc(px, py, 6, 0, Math.PI * 2); tctx.fill();
+    return;
+  }
+
+  // Wireframe mesh of the life raft: latitude rings (constant b) & meridian tubes (constant a)
+  const nU = 28, nV = 18;
+  tctx.lineWidth = 1.0;
+  for (let i = 0; i < nU; i++) {
+    const a = (i / nU) * Math.PI * 2;
+    tctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+    tctx.beginPath();
+    for (let j = 0; j <= nV; j++) {
+      const b = (j / nV) * Math.PI * 2;
+      const [x, y, z] = torusPoint3D(r1, r2, a, b);
+      const [sx, sy] = project3D(x, y, z);
+      if (j === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+    }
+    tctx.stroke();
+  }
+  for (let j = 0; j < nV; j++) {
+    const b = (j / nV) * Math.PI * 2;
+    tctx.strokeStyle = 'rgba(110, 231, 183, 0.20)';
+    tctx.beginPath();
+    for (let i = 0; i <= nU; i++) {
+      const a = (i / nU) * Math.PI * 2;
+      const [x, y, z] = torusPoint3D(r1, r2, a, b);
+      const [sx, sy] = project3D(x, y, z);
+      if (i === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+    }
+    tctx.stroke();
+  }
+
+  // Highlight the ACTIVE Ring spine (centerline of the parent tube) in bright cyan
+  tctx.strokeStyle = '#38bdf8'; tctx.lineWidth = 2.2;
+  tctx.beginPath();
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const [x, y, z] = torusPoint3D(r1, 0, a, 0);
+    const [sx, sy] = project3D(x, y, z);
+    if (i === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+  }
+  tctx.stroke();
+
+  // Turn the lights on! Draw the discrete zeta_q x zeta_q phase lattice on the parent torus
+  const lights = [];
+  for (let p = 0; p < zetaOrder; p++) {
+    for (let q = 0; q < zetaOrder; q++) {
+      const a = (p / zetaOrder) * Math.PI * 2;
+      const b = (q / zetaOrder) * Math.PI * 2;
+      const [x, y, z] = torusPoint3D(r1, r2, a, b);
+      const [sx, sy, depth] = project3D(x, y, z);
+      lights.push({ sx, sy, depth, p, q });
+    }
+  }
+  lights.sort((a, b) => a.depth - b.depth);
+  for (const L of lights) {
+    const hue = ((L.p / zetaOrder) * 200 + (L.q / zetaOrder) * 160) % 360;
+    const rad = 2.8 + (L.depth + 1.5) * 0.75;
+    tctx.fillStyle = `hsla(${hue}, 90%, 68%, 0.78)`;
+    tctx.beginPath(); tctx.arc(L.sx, L.sy, Math.max(1.8, rad), 0, Math.PI * 2); tctx.fill();
+  }
+
+// Vector helpers for exact 90-degree (quarter-turn) Hopf-linked torus chains!
+function norm3(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+function cross3(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function addScaled(o, u, su, v, sv, w, sw) {
+  return [o[0]+u[0]*su+v[0]*sv+w[0]*sw, o[1]+u[1]*su+v[1]*sv+w[1]*sw, o[2]+u[2]*su+v[2]*sv+w[2]*sw];
+}
+
+// Recursive Hopf-linked torus chain:
+// Each child torus IS the inflated meridian ring around its parent's tube!
+// Its center sits ON the parent's spine circle, and its plane is (rad, parentNormal)
+// with normal = parentTangent — necessarily 90 degrees (1/4 turn) from the parent
+// so the parent's tube threads straight through the child's hole like links in a chain!
+const LINK_PALETTE = [
+  { ring: 'rgba(251, 191, 36, 0.85)', tube: 'rgba(251, 191, 36, 0.45)', spine: '#fbbf24', glow: 'rgba(251, 191, 36, 0.9)' },
+  { ring: 'rgba(192, 132, 252, 0.90)', tube: 'rgba(192, 132, 252, 0.48)', spine: '#c084fc', glow: 'rgba(192, 132, 252, 0.9)' },
+  { ring: 'rgba(251, 113, 133, 0.92)', tube: 'rgba(251, 113, 133, 0.55)', spine: '#fb7185', glow: 'rgba(251, 113, 133, 0.95)' }
+];
+
+function drawChainLink(center, uAxis, vAxis, wAxis, R, r, phases, linkIdx, remaining) {
+  const pal = LINK_PALETTE[linkIdx % LINK_PALETTE.length];
+  const ptLocal = (a, b) => {
+    const rr = R + r * Math.cos(b);
+    return addScaled(center, uAxis, rr * Math.cos(a), vAxis, rr * Math.sin(a), wAxis, r * Math.sin(b));
+  };
+  // Draw the torus mesh of this chain link (wrapping right around the parent's tube!)
+  const nU = Math.max(12, 24 - linkIdx * 4);
+  const nV = Math.max(8, 12 - linkIdx * 2);
+  tctx.lineWidth = Math.max(0.85, 1.5 - linkIdx * 0.25);
+  for (let i = 0; i < nU; i++) {
+    const a = (i / nU) * Math.PI * 2;
+    tctx.strokeStyle = pal.tube;
+    tctx.beginPath();
+    for (let j = 0; j <= nV; j++) {
+      const b = (j / nV) * Math.PI * 2;
+      const q = ptLocal(a, b);
+      const [sx, sy] = project3D(q[0], q[1], q[2]);
+      if (j === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+    }
+    tctx.stroke();
+  }
+  for (let j = 0; j < nV; j++) {
+    const b = (j / nV) * Math.PI * 2;
+    tctx.strokeStyle = pal.ring;
+    tctx.beginPath();
+    for (let i = 0; i <= nU; i++) {
+      const a = (i / nU) * Math.PI * 2;
+      const q = ptLocal(a, b);
+      const [sx, sy] = project3D(q[0], q[1], q[2]);
+      if (i === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+    }
+    tctx.stroke();
+  }
+  // Bright spine circle of this link
+  tctx.strokeStyle = pal.spine; tctx.lineWidth = Math.max(1.4, 2.2 - linkIdx * 0.3);
+  tctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    const q = addScaled(center, uAxis, R * Math.cos(a), vAxis, R * Math.sin(a), wAxis, 0);
+    const [sx, sy] = project3D(q[0], q[1], q[2]);
+    if (i === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+  }
+  tctx.stroke();
+
+  // Phase along THIS link's spine -> where the NEXT 90-degree linked torus threads around this tube!
+  const ph = phases[linkIdx] || 0;
+  const ca = Math.cos(ph), sa = Math.sin(ph);
+  const rad = [uAxis[0]*ca + vAxis[0]*sa, uAxis[1]*ca + vAxis[1]*sa, uAxis[2]*ca + vAxis[2]*sa];
+  const tan = [-uAxis[0]*sa + vAxis[0]*ca, -uAxis[1]*sa + vAxis[1]*ca, -uAxis[2]*sa + vAxis[2]*ca];
+  const nextCenter = addScaled(center, rad, R, wAxis, 0, tan, 0);
+
+  if (remaining > 1 && r > 0.025) {
+    // Next link is 90 degrees away: plane = (rad, wAxis), normal = tan (this tube goes through its hole!)
+    const nextR = Math.max(r * 1.45, 0.14);
+    const nextr = nextR * 0.30;
+    drawChainLink(nextCenter, rad, wAxis, tan, nextR, nextr, phases, linkIdx + 1, remaining - 1);
+    return;
+  }
+  // Terminal glowing phase point riding around the deepest link's tube
+  const tipPhase = phases[linkIdx + 1] || 0;
+  const tip = addScaled(nextCenter, rad, r * Math.cos(tipPhase), wAxis, r * Math.sin(tipPhase), tan, 0);
+  const [px, py] = project3D(tip[0], tip[1], tip[2]);
+  const glow = tctx.createRadialGradient(px, py, 1, px, py, 18);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(0.4, pal.glow);
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  tctx.fillStyle = glow; tctx.beginPath(); tctx.arc(px, py, 18, 0, Math.PI * 2); tctx.fill();
+  tctx.fillStyle = '#fff'; tctx.beginPath(); tctx.arc(px, py, 4, 0, Math.PI * 2); tctx.fill();
+}
+
+  // Compute the parent torus's spine point & meridian plane at theta1:
+  // The parent tube threads straight through the hole of link #1 (the inflated yellow ring)!
+  const spineP = torusPoint3D(r1, 0, theta1, 0);
+  const spineNext = torusPoint3D(r1, 0, theta1 + 0.006, 0);
+  const mer0 = torusPoint3D(r1, Math.max(0.18, r2), theta1, 0);
+  const mer90 = torusPoint3D(r1, Math.max(0.18, r2), theta1, Math.PI / 2);
+  const radVec = [mer0[0] - spineP[0], mer0[1] - spineP[1], mer0[2] - spineP[2]];
+  const tubeRadiusNow = Math.hypot(radVec[0], radVec[1], radVec[2]);
+  const u1 = norm3(radVec);
+  const tan1 = norm3([spineNext[0] - spineP[0], spineNext[1] - spineP[1], spineNext[2] - spineP[2]]);
+  const v1raw = [mer90[0] - spineP[0], mer90[1] - spineP[1], mer90[2] - spineP[2]];
+  const v1 = norm3(cross3(tan1, u1));
+  // Keep v1 aligned with mer90
+  const dotV = v1[0]*v1raw[0] + v1[1]*v1raw[1] + v1[2]*v1raw[2];
+  const v1Fix = dotV >= 0 ? v1 : [-v1[0], -v1[1], -v1[2]];
+
+  if (nestDepth === 1) {
+    // Classic yellow meridian ring + glowing active point
+    tctx.strokeStyle = '#fbbf24'; tctx.lineWidth = 3.0;
+    tctx.beginPath();
+    for (let j = 0; j <= 48; j++) {
+      const b = (j / 48) * Math.PI * 2;
+      const [x, y, z] = torusPoint3D(r1, r2, theta1, b);
+      const [sx, sy] = project3D(x, y, z);
+      if (j === 0) tctx.moveTo(sx, sy); else tctx.lineTo(sx, sy);
+    }
+    tctx.stroke();
+    const [ax, ay, az] = torusPoint3D(r1, r2, theta1, theta2);
+    const [px, py] = project3D(ax, ay, az);
+    const glow = tctx.createRadialGradient(px, py, 2, px, py, 22);
+    glow.addColorStop(0, 'rgba(255,255,255,1)');
+    glow.addColorStop(0.35, 'rgba(110,231,183,0.85)');
+    glow.addColorStop(1, 'rgba(110,231,183,0)');
+    tctx.fillStyle = glow; tctx.beginPath(); tctx.arc(px, py, 22, 0, Math.PI * 2); tctx.fill();
+    tctx.fillStyle = '#fff'; tctx.beginPath(); tctx.arc(px, py, 4.5, 0, Math.PI * 2); tctx.fill();
+  } else if (r1 > 0.04 || r2 > 0.04) {
+    // Inflate the yellow ring ITSELF into link #1, 90 degrees to the parent so the parent threads through its hole!
+    const link1R = Math.max(tubeRadiusNow * 1.18, 0.24);
+    const link1r = link1R * 0.28 * Math.max(0.25, Math.min(1, r2 + 0.2));
+    drawChainLink(spineP, u1, v1Fix, tan1, link1R, link1r, [theta2, theta3, theta4], 0, nestDepth - 1);
+  }
+}
+
+function updateReadout(fiber) {
+  faceLabel.textContent = fiber.face;
+  fiberBadge.className = 'badge t' + fiber.dim;
+  fiberBadge.textContent = fiber.dim === 2 ? 'Fiber: T2 = S1 x S1 (life raft)'
+    : (fiber.dim === 1 ? 'Fiber: S1 (one circle pinched!)' : 'Fiber: T0 (both circles pinched -> point)');
+  radiiBadge.textContent = `r1 = ${fiber.r1.toFixed(2)}, r2 = ${fiber.r2.toFixed(2)}`;
+  const t1 = ((theta1 / (2 * Math.PI)) % 1 + 1) % 1;
+  const t2 = ((theta2 / (2 * Math.PI)) % 1 + 1) % 1;
+  const k1 = Math.round(t1 * zetaOrder) % zetaOrder;
+  const k2 = Math.round(t2 * zetaOrder) % zetaOrder;
+  t1Val.textContent = `${k1}/${zetaOrder} turn`;
+  t2Val.textContent = `${k2}/${zetaOrder} turn`;
+  const totalPts = Math.pow(zetaOrder, nestDepth + 1);
+  const clDim = 2 * (nestDepth + 1);
+  const nestDesc = nestDepth === 1 ? '1 torus (2 orthogonal circles)'
+    : `${nestDepth} Hopf-linked chain tori (each 1/4 turn = 90 deg from parent!)`;
+  pebbleCode.innerHTML =
+    `<span class='cm'># Cl(${clDim}, 0) ${nestDesc} &middot; ${totalPts} &zeta;${zetaOrder} lights</span>\n`
+  + `<span class='kw'>let</span> p1 = flat(${clDim}, 0) ^ flat(${clDim}, 1)  <span class='cm'># link 0 (cyan parent)</span>\n`
+  + `<span class='kw'>let</span> p2 = flat(${clDim}, 2) ^ flat(${clDim}, 3)  <span class='cm'># link 1 (amber, 90&deg; around p1!)</span>\n`
+  + `<span class='kw'>let</span> R  = turn(p1, <span class='num'>${k1}</span>, <span class='num'>${zetaOrder}</span>) * turn(p2, <span class='num'>${k2}</span>, <span class='num'>${zetaOrder}</span>)`
+  + (nestDepth >= 3 ? ` * turn(p3, <span class='num'>${Math.round((((theta3/(2*Math.PI))%1+1)%1)*zetaOrder)%zetaOrder}</span>, <span class='num'>${zetaOrder}</span>)` : '')
+  + (nestDepth >= 4 ? ` * turn(p4, <span class='num'>${Math.round((((theta4/(2*Math.PI))%1+1)%1)*zetaOrder)%zetaOrder}</span>, <span class='num'>${zetaOrder}</span>)` : '') + '\n'
+  + `spin(R, <span class='num'>${fiber.r1.toFixed(2)}</span>*e1 + <span class='num'>${fiber.r2.toFixed(2)}</span>*e3)`;
+}
+
+function tick() {
+  if (autoSpin) {
+    theta1 = (theta1 + 0.009) % (Math.PI * 2);
+    theta2 = (theta2 + 0.024) % (Math.PI * 2);
+    theta3 = (theta3 + 0.052) % (Math.PI * 2);
+    theta4 = (theta4 + 0.095) % (Math.PI * 2);
+    t1Slider.value = Math.round((theta1 / (Math.PI * 2)) * 1000);
+    t2Slider.value = Math.round((theta2 / (Math.PI * 2)) * 1000);
+  }
+  const fiber = computeFiber();
+  drawPolytope(fiber);
+  drawTorus(fiber);
+  updateReadout(fiber);
+  requestAnimationFrame(tick);
+}
+tick();
+</script></body></html>
