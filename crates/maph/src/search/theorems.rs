@@ -15,6 +15,13 @@ use maph_macros::maph;
 /// f(p) = (p+1)/2 births at each rung q = p+1 with p an odd prime. The walked
 /// ledger at q = 2..8 is 2, 2, 4, 4, 7, 7, 11.
 ///
+/// What the Lean mirror says, and does not say: the kernel verifies that our
+/// def — the births' primality mechanism, with Nat.Prime delegated to
+/// Mathlib — evaluates to the walked values at the seven rungs. It does NOT
+/// verify the law for all q: that universal is empirical, held by the walks,
+/// falsified or kept by the q = 12 test. The mirror proves the interpreter,
+/// not the theorem.
+///
 /// ```ignore
 /// let _ = crate::search::theorems::TheClassCensusFollowsFamilies::witness();
 /// ```
@@ -53,6 +60,12 @@ impl TheClassCensusFollowsFamilies {
 /// The Rydberg lines are the squares of the 2^4-divisible integers: the
 /// rational energy levels of the q = 8 spectra are (16k)^2 for k = 1..6, and
 /// the fine-structure conjugate pairs carry pure-2 algebraic norms.
+///
+/// What the Lean mirror says: the named arithmetic facts hold — the sample
+/// squares and the three fine-structure norms, decided by the kernel. It
+/// does NOT say every line of every class follows the pattern: that
+/// universal rides the exact-energy census (the Rust witness), and its
+/// mechanism — why the norms are pure-2 — is the open question.
 ///
 /// ```ignore
 /// let _ = crate::search::theorems::TheRydbergLinesAreSquares::witness();
@@ -109,6 +122,12 @@ impl TheRydbergLinesAreSquares {
 /// the walked transitions q = 5→6→7→8 (1840, 7736, 31808, 129096). The
 /// counts come from the banked walk receipts, not literals: the checkpoints
 /// in scratch are the walks' outputs.
+///
+/// What the Lean mirror says: the three walked transitions' ratios lie in
+/// the band, as integer inequalities, decided by the kernel. It does NOT say
+/// the band holds at the unmeasured rungs — the q = 12 walk is that law's
+/// next test, and a universal growth law is not claimed. The mirror proves
+/// the transcriptions, not the future.
 ///
 /// ```ignore
 /// let _ = crate::search::theorems::TheGrowthRatiosHold::witness();
