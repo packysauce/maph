@@ -139,3 +139,218 @@ impl TheGrowthRatiosHold {
         Self
     }
 }
+
+// ---- the runtime witnesses: the census-backed theorems ----
+// The tower transform now lives in `cyclo`, so these ride the cheapest
+// complete census: the q = 3 rung, walked fresh inside each witness.
+
+use crate::number::Frac;
+use crate::search::cyclo::{Cyclo, exact_energy, transform4d};
+use crate::search::facets::{affine_coordinates, behaviours, vertex_generators};
+use crate::search::gale_dd::{HoloPolicy, ray_from_tight_mask, walk_classes};
+use crate::search::integer_rows::dot_int;
+
+/// The shared q = 3 setup: the walk, the homogenized rows, the class count.
+fn q3_setup() -> (crate::search::gale_dd::WalkReport, Vec<Vec<Frac>>, usize) {
+    let report = walk_classes(2, 2, 2, 3, 10_000, HoloPolicy::Auto).expect("the q=3 walk");
+    let vertices = behaviours(2, 2, 2, 3);
+    let n = vertices.len();
+    let (coordinates, _) = affine_coordinates(&vertices);
+    let hom_rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    (report, hom_rows, n)
+}
+
+/// The vertex-value function of a ray, exact: f(v) = ⟨ray, hom_row(v)⟩.
+fn f_of(ray: &[i128], hom_rows: &[Vec<Frac>], n: usize) -> Vec<Cyclo<3>> {
+    (0..n)
+        .map(|v| {
+            let row = &hom_rows[v];
+            let mut s = 0i128;
+            for (r, x) in ray.iter().zip(row.iter()) {
+                s += r * x.numerator();
+                assert!(x.denominator() == 1, "the affine rows must be integral");
+            }
+            Cyclo::<3>::from_frac(Frac::new(s, 1))
+        })
+        .collect()
+}
+
+/// The tower's facet spectra are axial: no mode with both b-frequencies
+/// nonzero carries energy, in any class.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheTowerSpectrumIsAxial::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false
+)]
+pub struct TheTowerSpectrumIsAxial;
+
+impl TheTowerSpectrumIsAxial {
+    /// Hand over the claim, or refuse.
+    pub fn witness() -> Self {
+        let (report, hom_rows, n) = q3_setup();
+        let mut lit = 0usize;
+        for mk in &report.masks {
+            let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
+            let f = f_of(&ray, &hom_rows, n);
+            let fwd = transform4d(&f, 3, Cyclo::<3>::root());
+            for (mi, e) in fwd.iter().enumerate() {
+                if e.coeffs.iter().all(|c| c.is_zero()) {
+                    continue;
+                }
+                let k1 = mi % 3;
+                let k0 = (mi / 3) % 3;
+                assert!(
+                    k0 == 0 || k1 == 0,
+                    "an interior mode lit at q=3: the axiality is broken"
+                );
+                lit += 1;
+            }
+        }
+        assert!(lit > 0, "no modes lit at all — the transform is broken");
+        Self
+    }
+}
+
+/// The tower's facet energies live in the real subfield: below q = 8 the
+/// energies are plain rationals, and the extractors assert the confinement.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheTowerEnergiesLiveInTheRealSubfield::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false
+)]
+pub struct TheTowerEnergiesLiveInTheRealSubfield;
+
+impl TheTowerEnergiesLiveInTheRealSubfield {
+    /// Hand over the claim, or refuse.
+    pub fn witness() -> Self {
+        let (report, hom_rows, n) = q3_setup();
+        for mk in &report.masks {
+            let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
+            let f = f_of(&ray, &hom_rows, n);
+            let fwd = transform4d(&f, 3, Cyclo::<3>::root());
+            for e in &fwd {
+                // the exact_energy asserts the confinement on call
+                let _ = exact_energy(e, 3);
+            }
+        }
+        Self
+    }
+}
+
+/// The marginal signature names the orbit: two facets share the class iff
+/// their sorted marginal multisets agree up to common sign.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheMarginalSignatureNamesTheOrbit::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false
+)]
+pub struct TheMarginalSignatureNamesTheOrbit;
+
+impl TheMarginalSignatureNamesTheOrbit {
+    /// Hand over the claim, or refuse.
+    pub fn witness() -> Self {
+        let (report, hom_rows, n) = q3_setup();
+        let generators = vertex_generators(2, 2, 2, 3);
+        let fibres_b = 3usize.pow(2); // ob^sb: the B strategies, not the outcomes
+        let fibres_a = 2usize.pow(2);
+        // the truth: the orbit BFS over all masks
+        let mut truth: std::collections::HashMap<Vec<u64>, usize> =
+            std::collections::HashMap::new();
+        let mut orbits: Vec<Vec<Vec<u64>>> = Vec::new();
+        for (ci, mk) in report.masks.iter().enumerate() {
+            let id = ci + 1;
+            let mut orbit = vec![mk.clone()];
+            truth.insert(mk.clone(), id);
+            let mut head = 0usize;
+            while head < orbit.len() {
+                let cur = orbit[head].clone();
+                head += 1;
+                for g in &generators {
+                    let mut img = vec![0u64; words_of(n)];
+                    for v in 0..n {
+                        if (cur[v / 64] >> (v % 64)) & 1 == 1 {
+                            let w = g[v];
+                            img[w / 64] |= 1u64 << (w % 64);
+                        }
+                    }
+                    if truth.insert(img.clone(), id).is_none() {
+                        orbit.push(img);
+                    }
+                }
+            }
+            orbits.push(orbit);
+        }
+        // the classifier: the profiles banked from the reps, ±-calibrated
+        let mut profiles: Vec<(usize, (Vec<i128>, Vec<i128>))> = Vec::new();
+        for (ci, mk) in report.masks.iter().enumerate() {
+            let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
+            profiles.push((ci + 1, marginals(&ray, &hom_rows, n, fibres_a, fibres_b)));
+        }
+        for orbit in &orbits {
+            let truth_id = truth[&orbit[0]];
+            for mk in orbit.iter().skip(1) {
+                let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
+                let (ma, mb) = marginals(&ray, &hom_rows, n, fibres_a, fibres_b);
+                let ma_n: Vec<i128> = ma.iter().rev().map(|x| -x).collect();
+                let mb_n: Vec<i128> = mb.iter().rev().map(|x| -x).collect();
+                let mut got = 0usize;
+                for (cid, (pa, pb)) in &profiles {
+                    if (*pa == ma && *pb == mb) || (*pa == ma_n && *pb == mb_n) {
+                        got = *cid;
+                        break;
+                    }
+                }
+                assert!(
+                    got == truth_id,
+                    "the signature misnamed an orbit: truth {truth_id}, match {got}"
+                );
+            }
+        }
+        Self
+    }
+}
+
+fn words_of(n: usize) -> usize {
+    n.div_ceil(64)
+}
+
+fn marginals(
+    ray: &[i128],
+    hom_rows: &[Vec<Frac>],
+    n: usize,
+    fibres_a: usize,
+    fibres_b: usize,
+) -> (Vec<i128>, Vec<i128>) {
+    let mut ma = vec![0i128; fibres_a];
+    let mut mb = vec![0i128; fibres_b];
+    for v in 0..n {
+        let fa = v / fibres_b;
+        let fb = v % fibres_b;
+        let row = &hom_rows[v];
+        let mut s = 0i128;
+        for (r, x) in ray.iter().zip(row.iter()) {
+            s += r * x.numerator();
+        }
+        ma[fa] += s;
+        mb[fb] += s;
+    }
+    ma.sort_unstable();
+    mb.sort_unstable();
+    (ma, mb)
+}

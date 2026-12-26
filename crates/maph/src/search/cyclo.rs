@@ -15,6 +15,7 @@
 
 use crate::number::Frac;
 use crate::number::ring::Ring;
+use crate::search::fourier_ring::pow;
 
 /// The padded coefficient width: φ(N) ≤ 8 for every supported N (N ≤ 30-ish;
 /// the tower and quat radices sit at φ ≤ 4).
@@ -235,5 +236,140 @@ impl<const N: usize> Ring for Cyclo<N> {
 
     fn is_zero(self) -> bool {
         self.coeffs.iter().all(|c| c.is_zero())
+    }
+}
+
+// ---- the tower transform: the 4D separable spectrum over Q(ζ_N) ----
+
+/// The conjugate automorphism: ζ ↦ ζ^{q−1} — the coefficients walk to
+/// ζ^{(q−k) mod q}, re-reduced through Φ_q.
+pub fn conj<const Q: usize>(e: &Cyclo<Q>, q: usize) -> Cyclo<Q> {
+    let mut acc = vec![Frac::ZERO; q + 1];
+    for (k, c) in e.coeffs.iter().enumerate() {
+        if c.is_zero() {
+            continue;
+        }
+        let kk = (q - k) % q;
+        acc[kk] = acc[kk].plus(*c);
+    }
+    let phi_poly: Vec<Frac> = cyclotomic_poly(q)
+        .into_iter()
+        .map(|c| Frac::new(c.into(), 1))
+        .collect();
+    let phi = euler_phi(q);
+    let mut m = acc.len() - 1;
+    while m >= phi {
+        let lead = acc[m];
+        if !lead.is_zero() {
+            for i in 0..phi {
+                acc[m - phi + i] = acc[m - phi + i].minus(lead.times(phi_poly[i]));
+            }
+            acc[m] = Frac::ZERO;
+        }
+        if m == 0 {
+            break;
+        }
+        m -= 1;
+    }
+    let mut out = [Frac::ZERO; MAX_PHI];
+    out[..phi].copy_from_slice(&acc[..phi]);
+    Cyclo { coeffs: out }
+}
+
+/// The separable 4D transform over Q(ζ_Q), parameterized by the b-root: the
+/// forward rides ζ, the inverse rides ζ^{−1} = ζ^{Q−1}. The a-axes ride −1
+/// always (the 2-point transform is self-inverse). The layout:
+/// v = (a0 + 2·a1)·q² + b0 + q·b1.
+pub fn transform4d<const Q: usize>(f: &[Cyclo<Q>], q: usize, zeta: Cyclo<Q>) -> Vec<Cyclo<Q>> {
+    let n = 4 * q * q;
+    let at = |a0: usize, a1: usize, b0: usize, b1: usize| -> usize {
+        (a0 + 2 * a1) * q * q + b0 + q * b1
+    };
+    let minus_one = Cyclo::<Q>::from_frac(Frac::new(-1, 1));
+    let mut p1 = vec![Cyclo::<Q>::ZERO; n];
+    for a0 in 0..2 {
+        for a1 in 0..2 {
+            for b1 in 0..q {
+                for k0 in 0..q {
+                    let mut s = Cyclo::<Q>::ZERO;
+                    for b0 in 0..q {
+                        s = s.plus(f[at(a0, a1, b0, b1)].times(pow(zeta, ((b0 * k0) % q) as u32)));
+                    }
+                    p1[at(a0, a1, k0, b1)] = s;
+                }
+            }
+        }
+    }
+    let mut p2 = vec![Cyclo::<Q>::ZERO; n];
+    for a0 in 0..2 {
+        for a1 in 0..2 {
+            for k0 in 0..q {
+                for k1 in 0..q {
+                    let mut s = Cyclo::<Q>::ZERO;
+                    for b1 in 0..q {
+                        s = s.plus(p1[at(a0, a1, k0, b1)].times(pow(zeta, ((b1 * k1) % q) as u32)));
+                    }
+                    p2[at(a0, a1, k0, k1)] = s;
+                }
+            }
+        }
+    }
+    let mut p3 = vec![Cyclo::<Q>::ZERO; n];
+    for a1 in 0..2 {
+        for k0 in 0..q {
+            for k1 in 0..q {
+                for h0 in 0..2 {
+                    let mut s = Cyclo::<Q>::ZERO;
+                    for a0 in 0..2 {
+                        s = s.plus(
+                            p2[at(a0, a1, k0, k1)].times(pow(minus_one, ((a0 * h0) % 2) as u32)),
+                        );
+                    }
+                    p3[at(h0, a1, k0, k1)] = s;
+                }
+            }
+        }
+    }
+    let mut out = vec![Cyclo::<Q>::ZERO; n];
+    for h0 in 0..2 {
+        for k0 in 0..q {
+            for k1 in 0..q {
+                for h1 in 0..2 {
+                    let mut s = Cyclo::<Q>::ZERO;
+                    for a1 in 0..2 {
+                        s = s.plus(
+                            p3[at(h0, a1, k0, k1)].times(pow(minus_one, ((a1 * h1) % 2) as u32)),
+                        );
+                    }
+                    out[((h0 * 2 + h1) * q + k0) * q + k1] = s;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The conjugation-fixed energy F·conj(F) as an exact pair (e₀, e₁): the
+/// value in the real subfield — plain Q below q = 8 (e₁ = 0), a + b√2 at
+/// q = 8. The e₂ = 0 and e₃ = −e₁ invariants are asserted: the energy is
+/// verified to live in the real subfield, by execution.
+pub fn exact_energy<const Q: usize>(f: &Cyclo<Q>, q: usize) -> (Frac, Frac) {
+    let energy = f.times(conj(f, q));
+    let e: Vec<Frac> = energy.coeffs.to_vec();
+    match q {
+        8 => {
+            assert!(
+                e[2].is_zero(),
+                "the ζ²-pair vanishes: the energy is real-subfield"
+            );
+            assert!(e[3] == e[1].neg(), "the conjugate-skew pairing: e₃ = −e₁");
+            (e[0], e[1])
+        }
+        _ => {
+            for c in e.iter().skip(1) {
+                assert!(c.is_zero(), "below q = 8 the real subfield is Q");
+            }
+            (e[0], Frac::ZERO)
+        }
     }
 }
