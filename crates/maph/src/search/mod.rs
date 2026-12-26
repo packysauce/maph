@@ -46,6 +46,7 @@ pub mod gale_metal;
 pub mod group;
 pub mod integer_rows;
 pub mod kernel;
+pub mod mace;
 pub mod orbit_masks;
 pub mod orbits;
 pub mod periodic;

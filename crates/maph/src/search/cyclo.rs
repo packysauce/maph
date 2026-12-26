@@ -243,7 +243,10 @@ impl<const N: usize> Ring for Cyclo<N> {
 
 /// The conjugate automorphism: ζ ↦ ζ^{q−1} — the coefficients walk to
 /// ζ^{(q−k) mod q}, re-reduced through Φ_q.
-pub fn conj<const Q: usize>(e: &Cyclo<Q>, q: usize) -> Cyclo<Q> {
+pub fn conj<const Q: usize>(e: &Cyclo<Q>) -> Cyclo<Q> {
+    // the automorphism's order IS the type's: ζ ↦ ζ^{Q−1} — a mismatched
+    // order is unrepresentable, not an assert
+    let q = Q;
     let mut acc = vec![Frac::ZERO; q + 1];
     for (k, c) in e.coeffs.iter().enumerate() {
         if c.is_zero() {
@@ -280,7 +283,10 @@ pub fn conj<const Q: usize>(e: &Cyclo<Q>, q: usize) -> Cyclo<Q> {
 /// forward rides ζ, the inverse rides ζ^{−1} = ζ^{Q−1}. The a-axes ride −1
 /// always (the 2-point transform is self-inverse). The layout:
 /// v = (a0 + 2·a1)·q² + b0 + q·b1.
-pub fn transform4d<const Q: usize>(f: &[Cyclo<Q>], q: usize, zeta: Cyclo<Q>) -> Vec<Cyclo<Q>> {
+pub fn transform4d<const Q: usize>(f: &[Cyclo<Q>], zeta: Cyclo<Q>) -> Vec<Cyclo<Q>> {
+    // the torus (Z/2)^2 x (Z/Q)^2 rides the type's own root: the rung is
+    // the const, never a second runtime number that could disagree
+    let q = Q;
     let n = 4 * q * q;
     let at = |a0: usize, a1: usize, b0: usize, b1: usize| -> usize {
         (a0 + 2 * a1) * q * q + b0 + q * b1
@@ -353,10 +359,10 @@ pub fn transform4d<const Q: usize>(f: &[Cyclo<Q>], q: usize, zeta: Cyclo<Q>) -> 
 /// value in the real subfield — plain Q below q = 8 (e₁ = 0), a + b√2 at
 /// q = 8. The e₂ = 0 and e₃ = −e₁ invariants are asserted: the energy is
 /// verified to live in the real subfield, by execution.
-pub fn exact_energy<const Q: usize>(f: &Cyclo<Q>, q: usize) -> (Frac, Frac) {
-    let energy = f.times(conj(f, q));
+pub fn exact_energy<const Q: usize>(f: &Cyclo<Q>) -> (Frac, Frac) {
+    let energy = f.times(conj(f));
     let e: Vec<Frac> = energy.coeffs.to_vec();
-    match q {
+    match Q {
         8 => {
             assert!(
                 e[2].is_zero(),

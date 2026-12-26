@@ -158,6 +158,16 @@ impl Frac {
     pub const fn same(&self, other: &Self) -> bool {
         self.numerator == other.numerator && self.denominator == other.denominator
     }
+
+    /// The magnitude. The denominator is always positive, so only the
+    /// numerator's sign moves; `neg` carries the overflow refusal.
+    pub const fn abs(&self) -> Self {
+        if self.numerator < 0 {
+            self.neg()
+        } else {
+            *self
+        }
+    }
 }
 
 // The operators are the methods. A fraction is a value, so the arithmetic traits are the natural spelling at a call
@@ -194,5 +204,54 @@ impl core::ops::Neg for Frac {
     type Output = Frac;
     fn neg(self) -> Frac {
         Frac::neg(&self)
+    }
+}
+
+// The ordering rides the cross-multiplication: the denominators are positive
+// by construction, so the products' signs are the fractions' order, exactly.
+// The products are overflow-refused, never wrapped — a wrapped comparison is
+// a plausible lie, which is what this module exists to forbid.
+impl core::cmp::PartialOrd for Frac {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl core::cmp::Ord for Frac {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        let left = exact(self.numerator.checked_mul(other.denominator));
+        let right = exact(other.numerator.checked_mul(self.denominator));
+        left.cmp(&right)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ordering_is_the_cross_multiplication() {
+        assert!(Frac::new(1, 2) < Frac::new(2, 3));
+        assert!(Frac::new(-1, 2) < Frac::new(1, 3));
+        assert!(Frac::new(1, 3) > Frac::new(-1, 2));
+        // equal values in different shapes order equal
+        assert!(Frac::new(1, 2) == Frac::new(2, 4));
+        assert!(Frac::new(1, 2) <= Frac::new(2, 4));
+        // the sort is total
+        let mut v = vec![
+            Frac::new(3, 7),
+            Frac::new(-1, 1),
+            Frac::new(0, 5),
+            Frac::new(1, 1),
+        ];
+        v.sort();
+        let nums: Vec<i128> = v.iter().map(|x| x.numerator()).collect();
+        assert_eq!(nums, vec![-1, 0, 3, 1], "sorted: -1, 0, 3/7, 1");
+    }
+
+    #[test]
+    fn abs_is_the_magnitude() {
+        assert!(Frac::new(-3, 4).abs() == Frac::new(3, 4));
+        assert!(Frac::new(3, 4).abs() == Frac::new(3, 4));
     }
 }

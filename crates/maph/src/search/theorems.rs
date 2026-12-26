@@ -430,7 +430,7 @@ impl TheTowerSpectrumIsAxial {
         for mk in &report.masks {
             let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
             let f = f_of(&ray, &hom_rows, n);
-            let fwd = transform4d(&f, 3, Cyclo::<3>::root());
+            let fwd = transform4d(&f, Cyclo::<3>::root());
             for (mi, e) in fwd.iter().enumerate() {
                 if e.coeffs.iter().all(|c| c.is_zero()) {
                     continue;
@@ -468,10 +468,10 @@ impl TheTowerEnergiesLiveInTheRealSubfield {
         for mk in &report.masks {
             let ray = ray_from_tight_mask(mk, &hom_rows).expect("the ray");
             let f = f_of(&ray, &hom_rows, n);
-            let fwd = transform4d(&f, 3, Cyclo::<3>::root());
+            let fwd = transform4d(&f, Cyclo::<3>::root());
             for e in &fwd {
                 // the exact_energy asserts the confinement on call
-                let _ = exact_energy(e, 3);
+                let _ = exact_energy(e);
             }
         }
         Self
