@@ -153,10 +153,16 @@ impl<const N: usize> Cyclo<N> {
         euler_phi(N)
     }
 
-    /// The generator ζ — the Fourier root, the polynomial x itself.
+    /// The generator ζ — the Fourier root, the polynomial x reduced mod Φ_N.
+    /// For N = 2 the reduction is x ≡ −1 (Φ₂ = x + 1), and φ(2) = 1 leaves
+    /// no room for a degree-1 representative.
     pub fn root() -> Self {
         let mut c = [Frac::ZERO; MAX_PHI];
-        c[1] = Frac::ONE;
+        if N == 2 {
+            c[0] = Frac::new(-1, 1);
+        } else {
+            c[1] = Frac::ONE;
+        }
         Cyclo { coeffs: c }
     }
 
