@@ -16,3 +16,10 @@ fn the_census_backed_witnesses_hand_over() {
     let _ = maph::search::theorems::TheTowerEnergiesLiveInTheRealSubfield::witness();
     let _ = maph::search::theorems::TheMarginalSignatureNamesTheOrbit::witness();
 }
+
+#[test]
+fn the_orbit_arithmetic_witnesses_hand_over() {
+    let _ = maph::search::theorems::TheFacetStabilisersAreSmooth::witness();
+    let _ = maph::search::theorems::TheTemplateStabiliserIsTheLadderBase::witness();
+    let _ = maph::search::theorems::TheDualSidesShareTheOrbitArithmetic::witness();
+}

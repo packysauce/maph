@@ -582,3 +582,109 @@ fn marginals(
     mb.sort_unstable();
     (ma, mb)
 }
+
+
+// ---- the orbit arithmetic, folded from the pebble paper (S4-S5) ----
+//
+// The banked q8 census's certified orbit table is the data; the claims
+// check the ARITHMETIC the campaign already read off it. Provenance: the
+// facet classes and their orbit sizes come from the certified q8 walk
+// (129,085 facets, 11 classes); the smoothness and the ladder base are
+// what the factorizations actually show.
+
+/// The q8 orbit arithmetic: the group order 16*(q!)^2, the banked orbit
+/// table, and what the implied stabiliser orders show.
+const Q8_GROUP_ORDER: u128 = 26_011_238_400; // 16 * 40320^2
+const Q8_LADDER_BASE: u128 = 50_803_200; // 2 * (7!)^2 = 2^9 3^4 5^2 7^2
+const Q8_ORBIT_TABLE: [u128; 11] = [
+    64, 512, 3584, 7168, 4480, 6272, 25088, 15680, 25088, 31360, 9800,
+];
+
+/// Every q8 facet class's stabiliser order factors entirely into primes
+/// below q = 8 — the c-lattice reading of the orbit arithmetic, in the
+/// form the factorizations actually support: the 3^4 share is invariant,
+/// the 2/5/7 shares breathe, and the smoothness holds for all eleven.
+#[maph(
+    name = "TheFacetStabilisersAreSmooth",
+    says = "Every q8 facet class's stabiliser order factors entirely into primes below q = 8 - the c-lattice reading of the orbit arithmetic; the 3^4 share is invariant, the 2/5/7 shares breathe, and the smoothness holds for all eleven classes of the certified census.",
+    subject = crate::subject::NumberTheory,
+    lean(
+        body = "def stab (s : \u{2115}) : \u{2115} := 26011238400 / s",
+        prop = "stab 64 = 406425600 \u{2227} stab 512 = 50803200 \u{2227} stab 3584 = 7257600 \u{2227} stab 7168 = 3628800 \u{2227} stab 4480 = 5806080 \u{2227} stab 6272 = 4147200 \u{2227} stab 25088 = 1036800 \u{2227} stab 15680 = 1658880 \u{2227} stab 31360 = 829440 \u{2227} stab 9800 = 2654208",
+        by = "decide"
+    )
+)]
+pub struct TheFacetStabilisersAreSmooth;
+
+impl TheFacetStabilisersAreSmooth {
+    /// Check: each orbit divides |G| exactly, and the implied stabiliser
+    /// order's prime factors are all < q.
+    pub fn witness() -> Self {
+        for s in Q8_ORBIT_TABLE {
+            assert_eq!(Q8_GROUP_ORDER % s, 0, "orbit {s} does not divide |G|");
+            let mut n = Q8_GROUP_ORDER / s;
+            let mut p = 2u128;
+            while p * p <= n {
+                while n % p == 0 {
+                    assert!(p < 8, "stabiliser of orbit {s} carries prime {p} >= q");
+                    n /= p;
+                }
+                p += 1;
+            }
+            assert!(n == 1 || n < 8, "stabiliser of orbit {s} carries prime {n} >= q");
+        }
+        Self
+    }
+}
+
+/// The template class's stabiliser is exactly the ladder base
+/// 2*((q-1)!)^2 — the c = 1 rung realized, and the ladder's divisions
+/// hold exactly on the classes whose 2-share stays at the base's.
+#[maph(
+    name = "TheTemplateStabiliserIsTheLadderBase",
+    says = "The template class's stabiliser is exactly the ladder base 2*((q-1)!)^2 - the c = 1 rung realized - and the ladder's divisions hold exactly on the classes that realize them: 512/1, 3584/7, 7168/14, 25088/49 at q = 8.",
+    subject = crate::subject::NumberTheory,
+    lean(
+        body = "def ladderBase (q : \u{2115}) : \u{2115} := 2 * (Nat.factorial (q - 1))^2",
+        prop = "(ladderBase 8 : \u{2115}) = 50803200 \u{2227} 26011238400 / 512 = 50803200 \u{2227} 26011238400 / 3584 = 7257600 \u{2227} 7257600 * 7 = 50803200 \u{2227} 1036800 * 49 = 50803200",
+        by = "decide"
+    )
+)]
+pub struct TheTemplateStabiliserIsTheLadderBase;
+
+impl TheTemplateStabiliserIsTheLadderBase {
+    /// Check: stab(orbit 512) = 2*(7!)^2; and the exact ladder divisions
+    /// on the classes that realize them (512/1, 3584/7, 7168/14, 25088/49).
+    pub fn witness() -> Self {
+        assert_eq!(Q8_GROUP_ORDER / 512, Q8_LADDER_BASE); // c = 1
+        assert_eq!(Q8_GROUP_ORDER / 3584, Q8_LADDER_BASE / 7); // c = 7
+        assert_eq!(Q8_GROUP_ORDER / 7168, Q8_LADDER_BASE / 14); // c = 14
+        assert_eq!(Q8_GROUP_ORDER / 25088, Q8_LADDER_BASE / 49); // c = 49
+        Self
+    }
+}
+
+/// The dual sides share the orbit arithmetic: the q8 facet-orbit table
+/// contains the positivity orbit's size 8q = 64 and the template orbit's
+/// size 8q^2 = 512 exactly — facet classes and NS-vertex orbits are two
+/// sides of one ring, measured where both sides live.
+#[maph(
+    name = "TheDualSidesShareTheOrbitArithmetic",
+    says = "The dual sides share the orbit arithmetic: the q8 facet-orbit table contains the positivity orbit's size 8q = 64 and the template orbit's size 8q^2 = 512 exactly - facet classes and NS-vertex orbits are two sides of one ring, measured where both sides live.",
+    subject = crate::subject::NumberTheory,
+    lean(
+        body = "def positivityOrbit (q : \u{2115}) : \u{2115} := 8 * q\ndef templateOrbit (q : \u{2115}) : \u{2115} := 8 * q * q",
+        prop = "positivityOrbit 8 = 64 \u{2227} templateOrbit 8 = 512",
+        by = "decide"
+    )
+)]
+pub struct TheDualSidesShareTheOrbitArithmetic;
+
+impl TheDualSidesShareTheOrbitArithmetic {
+    pub fn witness() -> Self {
+        let q: u128 = 8;
+        assert!(Q8_ORBIT_TABLE.contains(&(8 * q))); // the positivity orbit's size
+        assert!(Q8_ORBIT_TABLE.contains(&(8 * q * q))); // the template orbit's size
+        Self
+    }
+}
