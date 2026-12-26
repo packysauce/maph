@@ -628,3 +628,581 @@ mod tests {
         }
     }
 }
+
+
+// ---- the measured hunter: the same swing in f64 ----
+//
+// Pebble's swing rode Haskell's unbounded Integer; maph's exact Frac is
+// i128-honest and refuses at dim 68's accumulated rationals — the trap is
+// the grammar working. The split that keeps the receipt exact: the SEARCH
+// runs in f64 (which hyperplane to strike), the CERTIFICATION stays exact
+// (whether the struck (c, b) is a facet — slack 0, rank D, zero forbidden
+// modes, all on the rounded integers). A drifted strike refuses loudly;
+// a certified strike is exact fact.
+
+/// The tower in f64 for the measured hunter.
+pub struct TowerF64 {
+    pub y: Vec<Vec<f64>>,
+    pub x_bar: Vec<f64>,
+    pub dim: usize,
+}
+
+impl<const Q: usize> Tower<Q> {
+    /// The f64 shadow of the tower: same centered vectors, same dim.
+    pub fn as_f64(&self) -> TowerF64 {
+        TowerF64 {
+            y: self
+                .y
+                .iter()
+                .map(|row| {
+                        row.iter()
+                            .map(|x| x.numerator() as f64 / x.denominator() as f64)
+                            .collect()
+                    })
+                .collect(),
+            x_bar: self
+                .x_bar
+                .iter()
+                .map(|x| x.numerator() as f64 / x.denominator() as f64)
+                .collect(),
+            dim: self.dim,
+        }
+    }
+}
+
+fn dot_f64(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b.iter()).map(|(x, y)| x * y).sum()
+}
+
+/// The swing in f64: slide, tilt, polar simplex — the same algorithm, the
+/// measured precision. Returns the unrounded functional.
+pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
+    let width = t.y[0].len();
+    let dim = t.dim;
+    let mut dir = dir0.to_vec();
+    if dir.iter().all(|x| *x == 0.0) {
+        dir = vec![0.0; width];
+        dir[0] = 1.0;
+    }
+    let dots: Vec<f64> = t.y.iter().map(|y| dot_f64(&dir, y)).collect();
+    let min_dot = dots.iter().copied().fold(f64::INFINITY, f64::min);
+    let scale = -1.0 / min_dot;
+    let c0: Vec<f64> = dir.iter().map(|x| x * scale).collect();
+    let mut slacks: Vec<f64> = t.y.iter().map(|y| dot_f64(&c0, y) + 1.0).collect();
+    // the basis: pivot rows as index triples (row vec, pivot col, origin)
+    let mut rows: Vec<Vec<f64>> = Vec::new();
+    let mut pivots: Vec<usize> = Vec::new();
+    let mut origins: Vec<usize> = Vec::new();
+    let insert = |rows: &mut Vec<Vec<f64>>,
+                  pivots: &mut Vec<usize>,
+                  origins: &mut Vec<usize>,
+                  v: &[f64],
+                  origin: usize|
+     -> bool {
+        let mut w = v.to_vec();
+        for (r, p) in rows.iter().zip(pivots.iter()) {
+            let val = w[*p];
+            if val != 0.0 {
+                w = w.iter().zip(r.iter()).map(|(a, b)| a - val * b).collect();
+            }
+        }
+        let Some(piv) = w.iter().position(|x| *x != 0.0) else {
+            return false;
+        };
+        let pv = w[piv];
+        w = w.iter().map(|x| x / pv).collect();
+        for r in rows.iter_mut() {
+            let val = r[piv];
+            if val != 0.0 {
+                *r = r.iter().zip(w.iter()).map(|(a, b)| a - val * b).collect();
+            }
+        }
+        rows.push(w);
+        pivots.push(piv);
+        origins.push(origin);
+        true
+    };
+    for (i, s) in slacks.iter().enumerate() {
+        if *s == 0.0 {
+            insert(&mut rows, &mut pivots, &mut origins, &t.y[i], i);
+        }
+    }
+    let obj: Vec<f64> = dir.iter().map(|x| -x).collect();
+    // the tilt loop
+    let mut c = c0;
+    let mut step_no = 0usize;
+    loop {
+        if rows.len() >= dim {
+            break;
+        }
+        let free: Vec<usize> = (0..width).filter(|w| !pivots.contains(w)).collect();
+        let mut cands: Vec<Vec<f64>> = Vec::new();
+        for k in 0..free.len().min(free.len()) {
+            let f = free[k];
+            let mut u = vec![0.0; width];
+            u[f] = 1.0;
+            for (r, p) in rows.iter().zip(pivots.iter()) {
+                u[*p] = -r[f];
+            }
+            cands.push(u);
+        }
+        // seeded combos
+        let mut s: u64 = (step_no as u64) * 13 + 7;
+        for _ in 0..4 {
+            let mut u = vec![0.0; width];
+            for k in 0..free.len() {
+                s = (s.wrapping_mul(1103515245).wrapping_add(12345)) & 0x7fff_ffff;
+                let coeff = ((s % 11) as f64) - 5.0;
+                if coeff != 0.0 {
+                    let f = free[k];
+                    u[f] += coeff;
+                    for (r, p) in rows.iter().zip(pivots.iter()) {
+                        u[*p] -= coeff * r[f];
+                    }
+                }
+            }
+            if u.iter().any(|x| *x != 0.0) {
+                cands.push(u);
+            }
+        }
+        let useful: Vec<&Vec<f64>> = cands
+            .iter()
+            .filter(|u| t.y.iter().map(|y| dot_f64(u, y)).any(|dl| dl != 0.0))
+            .collect();
+        let score = |u_ref: &[f64]| -> f64 {
+            let l1: f64 = u_ref.iter().map(|x| x.abs()).sum();
+            if l1 == 0.0 {
+                0.0
+            } else {
+                dot_f64(&obj, u_ref).abs() / l1
+            }
+        };
+        let Some(u_raw) = useful.iter().max_by(|a, b| score(a.as_slice()).total_cmp(&score(b.as_slice()))) else {
+            break; // rank-stuck
+        };
+        let mut u = (*u_raw).clone();
+        let mut d: Vec<f64> = t.y.iter().map(|y| dot_f64(&u, y)).collect();
+        let step = |slacks: &[f64], deltas: &[f64]| -> Option<f64> {
+            slacks
+                .iter()
+                .zip(deltas.iter())
+                .filter(|(s, dl)| **s > 0.0 && **dl < 0.0)
+                .map(|(s, dl)| s / -dl)
+                .fold(None, |acc: Option<f64>, x| {
+                    Some(match acc {
+                        None => x,
+                        Some(a) => a.min(x),
+                    })
+                })
+        };
+        let m_t = match step(&slacks, &d) {
+            Some(tt) => Some((u.clone(), tt)),
+            None => {
+                u = u.iter().map(|x| -x).collect();
+                d = d.iter().map(|x| -x).collect();
+                step(&slacks, &d).map(|tt| (u.clone(), tt))
+            }
+        };
+        let Some((u, t_star)) = m_t else {
+            break; // rank-stuck
+        };
+        c = c.iter().zip(u.iter()).map(|(ci, ui)| ci + t_star * ui).collect();
+        for (s, dl) in slacks.iter_mut().zip(d.iter()) {
+            *s += t_star * dl;
+        }
+        for (i, s) in slacks.iter().enumerate() {
+            if *s == 0.0 {
+                insert(&mut rows, &mut pivots, &mut origins, &t.y[i], i);
+            }
+        }
+        step_no += 1;
+    }
+    // the polar simplex ascent in f64
+    if rows.len() >= dim {
+        let hits: Vec<usize> = (0..slacks.len()).filter(|&i| slacks[i] == 0.0).collect();
+        let mut active: Vec<usize> = origins.clone();
+        active.retain(|o| hits.contains(o));
+        let mut cur_c = c;
+        let mut cur_slacks = slacks.clone();
+        for iter in 0..200 {
+            if active.len() < dim {
+                break;
+            }
+            // the inverse columns of A = [y_i]_{i in active}, via Gauss-Jordan
+            let mut a: Vec<Vec<f64>> =
+                (0..dim).map(|r| (0..dim).map(|k| t.y[active[k]][r]).collect()).collect();
+            let mut inv: Vec<Vec<f64>> = (0..dim)
+                .map(|i| (0..dim).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
+                .collect();
+            let mut rr = 0usize;
+            for col in 0..dim {
+                let Some(pp) = (rr..dim).find(|&i| a[i][col] != 0.0) else {
+                    continue;
+                };
+                a.swap(rr, pp);
+                inv.swap(rr, pp);
+                let pv = a[rr][col];
+                let arn: Vec<f64> = a[rr].iter().map(|x| x / pv).collect();
+                let irn: Vec<f64> = inv[rr].iter().map(|x| x / pv).collect();
+                a[rr] = arn.clone();
+                inv[rr] = irn.clone();
+                for i in 0..dim {
+                    if i != rr && a[i][col] != 0.0 {
+                        let f = a[i][col];
+                        a[i] = a[i].iter().zip(arn.iter()).map(|(x, b)| x - f * b).collect();
+                        inv[i] = inv[i].iter().zip(irn.iter()).map(|(x, b)| x - f * b).collect();
+                    }
+                }
+                rr += 1;
+                if rr == dim {
+                    break;
+                }
+            }
+            if rr < dim {
+                break;
+            }
+            let mut pivoted = false;
+            for k in 0..dim {
+                let u = &inv[k];
+                if dot_f64(&obj, u.as_slice()) <= 0.0 {
+                    continue;
+                }
+                let deltas: Vec<f64> = t.y.iter().map(|y| dot_f64(u, y)).collect();
+                let cands: Vec<(f64, usize)> = (0..t.y.len())
+                    .filter(|i| !active.contains(i) && deltas[*i] < 0.0)
+                    .map(|i| (cur_slacks[i] / -deltas[i], i))
+                    .collect();
+                let Some((t_star, i_in)) = cands.iter().copied().min_by(|x, y| {
+                    x.0.total_cmp(&y.0).then(x.1.cmp(&y.1))
+                }) else {
+                    continue;
+                };
+                if t_star != 0.0 {
+                    cur_c = cur_c.iter().zip(u.iter()).map(|(ci, ui)| ci + t_star * ui).collect();
+                    for (s, dl) in cur_slacks.iter_mut().zip(deltas.iter()) {
+                        *s += t_star * dl;
+                    }
+                }
+                active[k] = i_in;
+                pivoted = true;
+                break;
+            }
+            if !pivoted {
+                break; // optimal
+            }
+            let _ = iter;
+        }
+        c = cur_c;
+    }
+    // back to raw: c.y + 1 >= 0  ==>  c.v + (1 - c.x_bar) >= 0
+    let b = 1.0 - dot_f64(&c, &t.x_bar);
+    (c, b)
+}
+
+/// The measured hunter's hand-off: swing in f64, scale the functional to
+/// primitive integers at `scale`, and hand the rounded (c, b) to the exact
+/// certifier. The certification is the truth; a drifted strike refuses.
+pub fn hunt_measured<const Q: usize>(budget: usize, scale: i128) -> Vec<(Facet, FacetCert)> {
+    let exact = Tower::<Q>::new();
+    let t = exact.as_f64();
+    let mut out = Vec::new();
+    for seed in 0..budget {
+        let dir = seed_direction(&exact, seed);
+        let dirf: Vec<f64> = dir
+            .iter()
+            .map(|x| x.numerator() as f64 / x.denominator() as f64)
+            .collect();
+        let (cf, bf) = swing_f64(&t, &dirf);
+        let ci: Vec<i128> = cf.iter().map(|x| (*x * scale as f64).round() as i128).collect();
+        let bi = (bf * scale as f64).round() as i128;
+        // primitive: divide by the gcd, normalize the first nonzero positive
+        let g = ci
+            .iter()
+            .chain(std::iter::once(&bi))
+            .copied()
+            .fold(0i128, |a, b| {
+                let mut x = a;
+                let mut y = b;
+                while y != 0 {
+                    let r = x % y;
+                    x = y;
+                    y = r;
+                }
+                x.abs()
+            });
+        let mut facet = Facet { c: ci, b: bi };
+        if g > 1 {
+            for x in facet.c.iter_mut() {
+                *x /= g;
+            }
+            facet.b /= g;
+        }
+        if let Some(first) = facet.c.iter().find(|x| **x != 0) {
+            if *first < 0 {
+                for x in facet.c.iter_mut() {
+                    *x = -*x;
+                }
+                facet.b = -facet.b;
+            }
+        }
+        match certify::<Q>(&exact, &facet) {
+            Ok(cert) => out.push((facet, cert)),
+            Err(e) => println!("seed {seed} refused: {e}"),
+        }
+    }
+    out
+}
+
+
+// ---- the refined hunter: exact solve through the proposed hit set ----
+//
+// The facet is determined COMBINATORIALLY by its sign pattern — which
+// vertices ride at zero, which sit strictly inside — and those two
+// populations are separated by ~9 orders of magnitude in the slacks, far
+// beyond f64's error. So the f64 swing proposes the hit set and the
+// directionality; ONE exact fraction-free (Bareiss) nullspace solve through
+// the hit set produces the candidate; the exact certifier judges; a
+// mis-signed vertex pivots into the next hit set, driven by the certify's
+// own exact slacks. The convergence is FINITE — the simplex's termination
+// argument with exact pivots — and the loop is clamped: max_pivots is the
+// honest bound, exceeded means refused, never spun.
+
+/// The 1-dimensional nullspace of an integer row matrix, fraction-free:
+/// Bareiss elimination with exact divisions, then back-substitution in
+/// integers. Returns the primitive vector, or None if the rank leaves the
+/// nullspace dimension not exactly one.
+fn nullspace_int(rows: &[Vec<i128>], width: usize) -> Option<Vec<i128>> {
+    let r = rows.len();
+    let mut a: Vec<Vec<i128>> = rows.to_vec();
+    let mut prev = 1i128;
+    let mut rank = 0usize;
+    let mut pivots: Vec<usize> = Vec::new();
+    for col in 0..width {
+        if rank == r {
+            break;
+        }
+        // pivot search in column col among rows rank..r
+        let Some(p) = (rank..r).find(|&i| a[i][col] != 0) else {
+            continue;
+        };
+        a.swap(rank, p);
+        let pivot = a[rank][col];
+        for i in (rank + 1)..r {
+            for j in (col + 1)..width {
+                let num = a[i][j] * pivot - a[i][col] * a[rank][j];
+                a[i][j] = num / prev; // exact: Bareiss's divisibility
+            }
+            a[i][col] = 0;
+        }
+        pivots.push(col);
+        prev = pivot;
+        rank += 1;
+    }
+    if width - rank != 1 {
+        return None; // the nullspace must be exactly the facet's normal
+    }
+    // back-substitution: free column f, then the pivot rows bottom-up
+    let free = (0..width).find(|c| !pivots.contains(c)).unwrap();
+    let mut n = vec![0i128; width];
+    n[free] = 1;
+    for i in (0..rank).rev() {
+        let p = pivots[i];
+        let mut s = 0i128;
+        for j in (p + 1)..width {
+            s += a[i][j] * n[j];
+        }
+        // n[p] * a[i][p] = -s: the exact division Bareiss guarantees
+        let val = -s / a[i][p];
+        n[p] = val;
+    }
+    // primitive
+    let g = n.iter().copied().fold(0i128, |acc, v| {
+        let mut x = acc;
+        let mut y = v;
+        while y != 0 {
+            let rr = x % y;
+            x = y;
+            y = rr;
+        }
+        x.abs()
+    });
+    if g > 1 {
+        for v in n.iter_mut() {
+            *v /= g;
+        }
+    }
+    Some(n)
+}
+
+/// The refined hunter: f64 proposes, exact disposes, pivots converge.
+/// The facet is its sign pattern; the exact work is ONE Bareiss nullspace
+/// per candidate hit set, the certifier judges, violated vertices pivot
+/// in, and the loop is clamped — exceeded is an honest refusal, a repeated
+/// hit set is a detected cycle, both named.
+pub fn swing_refined<const Q: usize>(
+    t: &Tower<Q>,
+    dir: &[Frac],
+    pivot_budget: usize,
+) -> Result<(Facet, FacetCert), String> {
+    let tf = t.as_f64();
+    let dirf: Vec<f64> = dir
+        .iter()
+        .map(|x| x.numerator() as f64 / x.denominator() as f64)
+        .collect();
+    let (cf, _bf) = swing_f64(&tf, &dirf);
+    let dim = t.dim;
+    let n_verts = t.verts.len();
+    // the f64 slacks over the raw vertices rank the hit-set proposal
+    let f_slacks: Vec<f64> = (0..n_verts)
+        .map(|i| {
+            let v = &t.verts[i];
+            let s: f64 = cf.iter().zip(v.iter()).map(|(a, x)| *a * *x as f64).sum();
+            s + _bf
+        })
+        .collect();
+    let mut all: Vec<usize> = (0..n_verts).collect();
+    all.sort_by(|&i, &j| f_slacks[i].abs().total_cmp(&f_slacks[j].abs()));
+    let mut hits: Vec<usize> = all.into_iter().take(dim).collect();
+    hits.sort();
+    let mut seen: std::collections::HashSet<Vec<usize>> = std::collections::HashSet::new();
+    for _ in 0..pivot_budget {
+        if !seen.insert(hits.clone()) {
+            return Err("the pivot loop cycled: the hit set repeated".to_string());
+        }
+        // the difference rows in the SCALED integer space: (v_i - v_h1),
+        // scaled by m = 4q^2 to clear x_bar's denominator — the y's carry
+        // it; differences of y's are already integer multiples of 1/m, so
+        // scale by m: (m v_i - ones) - (m v_h1 - ones) = m (v_i - v_h1),
+        // which is the raw difference times m — same nullspace direction
+        let h1 = hits[0];
+        let mut drows: Vec<Vec<i128>> = Vec::new();
+        for &h in hits.iter().skip(1) {
+            let row: Vec<i128> = (0..t.verts[0].len())
+                .map(|c| t.verts[h][c] - t.verts[h1][c])
+                .collect();
+            drows.push(row);
+        }
+        let Some(n_vec) = nullspace_int(&drows, t.verts[0].len()) else {
+            // degenerate hit set: Bland's sweep — the lowest-index
+            // replacement whose swap keeps the differences full rank
+            let mut repaired = false;
+            'outer: for drop in 0..dim {
+                for vin in 0..n_verts {
+                    if hits.contains(&vin) {
+                        continue;
+                    }
+                    let mut cand: Vec<usize> =
+                        hits.iter().copied().filter(|&x| x != hits[drop]).collect();
+                    cand.push(vin);
+                    cand.sort();
+                    cand.dedup();
+                    if cand.len() != dim {
+                        continue;
+                    }
+                    let h0 = cand[0];
+                    let rows: Vec<Vec<i128>> = cand[1..]
+                        .iter()
+                        .map(|&h| {
+                            (0..t.verts[0].len())
+                                .map(|c| t.verts[h][c] - t.verts[h0][c])
+                                .collect()
+                        })
+                        .collect();
+                    if nullspace_int(&rows, t.verts[0].len()).is_some() {
+                        hits = cand;
+                        repaired = true;
+                        break 'outer;
+                    }
+                }
+            }
+            if !repaired {
+                return Err("the degenerate hit set has no rank-preserving repair".to_string());
+            }
+            continue;
+        };
+        // c = n (the raw-space normal); b = -n . v_h1 (an integer: the
+        // hits' raw differences vanish, so every hit gives the same value)
+        let b: i128 = -n_vec
+            .iter()
+            .zip(t.verts[h1].iter())
+            .map(|(a, x)| a * x)
+            .sum::<i128>();
+        let mut facet = Facet { c: n_vec, b };
+        let g = facet
+            .c
+            .iter()
+            .chain(std::iter::once(&facet.b))
+            .copied()
+            .fold(0i128, |acc, v| {
+                let mut x = acc;
+                let mut y = v;
+                while y != 0 {
+                    let rr = x % y;
+                    x = y;
+                    y = rr;
+                }
+                x.abs()
+            });
+        if g > 1 {
+            for x in facet.c.iter_mut() {
+                *x /= g;
+            }
+            facet.b /= g;
+        }
+        if let Some(first) = facet.c.iter().find(|x| **x != 0) {
+            if *first < 0 {
+                for x in facet.c.iter_mut() {
+                    *x = -*x;
+                }
+                facet.b = -facet.b;
+            }
+        }
+        match certify::<Q>(t, &facet) {
+            Ok(cert) => return Ok((facet, cert)),
+            Err(msg) => {
+                // Bland's rule, both ends: the lowest-index violated vertex
+                // enters; the lowest-index hit whose exchange keeps the
+                // differences full rank leaves. The rank check is the
+                // Bareiss nullspace itself — no proxy.
+                let slacks = t.slacks(&facet);
+                let Some(vin) = (0..n_verts).find(|&i| slacks[i] < 0) else {
+                    return Err(msg); // not tight with no violation: honest stop
+                };
+                let mut pivoted = false;
+                for drop in 0..dim {
+                    let h = hits[drop];
+                    let mut cand: Vec<usize> =
+                        hits.iter().copied().filter(|&x| x != h).collect();
+                    cand.push(vin);
+                    cand.sort();
+                    cand.dedup();
+                    if cand.len() != dim {
+                        continue;
+                    }
+                    let h0 = cand[0];
+                    let rows: Vec<Vec<i128>> = cand[1..]
+                        .iter()
+                        .map(|&h| {
+                            (0..t.verts[0].len())
+                                .map(|c| t.verts[h][c] - t.verts[h0][c])
+                                .collect()
+                        })
+                        .collect();
+                    if nullspace_int(&rows, t.verts[0].len()).is_some() {
+                        hits = cand;
+                        pivoted = true;
+                        break;
+                    }
+                }
+                if !pivoted {
+                    return Err(
+                        "no rank-preserving pivot from the violated vertex".to_string()
+                    );
+                }
+            }
+        }
+    }
+    Err("the pivot budget ran out".to_string())
+}
+
+

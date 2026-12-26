@@ -202,6 +202,7 @@ fn gale_dual_dd_fixed<const W: usize>(
     ray_cap: usize,
     want_rays: bool,
     holo: HoloPolicy,
+    mut trace: Option<&mut Vec<Vec<Pow2Mask<W>>>>,
 ) -> GaleResult
 where
     Words<W>: Pow2,
@@ -261,6 +262,9 @@ where
             n_rays,
             started.elapsed().as_secs_f64()
         );
+        if let Some(buf) = trace.as_deref_mut() {
+            buf.push(masks.clone());
+        }
 
         // Bucket-sort rays by real popcount so `pop_end[u_pop]` bounds all possible witnesses
         let raw_pop: Vec<usize> = masks
@@ -605,6 +609,26 @@ pub fn gale_dual_dd_with_holo(
     }
 }
 
+
+/// The orbit-census instrument: run the exact DD with per-step mask
+/// snapshots returned. Diagnostic only — the snapshots are the
+/// intermediate ray sets whose orbit structure the orbit-wise DD would
+/// exploit. Small rungs only: the snapshots are full copies.
+pub fn gale_dual_dd_traced<const W: usize>(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+    holo: HoloPolicy,
+) -> Result<(GaleResult, Vec<Vec<Pow2Mask<W>>>), String>
+where
+    Words<W>: Pow2,
+{
+    let mut buf: Vec<Vec<Pow2Mask<W>>> = Vec::new();
+    let r = gale_dual_dd_fixed::<W>(m, eqs, ray_cap, want_rays, holo, Some(&mut buf));
+    Ok((r, buf))
+}
+
 /// The restart ladder, ported from the leaf DD (`ridges_with_retry`'s ladder):
 /// the natural constraint order first, then seeded shuffles — each restart buys
 /// a different intermediate polytope, so a cap death on one order need not kill
@@ -624,7 +648,7 @@ where
     let mut eqs_v: Vec<Vec<i128>> = eqs.to_vec();
     let mut attempt = 0u64;
     loop {
-        let r = gale_dual_dd_fixed::<W>(m, &eqs_v, ray_cap, want_rays, holo);
+        let r = gale_dual_dd_fixed::<W>(m, &eqs_v, ray_cap, want_rays, holo, None);
         if !r.capped || attempt >= 4 {
             return Ok(r);
         }
