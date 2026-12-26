@@ -166,7 +166,7 @@ impl Rows {
     }
 
     /// The rank of a vertex subset, over a caller-owned scratch row buffer.
-    fn subset_rank(&self, verts: &[usize]) -> (usize, Vec<i128>, Vec<i128>, Vec<usize>) {
+    pub fn subset_rank(&self, verts: &[usize]) -> (usize, Vec<i128>, Vec<i128>, Vec<usize>) {
         let mut work = vec![0i128; verts.len() * self.width];
         let mut dens = vec![1i128; verts.len()];
         for (i, &v) in verts.iter().enumerate() {
