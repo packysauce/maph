@@ -180,8 +180,16 @@ impl TheClassCountStartsAtTheReservedPair {
 /// What the Lean mirror says: the named arithmetic facts hold — the sample
 /// squares and the three fine-structure norms, decided by the kernel. It
 /// does NOT say every line of every class follows the pattern: that
-/// universal rides the exact-energy census (the Rust witness), and its
-/// mechanism — why the norms are pure-2 — is the open question.
+/// universal rides the exact-energy census (the Rust witness).
+///
+/// Mechanism, receipt-level: the fine-structure pairs are Pell-ladder
+/// elements scaled by powers of two — (768,512) is (3,2)x2^8 with (3,2) =
+/// (1+sqrt2)^2, a unit of norm +1; (512,256) is sqrt2(1+sqrt2)x2^8, the
+/// fundamental unit scaled by sqrt2, of norm 2. Units have norm ±1, the
+/// scaling is a 2-power, so the norm is ±2^n: an odd prime factor is
+/// arithmetically impossible. The ladder's sign pattern (-1,+1,-1,+1,...)
+/// alternates with parity — odd powers negative, even positive. Open: why
+/// the spectrum's pairs choose the ladder at all.
 ///
 /// ```ignore
 /// let _ = crate::search::theorems::TheRydbergLinesAreSquares::witness();
