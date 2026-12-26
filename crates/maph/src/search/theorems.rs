@@ -75,20 +75,14 @@ impl TheRydbergLinesAreSquares {
         }
         // the fine-structure conjugate pairs: pure-2 algebraic norms
         // (512 + 256√2, 512 − 256√2): norm = 512² − 2·256² = 2^17
-        assert!(
-            512i128 * 512 - 2 * 256 * 256 == 1i128 << 17,
-            "the first fine pair's norm is not a power of two"
-        );
+        let norm17 = 512i128 * 512 - 2 * 256 * 256;
+        assert!(norm17 == 1i128 << 17, "the first fine pair's norm is not a power of two");
         // (1024 + 512√2, 1024 − 512√2): norm = 2^19
-        assert!(
-            1024i128 * 1024 - 2 * 512 * 512 == 1i128 << 19,
-            "the second fine pair's norm is not a power of two"
-        );
+        let norm19 = 1024i128 * 1024 - 2 * 512 * 512;
+        assert!(norm19 == 1i128 << 19, "the second fine pair's norm is not a power of two");
         // (768 + 512√2, 768 − 512√2): norm = 2^16
-        assert!(
-            768i128 * 768 - 2 * 512 * 512 == 1i128 << 16,
-            "the third fine pair's norm is not a power of two"
-        );
+        let norm16 = 768i128 * 768 - 2 * 512 * 512;
+        assert!(norm16 == 1i128 << 16, "the third fine pair's norm is not a power of two");
         Self
     }
 }
