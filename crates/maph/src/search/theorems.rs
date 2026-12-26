@@ -57,6 +57,74 @@ impl TheClassCensusFollowsFamilies {
     }
 }
 
+/// The births step: the classes born when rung q opens — q/2 when q−1 is an
+/// odd prime (the real-subfield count), nothing otherwise. The mechanism of
+/// the accumulation law, as its own function, so the iteration and the closed
+/// form can be compared without sharing an implementation.
+pub const fn births_step(q: usize) -> usize {
+    if q < 4 {
+        return 0;
+    }
+    let p = q - 1;
+    // p must be an odd prime: trial division, the const context's honest way
+    if p % 2 == 0 {
+        return 0;
+    }
+    let mut d = 3usize;
+    while d * d <= p {
+        if p % d == 0 {
+            return 0;
+        }
+        d += 2;
+    }
+    q / 2
+}
+
+/// The set you get from iterating is the set you get from the cheap
+/// calculation: the stepwise census (each rung adds its births) equals the
+/// closed-form accumulator, at every rung.
+///
+/// What the Lean mirror says: the kernel verifies, by induction over q, that
+/// the iterated recurrence equals the closed form — the bridge between the
+/// two routes is formal. What it does NOT say: that the births' step matches
+/// the walks at the unmeasured rungs — that residue stays empirical, and the
+/// q = 12 walk keeps or breaks it. The bridge is proven; the terrain it
+/// crosses is walked.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheIterationEqualsTheCheapCalculation::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = true,
+    lean(
+        body = "def births (r : ℕ) : ℕ := if Nat.Prime (r - 1) ∧ 4 ≤ r ∧ r % 2 = 0 then r / 2 else 0\ndef iterated_census : ℕ → ℕ\n  | 0 => 2\n  | (q+1) => iterated_census q + births (q+1)",
+        prop = "∀ (q : ℕ), iterated_census q = families q",
+        by = "by intro q; induction q with | zero => rfl | succ n ih => rw [iterated_census, ih]; simp [families, births, List.range_succ, List.map_append, List.sum_append]; ring"
+    )
+)]
+pub struct TheIterationEqualsTheCheapCalculation;
+
+impl TheIterationEqualsTheCheapCalculation {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the iteration: the stepwise census against the closed form, q = 0..=12
+        let mut acc = 2usize;
+        let mut q = 0usize;
+        while q <= 12 {
+            assert!(
+                acc == families(q),
+                "the iteration left the cheap calculation"
+            );
+            q += 1;
+            if q <= 12 {
+                acc += births_step(q);
+            }
+        }
+        Self
+    }
+}
+
 /// The Rydberg lines are the squares of the 2^4-divisible integers: the
 /// rational energy levels of the q = 8 spectra are (16k)^2 for k = 1..6, and
 /// the fine-structure conjugate pairs carry pure-2 algebraic norms.
