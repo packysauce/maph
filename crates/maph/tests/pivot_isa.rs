@@ -298,7 +298,14 @@ struct TourReceipt {
     class_count: usize,
 }
 
-fn tour_classes(sa: usize, oa: usize, sb: usize, ob: usize, ray_cap: usize) -> TourReceipt {
+fn tour_classes(
+    sa: usize,
+    oa: usize,
+    sb: usize,
+    ob: usize,
+    ray_cap: usize,
+    use_dd: bool,
+) -> TourReceipt {
     let rows = Rows::of_scenario(sa, oa, sb, ob).expect("the scenario certifies");
     let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto).expect("the walk");
     let class_canonicals: Vec<Vec<u64>> = report
@@ -327,8 +334,15 @@ fn tour_classes(sa: usize, oa: usize, sb: usize, ob: usize, ray_cap: usize) -> T
     }
     let build_frame = |verts: &[usize]| -> Frame {
         let face = Face::certify(&rows, verts.to_vec()).expect("the frontier certifies");
+        let candidates = if use_dd {
+            // the complete ridge set: the flat double description, the leaf
+            // the ADM's descent also lands on
+            rows.ridges_of(face.verts())
+        } else {
+            face.ridge_candidates(3)
+        };
         let mut landings: Vec<(usize, Vec<usize>)> = Vec::new();
-        for cand in face.ridge_candidates(3) {
+        for cand in candidates {
             let Ok(ridge) = Ridge::of(&face, cand.clone()) else {
                 continue;
             };
@@ -429,7 +443,7 @@ fn a_bounded_program_tours_every_class() {
     // listing. The committed rungs are the ones the lean route closes.
     for (sa, oa, sb, ob, ray_cap, classes) in [(2, 2, 2, 2, 1_000, 2usize), (2, 2, 2, 3, 5_000, 2)]
     {
-        let receipt = tour_classes(sa, oa, sb, ob, ray_cap);
+        let receipt = tour_classes(sa, oa, sb, ob, ray_cap, false);
         assert_eq!(receipt.class_count, classes, "the census's class count");
         assert!(
             receipt.done,
@@ -453,7 +467,7 @@ fn the_fourth_rungs_adjacency_is_measured_not_promised() {
         eprintln!("skipped: LAWS_FULL gates the wide rungs");
         return;
     }
-    let receipt = tour_classes(2, 2, 2, 4, 20_000);
+    let receipt = tour_classes(2, 2, 2, 4, 20_000, false);
     assert_eq!(receipt.class_count, 4, "the census's class count");
     assert_eq!(
         receipt.seed_reaches.len(),
@@ -468,5 +482,28 @@ fn the_fourth_rungs_adjacency_is_measured_not_promised() {
     assert!(
         !receipt.done,
         "the drop-cap route is not the whole story — the ADM descent is"
+    );
+}
+
+#[test]
+fn the_fourth_rungs_tour_closes_through_the_double_description() {
+    // the unlock, measured: with the complete ridge sets from the flat double
+    // description — the leaf the ADM's descent also lands on — the fourth
+    // rung's class tour closes where the bounded drops stalled. Gated like
+    // the laws battery's wide rungs: LAWS_FULL=1 runs it.
+    if std::env::var("LAWS_FULL").is_err() {
+        eprintln!("skipped: LAWS_FULL gates the wide rungs");
+        return;
+    }
+    let receipt = tour_classes(2, 2, 2, 4, 20_000, true);
+    assert_eq!(receipt.class_count, 4, "the census's class count");
+    assert!(
+        receipt.done,
+        "the DD-supplied tour must close at the fourth rung"
+    );
+    assert!(
+        receipt.path.len() >= 3,
+        "at best one hop per new class, three new ones here: {:?}",
+        receipt.path
     );
 }

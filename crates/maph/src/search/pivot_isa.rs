@@ -23,13 +23,19 @@
 //! Scope, honestly: a facet's one-vertex removals are its ridges exactly when the
 //! facet is a simplex (rank equals vertex count — the CHSH template at
 //! `(2,2,2,2)` qualifies: eight vertices at rank eight). The wider rungs'
-//! facets are not simplices, and their ridges are codimension-one faces of the
-//! facet — the ADM's recursive descent is the tool that finds them, which is this
-//! module's sequel: a program counter over these instructions that walks a
-//! multi-hop ridge path and emits class representatives in bounded instruction
-//! count, the enumeration replaced by a listing.
+//! facets are not simplices, and their ridges are codimension-one faces of
+//! the facet — found either as closed bounded-drop proposals
+//! ([`Face::ridge_candidates`], honest at scenario scale but with a measured
+//! blind spot the fourth rung's test records) or as the complete set by the
+//! flat double description ([`Rows::ridges_of`], the leaf the ADM's recursive
+//! descent also lands on). Past the DD's wall — the seed facet at
+//! `(2,4,2,4)` passes a million rays at row 196 of 240 — the ADM's
+//! group-pruned descent is the tool, which stays this module's sequel: the
+//! rep-emitter at `(2,2,4,4)` in bounded instruction count, the enumeration
+//! replaced by a listing.
 
 use crate::search::integer_rows::{dot_int, integer_nulls, rref_integer};
+use crate::search::pivot::ridges_with_retry;
 
 /// A scenario's vertices as certified integer rows: the deterministic behaviours
 /// lifted to homogeneous affine coordinates, each scaled to integers once. The
@@ -97,8 +103,22 @@ impl Rows {
         self.width
     }
 
+    /// The homogeneous integer row of vertex `v`, already scaled per row.
     fn row(&self, v: usize) -> &[i128] {
-        &self.nums[v * self.width..v * self.width + self.width]
+        &self.nums[v * self.width..][..self.width]
+    }
+
+    /// Every ridge of the face, by the flat double description over the
+    /// face's integer rows — the same leaf the ADM's recursive descent lands
+    /// on when the group is trivial. Exact and uncapped: no drop bound, the
+    /// complete ridge set of the facet, at the cost the double description
+    /// pays. The honest scope is scenario-scale facets; past them the DD's
+    /// intermediate ray list blows up (the wall at `(2,4,2,4)`: a million
+    /// rays at row 196 of 240) and the ADM's group-pruned descent is the
+    /// tool.
+    pub fn ridges_of(&self, verts: &[usize]) -> Vec<Vec<usize>> {
+        let rows: Vec<Vec<i128>> = (0..self.count).map(|v| self.row(v).to_vec()).collect();
+        ridges_with_retry(verts, &rows, None, 1).expect("no cap means no attempt is abandoned")
     }
 
     /// The rank of a vertex subset, over a caller-owned scratch row buffer.
