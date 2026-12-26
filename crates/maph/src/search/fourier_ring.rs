@@ -254,6 +254,28 @@ mod tests {
     }
 
     #[test]
+    fn the_typed_face_matches_the_engine() {
+        // the impl inventory is the divisibility proof: 4 -> 8 @ 8 exists,
+        // and the trait's output agrees with the runtime engine
+        let w8 = Cyclo::<8>::root();
+        let sig = Signal::<4, Cyclo<8>>(vec![rat(1, 1), rat(2, 1), rat(-1, 1), rat(0, 1)]);
+        let out: Signal<8, Cyclo<8>> = sig.resample(w8);
+        assert_eq!(out.0.len(), 8);
+        assert_eq!(out.0[0], sig.0[0], "the compass slot sat untouched");
+        assert_eq!(out.0[2], sig.0[1], "the compass slot sat untouched");
+        // the rung lift the census wants: 3 -> 4 @ 12 exists as an impl
+        let w12 = Cyclo::<12>::root();
+        let tri = Signal::<3, Cyclo<12>>(vec![rat(1, 1), rat(4, 1), rat(-2, 1)]);
+        let quad: Signal<4, Cyclo<12>> = tri.resample(w12);
+        assert_eq!(quad.0.len(), 4);
+        assert_eq!(quad.0[0], tri.0[0], "slot 0 is an original sample");
+        // the roundtrip is the exactness claim: 3 -> 4 -> 3 recovers the
+        // triangle (the subsample's slots 0,3,6,9 of the lift include two
+        // interpolants; the way home rides them all)
+        let back: Signal<3, Cyclo<12>> = quad.resample(w12);
+        assert_eq!(back.0, tri.0, "3 -> 4 -> 3 @ 12 is lossless");
+    }
+    #[test]
     fn zeta8_squared_is_the_fourth_root_and_the_real_part_squares_to_two() {
         let z8 = Cyclo::<8>::root();
         // zeta_8^2 = i: the coefficient of zeta^2 is exactly 1
@@ -336,3 +358,55 @@ mod tests {
         assert_eq!(back, sig3, "3->5->3 in Q(zeta_15) is lossless");
     }
 }
+
+// ---- the typed face: the bounds live on the impls, not on the trait ----
+//
+// Rust cannot say `where L % N == 0` in a where-clause, so the divisibility
+// travels a different road: the resampler is a trait implemented per
+// (N, M, L) triple, and each impl carries a `const` assertion that the
+// compiler itself evaluates — a triple that violates the math fails the
+// BUILD, not the run. A transition with no impl is unrepresentable.
+
+/// An `N`-point signal over the ring `R` — the point count is the type.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Signal<const N: usize, R: Ring>(pub Vec<R>);
+
+/// The resampler through the common home `L`. The beano tower, applied to
+/// resampling: the runtime engine below is the *measured window* (it runs
+/// and refuses on any pair); the typed impls are the *proved layer* — each
+/// carries a const block the compiler itself evaluates, so a triple that
+/// violates `N | L` or `M | L` fails the BUILD, not the run; and a
+/// transition with no impl is the *refusal* — unrepresentable, not asserted.
+pub trait Resample<const M: usize, const L: usize, R: DivN> {
+    fn resample(&self, wl: R) -> Signal<M, R>;
+}
+
+/// One impl per valid (N, M, L) triple; the const block is the proof.
+macro_rules! resample_impl {
+    ($n:literal -> $m:literal @ $l:literal) => {
+        impl<R: DivN> Resample<$m, $l, R> for Signal<$n, R> {
+            fn resample(&self, wl: R) -> Signal<$m, R> {
+                const _: () = {
+                    assert!($l % $n == 0, "the home must be a multiple of N");
+                    assert!($l % $m == 0, "the home must be a multiple of M");
+                };
+                Signal(resample_n_to_m($n, $m, $l, wl, &self.0))
+            }
+        }
+    };
+}
+
+// The impl inventory — the pairs the crate's math names. The carrier's
+// MAX_PHI caps the homes: phi(L) <= 8, so 6->7 @ 42 (phi 12) has no impl
+// and needs a wider carrier before it can exist at all.
+resample_impl!(4 -> 8 @ 8);
+resample_impl!(8 -> 4 @ 8);
+resample_impl!(4 -> 6 @ 12);
+resample_impl!(6 -> 4 @ 12);
+resample_impl!(3 -> 5 @ 15);
+resample_impl!(5 -> 3 @ 15);
+resample_impl!(2 -> 3 @ 6);
+resample_impl!(3 -> 4 @ 12);
+resample_impl!(4 -> 3 @ 12);
+resample_impl!(4 -> 5 @ 20);
+resample_impl!(5 -> 6 @ 30);
