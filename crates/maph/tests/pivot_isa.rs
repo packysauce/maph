@@ -486,6 +486,45 @@ fn the_fourth_rungs_adjacency_is_measured_not_promised() {
 }
 
 #[test]
+fn the_periodic_skeleton_is_closed_form() {
+    // the O(1) skeleton, checked against the walked and measured facts
+    use maph::search::periodic::*;
+    // Gauss's representation numbers at the walked shell radii
+    assert_eq!((circle_points(0), circle_points(1)), (4, 4));
+    assert_eq!((circle_points(2), circle_points(3)), (4, 4));
+    assert_eq!(circle_points(4), 4, "16 = 0²+4² only");
+    assert_eq!(circle_points(5), 12, "25 = 0²+5² and 3²+4²: 4 + 8");
+    assert_eq!(
+        circle_points(7),
+        4,
+        "49: the axis points only — 7 ≡ 3 mod 4 cancels"
+    );
+    // the torus wrap: capacity halves at the Nyquist radius, zero past it
+    assert_eq!(torus_shell_capacity(8, 0), 1);
+    assert_eq!(
+        torus_shell_capacity(8, 4),
+        2,
+        "(±4,0) and (0,±4) self-coincide mod 8"
+    );
+    assert_eq!(torus_shell_capacity(8, 5), 0, "past the Nyquist radius");
+    assert_eq!(torus_shell_capacity(4, 2), 2, "q=4's top ring");
+    // the walked table (the aufbau scan, 2026-12-27): q=8's shells 0..4
+    let caps: Vec<i64> = (0..5).map(|r| torus_shell_capacity(8, r)).collect();
+    assert_eq!(caps, vec![1, 4, 4, 4, 2]);
+    // the width law and the accumulator, against the walked ledger
+    assert_eq!(
+        (2..=8).map(legal_modes).collect::<Vec<_>>(),
+        vec![9, 15, 21, 27, 33, 39, 45]
+    );
+    let walked: Vec<usize> = (2..=8).map(families).collect();
+    assert_eq!(
+        walked,
+        vec![2, 2, 4, 4, 7, 7, 11],
+        "the walked ledger [2,2,4,4,7,7,11]"
+    );
+}
+
+#[test]
 fn the_facet_ray_computes_and_recertifies() {
     // rung E's handoff: the facet's exposing ray, computed exactly from the
     // tight rows, re-certified by its own zero set — the ray's face IS the

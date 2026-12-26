@@ -35,6 +35,9 @@
 //! replaced by a listing.
 
 use crate::search::integer_rows::{dot_int, integer_nulls, rref_integer};
+pub use crate::search::periodic::{
+    circle_points, d1_minus_d3, families, legal_modes, torus_shell_capacity,
+};
 use crate::search::pivot::ridges_with_retry;
 
 /// A scenario's vertices as certified integer rows: the deterministic behaviours
