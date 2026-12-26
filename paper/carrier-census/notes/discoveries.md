@@ -1,0 +1,78 @@
+# Campaign notes — the discoveries banked between claims
+
+The registry carries the theorem-shaped results; this file carries the
+readings, rhymes, and queued instruments that don't fit a claim yet.
+Everything here has a provenance line. Updated 2026-12-26.
+
+## The slack is a signed distance field; the facets are the nodal sets
+
+Reading: the certified facet function f(v) = ⟨r, v⟩ is zero exactly on the
+facet, positive inside, negative outside — the slack IS the signed
+distance field, up to scale, and the facets are the nodal surfaces of the
+vertex-value functions. The "crossing toroids in the undrawn void"
+(monkey-mode on the hydrogen orbital gallery, (4,3,1): three overlapping
+toroids around the central core viewed overhead — Patrick White's) is the
+facet intersection structure: ridges, the ADM's pivots. Mankind's frame:
+nodal domain theory (Courant's nodal domain theorem, Pleijel's bounds).
+Provenance: the certify law's own semantics, named 2026-12-26.
+
+## Courant, twice
+
+`pipeline/em.rs` (430 lines) is a 2D Yee-lattice FDTD Maxwell solver —
+Ez/Hx/Hy leapfrog, PEC boundaries, Ricker wavelet, one step graph in three
+dialects — with `COURANT = 1/√2`, the CFL limit, as a named parameter.
+Richard Courant owns both the CFL condition and the nodal domain theorem:
+maph carried the second's eponym all along. The rhyme threading hydrogen's
+toroids, sonic rings, and the tower: both the CFL condition and the
+b-plane integer-radius law are lattice wave dispersion answers — which
+frequencies a discrete lattice carries, at what radius. CFL = mankind's
+(already in em.rs); the tower's radius law = ours. If a facet's nodal
+structure is ever simulated rather than enumerated, em.rs is the harness.
+
+## The lqcd method: finite subgroup → exact sum
+
+`structure/lattice_qcd.rs` (234 lines): the 1×1 periodic lattice with the
+link group = the finite SU(3) monomial subgroup of order 27, the partition
+function an exact sum over 729 configurations, the quark determinant
+derived, gauge invariance checked, beta = 42 from the toy universe. The
+transferable pattern: replace the continuous symmetry with a finite
+subgroup and the wave-function gallery becomes an exact finite table.
+Hydrogen's SO(3) gallery cannot be made exact directly; its finite-subgroup
+cousins can — and the tower's lit-mode gallery already is one.
+`real_trace_times_two` (the cube roots' real parts → the integers 2, −1,
+−1) is the real-subfield confinement's sibling: the same arithmetic the
+tower's energies live in.
+
+## The orbit-DD: measured motivation
+
+The traced DD's per-step orbit counts (the collapse curve, the corrected
+strategies formula oa^sa·ob^sb): (2,2,2,3) 93 rays / 10 orbits = 9.3×;
+(2,2,2,4) 413 / 17 = 24.3×; (2,2,2,5) 1813 / 25 = 72.5×. The factor grows
+~×2.6 per rung — extrapolated to q12 that brackets ~50,000×, turning the
+9.9M-ray wall into a few hundred orbit representatives. Three rungs
+measured; the rest is a bracket to verify at q6–q8 before betting the
+build. The theory is the campaign's own: "facet classes and NS-vertex
+orbits are two sides of one ring" (PAPER.md §5), the stabiliser ladder's
+closed form (§4), Theorem B's signature, Adm's Stab-orbit ridge BFS — the
+orbit-DD is their assembly. The Bland-rules exact hunter (f64 proposes,
+Bareiss nullspace disposes) landed but its f64 proposals stall
+rank-deficient at dim 68: the beano Frac256 carrier (limbs.rs's pair
+primitives) remains the mace's honest fix.
+
+## Queue
+
+1. The holo cull-counter: pairs killed by the hologram screen vs
+   survivors, per step, at 8–16 word widths — decides the excess-word
+   question with data (the recorded 1.2% is the 3-word narrow end).
+2. The DD's const-M upgrade: the column count rides a const generic the
+   way the mask width already does — rows become `[i128; M]`, no heap in
+   the inner loops (user directive: "you're killing us with those vecs").
+3. The orbitals-style gallery render: the (a-axis, b-ring, multiplicity)
+   blocks as the periodic table; draw the VOID (nodal sets, sign fields),
+   not the brightness; the ridge crossing gets the toroid glyph.
+4. STAB.hs port: the lefttosolve origin court (is max Tr(A(x)²) over Λ₃
+   = 2, threshold 2/15?) — the highest-value unported executable.
+5. Open items: the q5 DD's final ray count 1813 vs the certified 1840
+   (one honest check); the signature-on-intermediate-rays check (Theorem B
+   on the DD's intermediates); crown/unicorn "open discharge" text in
+   pebble's PAPER.md is stale — the stop directive retired those searches.
