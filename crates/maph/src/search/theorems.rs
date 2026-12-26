@@ -360,8 +360,10 @@ fn q3_setup() -> (crate::search::gale_dd::WalkReport, Vec<Vec<Frac>>, usize) {
     subject = crate::subject::NumberTheory,
     const_check = false,
     lean(
-        // three points pin each quadratic; the loop case is exact zero
-        prop = "(2 - 3*(0:ℤ) + 0^2 = 2 ∧ 2 - 3*1 + 1^2 = 0 ∧ 2 - 3*2 + 2^2 = 2) ∧ (1 - 2*(0:ℤ) + 0^2 = 1 ∧ 1 - 2*1 + 1^2 = 0 ∧ 1 - 2*2 + 2^2 = 1) ∧ ((0:ℤ) = 0)",
+        // three points pin each quadratic; the loop case is exact zero.
+        // Every equation carries its own (… : ℤ) — untyped subtraction
+        // elaborates as ℕ and truncates, and decide correctly refuses.
+        prop = "((2 - 3*0 + 0^2 : ℤ) = 2 ∧ (2 - 3*1 + 1^2 : ℤ) = 0 ∧ (2 - 3*2 + 2^2 : ℤ) = 0) ∧ ((1 - 2*0 + 0^2 : ℤ) = 1 ∧ (1 - 2*1 + 1^2 : ℤ) = 0 ∧ (1 - 2*2 + 2^2 : ℤ) = 1) ∧ ((0:ℤ) = 0)",
         by = "decide"
     )
 )]
