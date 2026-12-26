@@ -583,7 +583,6 @@ fn marginals(
     (ma, mb)
 }
 
-
 // ---- the orbit arithmetic, folded from the pebble paper (S4-S5) ----
 //
 // The banked q8 census's certified orbit table is the data; the claims
@@ -631,7 +630,10 @@ impl TheFacetStabilisersAreSmooth {
                 }
                 p += 1;
             }
-            assert!(n == 1 || n < 8, "stabiliser of orbit {s} carries prime {n} >= q");
+            assert!(
+                n == 1 || n < 8,
+                "stabiliser of orbit {s} carries prime {n} >= q"
+            );
         }
         Self
     }

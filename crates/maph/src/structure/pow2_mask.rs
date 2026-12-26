@@ -233,7 +233,6 @@ where
         self
     }
 
-
     /// The `d`-th reference dimension's OR hologram: the coprime walk with
     /// the reference-prime table rotated by `d * 5` — a different
     /// interference pattern per dimension, each built from the same
@@ -296,11 +295,7 @@ where
     /// multiple coordinates at once. Soundness: each dimension is
     /// independently subset-monotone (the homomorphism + the walk's
     /// positivity), so the conjunction never drops a genuine witness.
-    pub const fn holo_cull<const KH: usize>(
-        p: &Self,
-        n: &Self,
-        m_base: usize,
-    ) -> bool {
+    pub const fn holo_cull<const KH: usize>(p: &Self, n: &Self, m_base: usize) -> bool {
         let available = Self::holo_dims_available(m_base);
         let dims = if KH < available { KH } else { available };
         let mut d = 0usize;

@@ -90,7 +90,7 @@ pub fn collapse_curve(
         .collect();
     let eqs = crate::search::gale_dd::gale_constraints(&hom_rows);
     let m = hom_rows.len();
-    use crate::structure::pow2_mask::{words_for_bits, Words, Pow2};
+    use crate::structure::pow2_mask::{Pow2, Words, words_for_bits};
     let w = words_for_bits(m);
     macro_rules! run_traced {
         ($ww:literal) => {{

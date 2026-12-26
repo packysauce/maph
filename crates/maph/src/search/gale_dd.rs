@@ -609,7 +609,6 @@ pub fn gale_dual_dd_with_holo(
     }
 }
 
-
 /// The orbit-census instrument: run the exact DD with per-step mask
 /// snapshots returned. Diagnostic only — the snapshots are the
 /// intermediate ray sets whose orbit structure the orbit-wise DD would

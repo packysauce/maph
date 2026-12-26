@@ -629,7 +629,6 @@ mod tests {
     }
 }
 
-
 // ---- the measured hunter: the same swing in f64 ----
 //
 // Pebble's swing rode Haskell's unbounded Integer; maph's exact Frac is
@@ -655,10 +654,10 @@ impl<const Q: usize> Tower<Q> {
                 .y
                 .iter()
                 .map(|row| {
-                        row.iter()
-                            .map(|x| x.numerator() as f64 / x.denominator() as f64)
-                            .collect()
-                    })
+                    row.iter()
+                        .map(|x| x.numerator() as f64 / x.denominator() as f64)
+                        .collect()
+                })
                 .collect(),
             x_bar: self
                 .x_bar
@@ -777,7 +776,10 @@ pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
                 dot_f64(&obj, u_ref).abs() / l1
             }
         };
-        let Some(u_raw) = useful.iter().max_by(|a, b| score(a.as_slice()).total_cmp(&score(b.as_slice()))) else {
+        let Some(u_raw) = useful
+            .iter()
+            .max_by(|a, b| score(a.as_slice()).total_cmp(&score(b.as_slice())))
+        else {
             break; // rank-stuck
         };
         let mut u = (*u_raw).clone();
@@ -806,7 +808,11 @@ pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
         let Some((u, t_star)) = m_t else {
             break; // rank-stuck
         };
-        c = c.iter().zip(u.iter()).map(|(ci, ui)| ci + t_star * ui).collect();
+        c = c
+            .iter()
+            .zip(u.iter())
+            .map(|(ci, ui)| ci + t_star * ui)
+            .collect();
         for (s, dl) in slacks.iter_mut().zip(d.iter()) {
             *s += t_star * dl;
         }
@@ -829,8 +835,9 @@ pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
                 break;
             }
             // the inverse columns of A = [y_i]_{i in active}, via Gauss-Jordan
-            let mut a: Vec<Vec<f64>> =
-                (0..dim).map(|r| (0..dim).map(|k| t.y[active[k]][r]).collect()).collect();
+            let mut a: Vec<Vec<f64>> = (0..dim)
+                .map(|r| (0..dim).map(|k| t.y[active[k]][r]).collect())
+                .collect();
             let mut inv: Vec<Vec<f64>> = (0..dim)
                 .map(|i| (0..dim).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
                 .collect();
@@ -849,8 +856,16 @@ pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
                 for i in 0..dim {
                     if i != rr && a[i][col] != 0.0 {
                         let f = a[i][col];
-                        a[i] = a[i].iter().zip(arn.iter()).map(|(x, b)| x - f * b).collect();
-                        inv[i] = inv[i].iter().zip(irn.iter()).map(|(x, b)| x - f * b).collect();
+                        a[i] = a[i]
+                            .iter()
+                            .zip(arn.iter())
+                            .map(|(x, b)| x - f * b)
+                            .collect();
+                        inv[i] = inv[i]
+                            .iter()
+                            .zip(irn.iter())
+                            .map(|(x, b)| x - f * b)
+                            .collect();
                     }
                 }
                 rr += 1;
@@ -872,13 +887,19 @@ pub fn swing_f64(t: &TowerF64, dir0: &[f64]) -> (Vec<f64>, f64) {
                     .filter(|i| !active.contains(i) && deltas[*i] < 0.0)
                     .map(|i| (cur_slacks[i] / -deltas[i], i))
                     .collect();
-                let Some((t_star, i_in)) = cands.iter().copied().min_by(|x, y| {
-                    x.0.total_cmp(&y.0).then(x.1.cmp(&y.1))
-                }) else {
+                let Some((t_star, i_in)) = cands
+                    .iter()
+                    .copied()
+                    .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)))
+                else {
                     continue;
                 };
                 if t_star != 0.0 {
-                    cur_c = cur_c.iter().zip(u.iter()).map(|(ci, ui)| ci + t_star * ui).collect();
+                    cur_c = cur_c
+                        .iter()
+                        .zip(u.iter())
+                        .map(|(ci, ui)| ci + t_star * ui)
+                        .collect();
                     for (s, dl) in cur_slacks.iter_mut().zip(deltas.iter()) {
                         *s += t_star * dl;
                     }
@@ -913,7 +934,10 @@ pub fn hunt_measured<const Q: usize>(budget: usize, scale: i128) -> Vec<(Facet, 
             .map(|x| x.numerator() as f64 / x.denominator() as f64)
             .collect();
         let (cf, bf) = swing_f64(&t, &dirf);
-        let ci: Vec<i128> = cf.iter().map(|x| (*x * scale as f64).round() as i128).collect();
+        let ci: Vec<i128> = cf
+            .iter()
+            .map(|x| (*x * scale as f64).round() as i128)
+            .collect();
         let bi = (bf * scale as f64).round() as i128;
         // primitive: divide by the gcd, normalize the first nonzero positive
         let g = ci
@@ -952,7 +976,6 @@ pub fn hunt_measured<const Q: usize>(budget: usize, scale: i128) -> Vec<(Facet, 
     }
     out
 }
-
 
 // ---- the refined hunter: exact solve through the proposed hit set ----
 //
@@ -1171,8 +1194,7 @@ pub fn swing_refined<const Q: usize>(
                 let mut pivoted = false;
                 for drop in 0..dim {
                     let h = hits[drop];
-                    let mut cand: Vec<usize> =
-                        hits.iter().copied().filter(|&x| x != h).collect();
+                    let mut cand: Vec<usize> = hits.iter().copied().filter(|&x| x != h).collect();
                     cand.push(vin);
                     cand.sort();
                     cand.dedup();
@@ -1195,14 +1217,10 @@ pub fn swing_refined<const Q: usize>(
                     }
                 }
                 if !pivoted {
-                    return Err(
-                        "no rank-preserving pivot from the violated vertex".to_string()
-                    );
+                    return Err("no rank-preserving pivot from the violated vertex".to_string());
                 }
             }
         }
     }
     Err("the pivot budget ran out".to_string())
 }
-
-

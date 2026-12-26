@@ -21,11 +21,7 @@ fn ray_of(f: &maph::search::mace::Facet) -> Vec<i128> {
 }
 
 fn gcd(a: i128, b: i128) -> i128 {
-    if b == 0 {
-        a.abs()
-    } else {
-        gcd(b, a % b)
-    }
+    if b == 0 { a.abs() } else { gcd(b, a % b) }
 }
 
 /// The marginal orbit signature (Theorem B): the sorted multiset of the
@@ -70,8 +66,14 @@ fn signature(ray: &[i128], q: usize) -> String {
             .iter()
             .map(|x| x.denominator())
             .fold(1i128, |a, b| a * b / gcd(a, b));
-        let ints: Vec<i128> = vals.iter().map(|x| ((*x) * Frac::new(l, 1)).numerator()).collect();
-        let sign = ints.iter().find(|x| **x != 0).map(|x| if *x < 0 { -1 } else { 1 });
+        let ints: Vec<i128> = vals
+            .iter()
+            .map(|x| ((*x) * Frac::new(l, 1)).numerator())
+            .collect();
+        let sign = ints
+            .iter()
+            .find(|x| **x != 0)
+            .map(|x| if *x < 0 { -1 } else { 1 });
         match sign {
             Some(-1) => ints.iter().map(|x| -x).collect(),
             _ => ints,
@@ -90,7 +92,8 @@ fn main() {
     let budget = 48usize;
     let scale = 0i128; // the refined hunter needs no rounding hand-off
     let _ = scale;
-    let mut strikes_vec: Vec<(maph::search::mace::Facet, maph::search::mace::FacetCert)> = Vec::new();
+    let mut strikes_vec: Vec<(maph::search::mace::Facet, maph::search::mace::FacetCert)> =
+        Vec::new();
     let mut refusals: Vec<String> = Vec::new();
     for seed in 0..budget {
         let dir = maph::search::mace::seed_direction(&t, seed);

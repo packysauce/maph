@@ -7,9 +7,7 @@ use maph::search::orbit_dd::collapse_curve;
 
 fn main() {
     for (sa, oa, sb, ob) in [(2usize, 2, 2, 3), (2, 2, 2, 4), (2, 2, 2, 5)] {
-        println!(
-            "=== the collapse curve at ({sa},{oa},{sb},{ob}) ==="
-        );
+        println!("=== the collapse curve at ({sa},{oa},{sb},{ob}) ===");
         match collapse_curve(sa, oa, sb, ob) {
             Ok(curve) => {
                 let mut peak = (0usize, 0usize, 0usize);
