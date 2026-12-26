@@ -244,12 +244,23 @@ where
     let mut used = vec![false; k];
     let mut capped = false;
     let mask_bits = Pow2Mask::<W>::BITS;
+    let started = std::time::Instant::now();
 
     for step in 0..k {
         let n_rays = masks.len();
         if n_rays == 0 {
             break;
         }
+        // The informational telemetry: the DD's intermediate peak is the one
+        // quantity no law predicts yet, so every step reports itself. The
+        // wall's position is data, not a silent 57 minutes.
+        eprintln!(
+            "dd: step {}/{} rays={} elapsed={:.1}s",
+            step + 1,
+            k,
+            n_rays,
+            started.elapsed().as_secs_f64()
+        );
 
         // Bucket-sort rays by real popcount so `pop_end[u_pop]` bounds all possible witnesses
         let raw_pop: Vec<usize> = masks
