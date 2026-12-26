@@ -288,3 +288,185 @@ fn the_pivot_crosses_real_ridges_of_a_non_simplex_facet() {
     }
     assert!(hopped, "the program walked a second certified hop");
 }
+
+/// One scenario's tour measurement: the seed's direct class reach, and the
+/// depth-first route's outcome.
+struct TourReceipt {
+    done: bool,
+    path: Vec<(usize, usize)>,
+    seed_reaches: Vec<(usize, usize)>,
+    class_count: usize,
+}
+
+fn tour_classes(sa: usize, oa: usize, sb: usize, ob: usize, ray_cap: usize) -> TourReceipt {
+    let rows = Rows::of_scenario(sa, oa, sb, ob).expect("the scenario certifies");
+    let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto).expect("the walk");
+    let class_canonicals: Vec<Vec<u64>> = report
+        .masks
+        .iter()
+        .map(|mk| canonical_mask_hybrid(sa, oa, sb, ob, mk))
+        .collect();
+    let classify = |verts: &[usize]| -> Option<usize> {
+        let mk = tight_mask(verts, rows.count());
+        class_canonicals
+            .iter()
+            .position(|c| *c == canonical_mask_hybrid(sa, oa, sb, ob, &mk))
+    };
+
+    // the seed: the template class's representative, m = 2q^2
+    let template_m = 2 * ob * ob;
+    let seed = Face::certify(&rows, verts_of(&class_rep(&report, template_m)))
+        .expect("the seed certifies");
+    let seed_class = classify(seed.verts()).expect("the seed classifies");
+
+    // a frame: the facet we hop from, with its executing landings — one per
+    // reachable class, computed once — and how many were tried
+    struct Frame {
+        landings: Vec<(usize, Vec<usize>)>,
+        next: usize,
+    }
+    let build_frame = |verts: &[usize]| -> Frame {
+        let face = Face::certify(&rows, verts.to_vec()).expect("the frontier certifies");
+        let mut landings: Vec<(usize, Vec<usize>)> = Vec::new();
+        for cand in face.ridge_candidates(3) {
+            let Ok(ridge) = Ridge::of(&face, cand.clone()) else {
+                continue;
+            };
+            let Ok(trace) = execute_pivot(&face, &ridge) else {
+                continue;
+            };
+            if let Some(cid) = classify(trace.neighbour.verts()) {
+                if !landings.iter().any(|(c, _)| *c == cid) {
+                    landings.push((cid, trace.neighbour.verts().to_vec()));
+                }
+            }
+        }
+        Frame { landings, next: 0 }
+    };
+
+    // the tour: a depth-first route over the class graph, backtracking when
+    // a frontier is exhausted; the path is the program listing
+    let seed_frame = build_frame(seed.verts());
+    let seed_reaches: Vec<(usize, usize)> = seed_frame
+        .landings
+        .iter()
+        .map(|(c, v)| (*c, v.len()))
+        .collect();
+    eprintln!(
+        "rung C ({sa},{oa},{sb},{ob}): the seed (m {template_m}, class {seed_class}) reaches directly: {}",
+        seed_reaches
+            .iter()
+            .map(|(c, m)| format!("class {c} (m {m})"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let mut stack: Vec<Frame> = vec![seed_frame];
+    let mut path: Vec<(usize, usize)> = Vec::new();
+    let mut budget = 12usize;
+    let mut done = false;
+    while let Some(frame) = stack.last_mut() {
+        if done || budget == 0 {
+            break;
+        }
+        let mut on_path: Vec<usize> = vec![seed_class];
+        on_path.extend(path.iter().map(|(c, _)| *c));
+        let mut took = false;
+        while frame.next < frame.landings.len() {
+            let (cid, verts) = frame.landings[frame.next].clone();
+            frame.next += 1;
+            if !on_path.contains(&cid) {
+                path.push((cid, verts.len()));
+                budget -= 1;
+                eprintln!(
+                    "rung C ({sa},{oa},{sb},{ob}): hop {} -> class {cid} (m {})",
+                    path.len(),
+                    verts.len()
+                );
+                stack.push(build_frame(&verts));
+                took = true;
+                break;
+            }
+        }
+        if !took {
+            // this frontier is exhausted: backtrack, un-taking its hop
+            stack.pop();
+            if !path.is_empty() && stack.len() == path.len() {
+                path.pop();
+            }
+            continue;
+        }
+        let mut all: Vec<usize> = vec![seed_class];
+        all.extend(path.iter().map(|(c, _)| *c));
+        all.sort_unstable();
+        all.dedup();
+        if all.len() == class_canonicals.len() {
+            done = true;
+        }
+    }
+    eprintln!(
+        "rung C ({sa},{oa},{sb},{ob}): the tour {} — {} certified instruction(s) on the taken path",
+        if done {
+            "closed"
+        } else {
+            "stalled at the drop cap"
+        },
+        path.len()
+    );
+    TourReceipt {
+        done,
+        path,
+        seed_reaches,
+        class_count: class_canonicals.len(),
+    }
+}
+
+#[test]
+fn a_bounded_program_tours_every_class() {
+    // rung C's germ: the class tour. From one seed facet, a bounded program
+    // of certified pivot instructions visits every class of the scenario —
+    // the moves stay within a class (bit routing), the pivots cross classes
+    // (the arithmetic), and the class spectrum unfolds from one seed by
+    // listing. The committed rungs are the ones the lean route closes.
+    for (sa, oa, sb, ob, ray_cap, classes) in [(2, 2, 2, 2, 1_000, 2usize), (2, 2, 2, 3, 5_000, 2)]
+    {
+        let receipt = tour_classes(sa, oa, sb, ob, ray_cap);
+        assert_eq!(receipt.class_count, classes, "the census's class count");
+        assert!(
+            receipt.done,
+            "the bounded program must tour every class at this rung"
+        );
+        assert!(
+            receipt.path.len() >= classes - 1,
+            "at best one hop per new class"
+        );
+    }
+}
+
+#[test]
+fn the_fourth_rungs_adjacency_is_measured_not_promised() {
+    // the measured boundary: at (2,2,2,4) the template facet's drop-3 class
+    // adjacency is exactly the positivity class, and the route stalls there —
+    // the remaining classes live past the m = 4q^2 - 2q facets' ridges, which
+    // run beyond the drop cap. The ADM's recursive descent is the named unlock.
+    // Gated like the laws battery's wide rungs: LAWS_FULL=1 runs it.
+    if std::env::var("LAWS_FULL").is_err() {
+        eprintln!("skipped: LAWS_FULL gates the wide rungs");
+        return;
+    }
+    let receipt = tour_classes(2, 2, 2, 4, 20_000);
+    assert_eq!(receipt.class_count, 4, "the census's class count");
+    assert_eq!(
+        receipt.seed_reaches.len(),
+        1,
+        "the template's drop-3 reach is exactly one class: {:?}",
+        receipt.seed_reaches
+    );
+    assert_eq!(
+        receipt.seed_reaches[0].1, 56,
+        "the reached class is the positivity family at m = 4q^2 - 2q"
+    );
+    assert!(
+        !receipt.done,
+        "the drop-cap route is not the whole story — the ADM descent is"
+    );
+}
