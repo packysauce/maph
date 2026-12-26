@@ -125,6 +125,54 @@ impl TheIterationEqualsTheCheapCalculation {
     }
 }
 
+/// The class count starts at the reserved pair — the IPv6 reading: the
+/// classes are a subnet's usable hosts. The census satisfies
+/// families(q) = 2 + Σ births, the base 2 fixed at every rung: the router
+/// (the all-ones ray) and the broadcast (its antisymmetric partner), the
+/// tower's reserved addresses, never counted as hosts. The births are the
+/// new carriers' usable phase classes.
+///
+/// What the Lean mirror says: the kernel verifies the census is always at
+/// least the reserved pair, for all q, by induction — the base is structural,
+/// not sampled. The decomposition (census = base + births' sum) is the
+/// const-checked subnet arithmetic.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheClassCountStartsAtTheReservedPair::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = true,
+    lean(
+        prop = "∀ (q : ℕ), 2 ≤ families q",
+        by = "by intro q; induction q with | zero => exact Nat.le_refl 2 | succ n ih => simp [families, List.range_succ, List.map_append, List.sum_append]"
+    )
+)]
+pub struct TheClassCountStartsAtTheReservedPair;
+
+impl TheClassCountStartsAtTheReservedPair {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the subnet arithmetic: the census = the reserved pair + the births
+        let mut q = 2usize;
+        while q <= 12 {
+            assert!(families(q) >= 2, "the reserved pair left the census");
+            let mut births_sum = 0usize;
+            let mut r = 1usize;
+            while r <= q {
+                births_sum += births_step(r);
+                r += 1;
+            }
+            assert!(
+                families(q) == 2 + births_sum,
+                "the census is not the reserved pair plus the births"
+            );
+            q += 1;
+        }
+        Self
+    }
+}
+
 /// The Rydberg lines are the squares of the 2^4-divisible integers: the
 /// rational energy levels of the q = 8 spectra are (16k)^2 for k = 1..6, and
 /// the fine-structure conjugate pairs carry pure-2 algebraic norms.

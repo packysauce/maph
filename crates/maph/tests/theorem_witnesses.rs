@@ -6,6 +6,7 @@ fn the_theorem_witnesses_hand_over() {
     let _ = maph::search::theorems::TheClassCensusFollowsFamilies::witness();
     let _ = maph::search::theorems::TheRydbergLinesAreSquares::witness();
     let _ = maph::search::theorems::TheGrowthRatiosHold::witness();
+    let _ = maph::search::theorems::TheClassCountStartsAtTheReservedPair::witness();
 }
 
 #[test]
