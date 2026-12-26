@@ -512,7 +512,10 @@ mod holo_dims_tests {
     use crate::structure::pow2_mask::{Pow2, Words};
 
     // the packed digest of dimension d lives in the excess word w[W-1-d]
-    fn holo_of<const W: usize>(mk: &Pow2Mask<W>, m_base: usize, d: usize) -> u64 {
+    fn holo_of<const W: usize>(mk: &Pow2Mask<W>, m_base: usize, d: usize) -> u64
+    where
+        Words<W>: Pow2,
+    {
         mk.w[W - 1 - d]
     }
 
