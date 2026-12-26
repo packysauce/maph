@@ -38,6 +38,7 @@ pub mod clifford_action;
 pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
+pub mod fourier_ring;
 pub mod gale_dd;
 pub mod gale_metal;
 pub mod group;
