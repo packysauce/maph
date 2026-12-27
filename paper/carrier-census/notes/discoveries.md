@@ -409,3 +409,28 @@ once run. The corrections, all verified live:
   by-eye claims meet their counterexamples. The funnel walk's
   lesson: the sentence says goal-closer; the code must not say
   nearest-step.
+
+## The vocabulary census: the masks are five-tier combinatorial objects (2026-12-27)
+
+Patrick read the geography panels as "just permutations/combinations"
+— the top rows of c16/c5 showing combinations of colors spanning one
+row, then the next, then a third. The census confirmed it and found
+a discrete invariant:
+
+- Every class's 16 row-patterns (the row's lit vector over fb) drawn
+  from a tiny vocabulary; the distinct-count takes EXACTLY FIVE
+  values across all 34 classes: {2, 4, 9, 12, 16} — 1 + 10 + 7 + 4 +
+  12 = 34, no class between tiers.
+- c15: vocabulary 2 (fff0 + ffff, the continent). The 4-tier = the
+  a1-pairs merged and the a0-blocks paired (the (Z/2)^2 action): c16
+  is four patterns {1111, 000f, fff0, eeee} permuted. c0's rows 4-7
+  are LITERALLY rows 8-11 (the period-4 twin, vocabulary 12). The
+  16-tier = every row distinct.
+- The two entropies disagree where it matters: c16 is boundary-high
+  (46 runs) but vocabulary-4; c27 is run-count-mid but vocabulary-16
+  (maximally aperiodic). The boundary entropy (the run count) and
+  the combinatorial entropy (the row vocabulary) are separate axes;
+  the classes where they disagree are the interesting ones.
+- The color made it visible: each run carries a hue, so a row's hue
+  sequence IS its pattern, and the permutations are the vocabulary
+  recurring. (permutation_probe.rs)
