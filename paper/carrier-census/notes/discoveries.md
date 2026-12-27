@@ -76,3 +76,27 @@ primitives) remains the mace's honest fix.
    (one honest check); the signature-on-intermediate-rays check (Theorem B
    on the DD's intermediates); crown/unicorn "open discharge" text in
    pebble's PAPER.md is stale — the stop directive retired those searches.
+
+## The machine as a wave equation (the lightbulb, 2026-12-27)
+
+Patrick's reading, the session's clock layer made physical: the lattice
+forms and transfers "motion" with overlapping bits of tape — a step
+scootches with an offset and expands to overlap a neighboring expanded
+matrix in the read step. That is a finite-difference stencil, and the
+crate has one: em.rs's FDTD with COURANT = 1/sqrt(2) named.
+
+- **mass -> energy -> mass -> energy = the clock's two phases**: the
+  mask is the position-form (the rest), the spectrum the frequency-form
+  (the motion) — E = hbar*omega is the statement that the frequency-form
+  carries the energy. The rising/falling edges are the conversion. The
+  de Broglie relation as a memory-access pattern.
+- **light = the Courant number**: the propagation speed is one
+  matrix-step per clock; the stencil's reach per step sets it.
+- **inertia = the propagation depth**: the time for a change to
+  propagate through the machine is the hop-depth from the attractor —
+  the layered physarum's five layers ARE the inertia scale. A change at
+  the frontier takes four ticks to reach c15.
+- The machine = a discrete wave equation on the state lattice: the
+  states the field values, the deltas the stencils, the clock the
+  leapfrog. The Courant-twice note (CFL + the nodal domains) gains its
+  third echo here.
