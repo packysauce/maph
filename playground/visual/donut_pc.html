@@ -88,7 +88,24 @@
   </section>
 
   <aside class="rail">
-    <div class="card">
+        <div class="card">
+      <div class="chdr">ISA DEBUGGER — THE (2,4,2,4) MACHINE</div>
+      <div class="fine" id="dbgState" style="margin-bottom:6px"></div>
+      <canvas id="dbgMask" width="192" height="192" style="width:96px;height:96px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;float:left;margin:0 10px 6px 0"></canvas>
+      <div class="fine" id="dbgNorms" style="min-height:40px"></div>
+      <div style="clear:both"></div>
+      <div class="chdr" style="margin-top:8px">THE PROGRAM COUNTER'S EDGES</div>
+      <div id="dbgEdges"></div>
+      <div class="rowbtns" style="margin-top:8px">
+        <button class="btn" id="dbgBack">&larr; back</button>
+        <button class="btn" id="dbgRst">reset to c0</button>
+        <span class="chk" id="dbgTrail"></span>
+      </div>
+      <div class="fine" id="dbgInstr" style="margin-top:6px"></div>
+      <div class="fine" style="margin-top:6px">the ISA: the state = the 256-bit mask, the instruction = the delta (the moved bits, the gated derivative's edge), the execution = the XOR. The edges are the certified pair census; the step is exact.</div>
+    </div>
+
+<div class="card">
       <div class="chdr">VIEWS</div>
       <div class="rowbtns">
         <button id="vIso" class="btn on" data-view>ISO</button>
@@ -130,24 +147,7 @@
       <div class="fine">ring capacity: <b>3</b> at the origin · <b>12</b> interior · <b>6</b> at the q/2 boundary ring (the circle's antipodes collapse).</div>
     </div>
 
-        <div class="card">
-      <div class="chdr">ISA DEBUGGER — THE (2,4,2,4) MACHINE</div>
-      <div class="fine" id="dbgState" style="margin-bottom:6px"></div>
-      <canvas id="dbgMask" width="192" height="192" style="width:96px;height:96px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;float:left;margin:0 10px 6px 0"></canvas>
-      <div class="fine" id="dbgNorms" style="min-height:40px"></div>
-      <div style="clear:both"></div>
-      <div class="chdr" style="margin-top:8px">THE PROGRAM COUNTER'S EDGES</div>
-      <div id="dbgEdges"></div>
-      <div class="rowbtns" style="margin-top:8px">
-        <button class="btn" id="dbgBack">&larr; back</button>
-        <button class="btn" id="dbgRst">reset to c0</button>
-        <span class="chk" id="dbgTrail"></span>
-      </div>
-      <div class="fine" id="dbgInstr" style="margin-top:6px"></div>
-      <div class="fine" style="margin-top:6px">the ISA: the state = the 256-bit mask, the instruction = the delta (the moved bits, the gated derivative's edge), the execution = the XOR. The edges are the certified pair census; the step is exact.</div>
-    </div>
-
-<div class="card note">
+    <div class="card note">
       <div class="chdr">THE MATH THIS TOY IS</div>
       <p><b class="c-gold">Facet law.</b> A facet's functional vanishes exactly on its tight vertex set. The descending plane is that functional: wherever <i>plane = 0</i>, the lit vertices are the certified mask — each ping is the law firing, and the circles it locks in are the facet traced on the torus surface.</p>
       <p><b class="c-cyan">Moment map.</b> The descent is the tropical / moment-map reading: from the top the sweep draws concentric circles; from the side, neighboring circle orbits — the cyclic coordinates of (Z/2)² × (Z/q)².</p>
