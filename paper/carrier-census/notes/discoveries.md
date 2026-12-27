@@ -266,3 +266,42 @@ crate's own gaussian_step (the Z[i]/2 four classes) run honestly:
   real slice. Complexify and the mystery evaporates into a biased
   walk; restrict to the real line and it returns. The hardness lives
   not in the map but in the measure of integers on it.
+
+## The trivial-cycle + fork census, both sides (2026-12-27)
+
+The Collatz-mirror question (bit patterns choosing the moves; the
+1-4-2-1 populate rule) answered by census:
+
+- **The Collatz edge-population rule is a pure bit test, verified**:
+  every m takes the 2m pre-image; the (m-1)/3 fork exists iff m = 4
+  mod 6 — the low bit clear AND the alternating-bit-sum = 1 (the
+  mod-3 trick, zero mismatches over 1..2^16, no division). The
+  window's reverse-tree degrees: the spine 1/2, the forks 1/12, the
+  average 0.667 (the boundary-cut window).
+- **The trivial-cycle census en masse** (every start < 2^18): exactly
+  one terminal cycle, {1,2,4} — the 1-4-2-1 loop, the power-of-2
+  4-cycle. One cycle in the whole window, as the literature says.
+- **The machine side (five certified checkpoints, goal-free)**: the
+  Hamming-nearest functional graph's cycles = the machine's trivial
+  cycles. All five carry exactly one 2-cycle at small width (the
+  2222/2223 pair-cycles; the 2227/2228's [1,2]); the 34-class machine
+  carries TEN 2-cycles ([1,24], [2,16], [3,19], [4,12], [5,23],
+  [7,22], [21,31], [13,30], [17,18], [28,32]) — the machine is
+  littered with trivial loops, the Collatz has one.
+- **The power-of-2 cycle test**: no pair in any certified checkpoint
+  sits at Hamming distance 1 — the narrowest instruction is 10 bits
+  (2222/2244), 14-16 elsewhere. A 1-4-2-1-style cycle needs
+  single-bit deltas; the certified machines CANNOT carry one. The
+  machine's trivial cycles are coarse-instruction loops, not
+  bit-twiddled ones.
+- **The detector correction (banked so it stays fixed)**: the
+  all-goals "full sink" sweep is vacuous (the goal itself is always a
+  strictly-closer step, so every goal trivially captures every
+  state); the nearest-step greedy wanders (it minimizes step size,
+  not goal distance). The goal-free functional-graph census (the
+  cycles + the in-degrees) is the detector with teeth.
+- **The sudoku design, named**: the target signature = one trivial
+  cycle with single-bit deltas + the fork share ~1/12 + the spine
+  structure. The constraint-propagation run = the next build: lock
+  the cycle's masks (the unit deltas), propagate the fork degrees
+  through the delta multiset, and let the census score the survivors.
