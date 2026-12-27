@@ -60,6 +60,7 @@ the cost retires, the proof completes — and the next rung judges.*
 
 #include "theorems/A-axial.typ"
 #include "theorems/B-marginal.typ"
+#include "theorems/J-funnel.typ"
 
 == How many classes are there?
 
@@ -69,6 +70,7 @@ the cost retires, the proof completes — and the next rung judges.*
 == What does a class look like inside?
 
 #include "theorems/C-rydberg.typ"
+#include "theorems/I-vocabulary.typ"
 
 == How expensive is the census?
 
@@ -78,6 +80,7 @@ the cost retires, the proof completes — and the next rung judges.*
 == What is the census for?
 
 #include "theorems/F-bsp.typ"
+#include "theorems/K-automaton.typ"
 
 == The open face
 
