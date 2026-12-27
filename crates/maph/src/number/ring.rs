@@ -47,3 +47,27 @@ impl Ring for i64 {
         self == 0
     }
 }
+
+/// The exact rationals join the contract — the characteristic-zero carrier
+/// the cyclotomic layers (the carrier rings Q(ζ_N)) build their coefficients
+/// from. `Frac::new` is a const fn, so the identities are const.
+impl Ring for super::Frac {
+    const ZERO: Self = super::Frac::new(0, 1);
+    const ONE: Self = super::Frac::new(1, 1);
+
+    fn plus(self, other: Self) -> Self {
+        self + other
+    }
+
+    fn minus(self, other: Self) -> Self {
+        self - other
+    }
+
+    fn times(self, other: Self) -> Self {
+        self * other
+    }
+
+    fn is_zero(self) -> bool {
+        self == Self::ZERO
+    }
+}

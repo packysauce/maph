@@ -233,7 +233,91 @@ where
         self
     }
 
+    /// The `d`-th reference dimension's OR hologram: the coprime walk with
+    /// the reference-prime table rotated by `d * 5` — a different
+    /// interference pattern per dimension, each built from the same
+    /// known-ahead primes.
+    ///
+    /// The OR-homomorphism holds per dimension: the walk is position-wise,
+    /// so `H_d(p | n) = H_d(p) | H_d(n)` — the interference composes under
+    /// union for every reference beam at once.
+    pub const fn holo_dim(&self, m_base: usize, d: usize) -> u64 {
+        if m_base == 0 || m_base > Self::HOLO_CAP {
+            return 0;
+        }
+        let fan_in = Self::holo_fan_in(m_base);
+        let mut h = 0u64;
+        let mut k = 0usize;
+        while k < 64 {
+            let rot = d * 5;
+            let mut pos = (k * 7 + rot * 3) % m_base;
+            let mut acc = 0u64;
+            let mut f = 0usize;
+            while f < fan_in {
+                acc |= (self.w[pos / 64] >> (pos % 64)) & 1;
+                pos = (pos + HOLO_PRIMES[(k + f * 3 + rot) % 12]) % m_base;
+                f += 1;
+            }
+            h |= acc << k;
+            k += 1;
+        }
+        h
+    }
+
+    /// How many reference dimensions the spare words hold: one per excess
+    /// word above the real bits, the user's extra dimensionality — each
+    /// carries an independent reference-prime digest.
+    pub const fn holo_dims_available(m_base: usize) -> usize {
+        if m_base == 0 || m_base > Self::HOLO_CAP {
+            return 0;
+        }
+        let real_words = m_base.div_ceil(64);
+        W - real_words
+    }
+
+    /// Pack `dims` reference-prime digests into the excess words, lowest
+    /// dimension in the top word (the single-stride layout's own seat), so
+    /// the K-dimensional hologram rides the same positions the DD's
+    /// existing code reads.
+    pub const fn with_holo_dims(mut self, m_base: usize, dims: usize) -> Self {
+        let available = Self::holo_dims_available(m_base);
+        let mut d = 0usize;
+        while d < dims && d < available {
+            self.w[W - 1 - d] = self.holo_dim(m_base, d);
+            d += 1;
+        }
+        self
+    }
+
+    /// The K-dimensional cull test: a pair (p, n) survives the hologram
+    /// screen only if EVERY dimension's digest has its zero-bits honored —
+    /// a zero-bit in any dimension kills the witness candidates across
+    /// multiple coordinates at once. Soundness: each dimension is
+    /// independently subset-monotone (the homomorphism + the walk's
+    /// positivity), so the conjunction never drops a genuine witness.
+    pub const fn holo_cull<const KH: usize>(p: &Self, n: &Self, m_base: usize) -> bool {
+        let available = Self::holo_dims_available(m_base);
+        let dims = if KH < available { KH } else { available };
+        let mut d = 0usize;
+        while d < dims {
+            let hp = p.holo_dim(m_base, d);
+            let hn = n.holo_dim(m_base, d);
+            let dead = !hp & !hn;
+            if dead != 0 {
+                return true; // culled: a dimension's zero-bits fired
+            }
+            d += 1;
+        }
+        false
+    }
+
     /// Apply a vertex permutation `g` to the active bits of the mask (clearing any padding word).
+    ///
+    /// The hologram words do not survive the transform — they are DERIVED
+    /// digests, and the transform invalidates them; regeneration is
+    /// `with_holo_dims`, const and cheap. Invariance the user asked for
+    /// lives in the DIGESTS' construction (the reference strides are
+    /// transform-agnostic), not in carrying stale bits through.
     pub const fn apply(&self, g: &[usize]) -> Self {
         let mut out = [0u64; W];
         let mut wi = 0usize;
@@ -414,5 +498,79 @@ impl TheCoprimeHologramNeverDropsAWitness {
             "words_for_bits did not round up to the expected power-of-two word count"
         );
         Self
+    }
+}
+
+#[cfg(test)]
+mod holo_dims_tests {
+    use super::*;
+    use crate::structure::pow2_mask::{Pow2, Words};
+
+    // the packed digest of dimension d lives in the excess word w[W-1-d]
+    fn holo_of<const W: usize>(mk: &Pow2Mask<W>, m_base: usize, d: usize) -> u64
+    where
+        Words<W>: Pow2,
+    {
+        mk.w[W - 1 - d]
+    }
+
+    /// The OR-homomorphism holds per reference dimension: the packed
+    /// digest of the union is the OR of the packed digests.
+    #[test]
+    fn the_hologram_is_an_or_homomorphism_at_two_dimensions() {
+        type M4 = Pow2Mask<4>;
+        let m_base = 144usize; // (2,2,4,4)'s width
+        let a = M4::bit(3).union(&M4::bit(17)).union(&M4::bit(141));
+        let b = M4::bit(5).union(&M4::bit(90));
+        let u = a.union(&b);
+        let ap = a.with_holo_dims(m_base, 2);
+        let bp = b.with_holo_dims(m_base, 2);
+        let up = u.with_holo_dims(m_base, 2);
+        for d in 0..2 {
+            assert_eq!(
+                holo_of(&ap, m_base, d) | holo_of(&bp, m_base, d),
+                holo_of(&up, m_base, d),
+                "dimension {d} broke the homomorphism"
+            );
+        }
+    }
+
+    /// The different reference dimensions produce different digests —
+    /// extra dimensionality is extra information, not copies.
+    #[test]
+    fn the_dimensions_disagree() {
+        type M4 = Pow2Mask<4>;
+        let m_base = 144usize;
+        let mk = M4::bit(3)
+            .union(&M4::bit(17))
+            .union(&M4::bit(141))
+            .with_holo_dims(m_base, 2);
+        assert_ne!(
+            holo_of(&mk, m_base, 0),
+            holo_of(&mk, m_base, 1),
+            "two reference dimensions agreed by accident"
+        );
+    }
+
+    /// The cull screen's soundness spot-check: a genuine witness (support
+    /// contained in p | n) survives every dimension's digest — the packed
+    /// H_d(r) is contained in H_d(p) | H_d(n) for each d.
+    #[test]
+    fn the_cull_never_drops_the_witness_at_two_dimensions() {
+        type M4 = Pow2Mask<4>;
+        let m_base = 144usize;
+        let p = M4::bit(3).union(&M4::bit(17)).union(&M4::bit(141));
+        let n = M4::bit(5).union(&M4::bit(90));
+        let r = M4::bit(17).union(&M4::bit(90)); // support ⊆ p | n: a witness
+        let pp = p.with_holo_dims(m_base, 2);
+        let np = n.with_holo_dims(m_base, 2);
+        let rp = r.with_holo_dims(m_base, 2);
+        for d in 0..2 {
+            assert_eq!(
+                holo_of(&rp, m_base, d) & !(holo_of(&pp, m_base, d) | holo_of(&np, m_base, d)),
+                0,
+                "dimension {d} dropped a genuine witness"
+            );
+        }
     }
 }

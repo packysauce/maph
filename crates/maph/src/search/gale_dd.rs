@@ -202,6 +202,7 @@ fn gale_dual_dd_fixed<const W: usize>(
     ray_cap: usize,
     want_rays: bool,
     holo: HoloPolicy,
+    mut trace: Option<&mut Vec<Vec<Pow2Mask<W>>>>,
 ) -> GaleResult
 where
     Words<W>: Pow2,
@@ -244,11 +245,25 @@ where
     let mut used = vec![false; k];
     let mut capped = false;
     let mask_bits = Pow2Mask::<W>::BITS;
+    let started = std::time::Instant::now();
 
     for step in 0..k {
         let n_rays = masks.len();
         if n_rays == 0 {
             break;
+        }
+        // The informational telemetry: the DD's intermediate peak is the one
+        // quantity no law predicts yet, so every step reports itself. The
+        // wall's position is data, not a silent 57 minutes.
+        eprintln!(
+            "dd: step {}/{} rays={} elapsed={:.1}s",
+            step + 1,
+            k,
+            n_rays,
+            started.elapsed().as_secs_f64()
+        );
+        if let Some(buf) = trace.as_deref_mut() {
+            buf.push(masks.clone());
         }
 
         // Bucket-sort rays by real popcount so `pop_end[u_pop]` bounds all possible witnesses
@@ -581,12 +596,12 @@ pub fn gale_dual_dd_with_holo(
         _ => base_w,
     };
     match w {
-        2 => Ok(gale_dual_dd_fixed::<2>(m, eqs, ray_cap, want_rays, holo)),
-        4 => Ok(gale_dual_dd_fixed::<4>(m, eqs, ray_cap, want_rays, holo)),
-        8 => Ok(gale_dual_dd_fixed::<8>(m, eqs, ray_cap, want_rays, holo)),
-        16 => Ok(gale_dual_dd_fixed::<16>(m, eqs, ray_cap, want_rays, holo)),
-        32 => Ok(gale_dual_dd_fixed::<32>(m, eqs, ray_cap, want_rays, holo)),
-        64 => Ok(gale_dual_dd_fixed::<64>(m, eqs, ray_cap, want_rays, holo)),
+        2 => gale_dual_dd_laddered::<2>(m, eqs, ray_cap, want_rays, holo),
+        4 => gale_dual_dd_laddered::<4>(m, eqs, ray_cap, want_rays, holo),
+        8 => gale_dual_dd_laddered::<8>(m, eqs, ray_cap, want_rays, holo),
+        16 => gale_dual_dd_laddered::<16>(m, eqs, ray_cap, want_rays, holo),
+        32 => gale_dual_dd_laddered::<32>(m, eqs, ray_cap, want_rays, holo),
+        64 => gale_dual_dd_laddered::<64>(m, eqs, ray_cap, want_rays, holo),
         w => Err(format!(
             "Gale matrix width m={m} (m_base={m_base}, holo={holo:?}) needs {w} words (>{} bits), exceeding Pow2Mask<64>",
             64 * 64
@@ -594,6 +609,61 @@ pub fn gale_dual_dd_with_holo(
     }
 }
 
+/// The orbit-census instrument: run the exact DD with per-step mask
+/// snapshots returned. Diagnostic only — the snapshots are the
+/// intermediate ray sets whose orbit structure the orbit-wise DD would
+/// exploit. Small rungs only: the snapshots are full copies.
+pub fn gale_dual_dd_traced<const W: usize>(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+    holo: HoloPolicy,
+) -> Result<(GaleResult, Vec<Vec<Pow2Mask<W>>>), String>
+where
+    Words<W>: Pow2,
+{
+    let mut buf: Vec<Vec<Pow2Mask<W>>> = Vec::new();
+    let r = gale_dual_dd_fixed::<W>(m, eqs, ray_cap, want_rays, holo, Some(&mut buf));
+    Ok((r, buf))
+}
+
+/// The restart ladder, ported from the leaf DD (`ridges_with_retry`'s ladder):
+/// the natural constraint order first, then seeded shuffles — each restart buys
+/// a different intermediate polytope, so a cap death on one order need not kill
+/// the run. The final facet set is order-invariant; only the intermediates move.
+/// Honest cost: a losing attempt still runs to its cap, so the ladder multiplies
+/// the wall-time by at most the attempt count when every order caps.
+fn gale_dual_dd_laddered<const W: usize>(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+    holo: HoloPolicy,
+) -> Result<GaleResult, String>
+where
+    Words<W>: Pow2,
+{
+    let mut eqs_v: Vec<Vec<i128>> = eqs.to_vec();
+    let mut attempt = 0u64;
+    loop {
+        let r = gale_dual_dd_fixed::<W>(m, &eqs_v, ray_cap, want_rays, holo, None);
+        if !r.capped || attempt >= 4 {
+            return Ok(r);
+        }
+        let mut state = attempt
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        for i in (1..eqs_v.len()).rev() {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let j = (state >> 33) as usize % (i + 1);
+            eqs_v.swap(i, j);
+        }
+        attempt += 1;
+    }
+}
 /// Exact No-Signaling polytope `NS(s_a, o_a, s_b, o_b)` vertex enumeration via Gale-Dual DD!
 ///
 /// The No-Signaling polytope has `m = s_a * s_b * o_a * o_b` non-negative probability entries
@@ -843,7 +913,7 @@ pub fn parse_checkpoint_file(
 }
 
 /// Reconstruct an exact primitive integer facet ray directly from its tight-vertex bitmask.
-fn ray_from_tight_mask(mask: &[u64], hom_rows: &[Vec<Frac>]) -> Result<Vec<i128>, String> {
+pub fn ray_from_tight_mask(mask: &[u64], hom_rows: &[Vec<Frac>]) -> Result<Vec<i128>, String> {
     let n = hom_rows.len();
     let dim = hom_rows[0].len();
     let mut sub = Vec::new();
@@ -1567,47 +1637,60 @@ pub fn walk_classes(
     // their masks — the full ray set never needs materialising (it weighed
     // `vertices * 16` bytes per facet, which at the wider rungs is tens of
     // gigabytes and the OOM killer's territory)
-    let mut class_of: std::collections::HashMap<Vec<u64>, usize> = std::collections::HashMap::new();
+    // the lazy orbit classification: pop an unseen tight mask, BFS its orbit
+    // under the scenario group, and the whole orbit IS the class — the
+    // per-mask canonicalisation (an orbit walk of up to twenty thousand group
+    // elements, once per mask) collapses to one enumeration per class: the
+    // hologram law's 11,736x, taken where it pays. The class IDs stay in the
+    // DD's first-occurrence order, so the banked checkpoints keep their class
+    // numbering, and no canonical form, hash table, or sort is needed at all.
+    let generators =
+        crate::search::facets::vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let mut seen: std::collections::HashSet<Vec<u64>> = std::collections::HashSet::new();
     let mut classes: Vec<WalkClass> = Vec::new();
     let mut rays: Vec<Vec<i128>> = Vec::new();
     let mut masks: Vec<Vec<u64>> = Vec::new();
     let words = n.div_ceil(64);
     let tail = n % 64;
-    // the canonicalisation is the expensive per-mask work (an orbit walk of
-    // up to twenty thousand group elements each), so it runs as a parallel
-    // map over the DD's masks; `collect` preserves order, and only the cheap
-    // key-grouping pass below stays serial. A DD support is `mask_words`
-    // wide — the pow2-aligned width with the coprime-stride hologram riding
-    // the spare top word — while the tight mask holds the `n.div_ceil(64)`
-    // data words alone: complement those, never the hologram word.
-    let tight_and_canonical: Vec<(Vec<u64>, Vec<u64>)> = result
-        .masks
-        .par_iter()
-        .map(|support| {
-            let mut mk = vec![u64::MAX; words];
-            for wi in 0..words {
-                mk[wi] = !support[wi];
-            }
-            if tail != 0 {
-                let last = words - 1;
-                mk[last] &= (1u64 << tail) - 1;
-            }
-            let canonical = crate::search::pivot::canonical_mask_hybrid(
-                settings_a, outcomes_a, settings_b, outcomes_b, &mk,
-            );
-            (mk, canonical)
-        })
-        .collect();
-    for (mk, canonical) in tight_and_canonical {
-        if let Some(&id) = class_of.get(&canonical) {
-            classes[id - 1].orbit += 1;
+    for support in &result.masks {
+        let mut mk = vec![u64::MAX; words];
+        for wi in 0..words {
+            mk[wi] = !support[wi];
+        }
+        if tail != 0 {
+            let last = words - 1;
+            mk[last] &= (1u64 << tail) - 1;
+        }
+        if !seen.insert(mk.clone()) {
             continue;
         }
+        // the orbit BFS under the scenario group's generators
+        let mut orbit_mks = vec![mk.clone()];
+        let mut head = 0usize;
+        while head < orbit_mks.len() {
+            let cur = orbit_mks[head].clone();
+            head += 1;
+            for g in &generators {
+                let mut img = vec![0u64; words];
+                for v in 0..n {
+                    if (cur[v / 64] >> (v % 64)) & 1 == 1 {
+                        let w = g[v];
+                        img[w / 64] |= 1u64 << (w % 64);
+                    }
+                }
+                if seen.insert(img.clone()) {
+                    orbit_mks.push(img);
+                }
+            }
+        }
         let id = classes.len() + 1;
-        class_of.insert(canonical, id);
         let m: usize = mk.iter().map(|w| w.count_ones() as usize).sum();
         let ray = ray_from_tight_mask(&mk, &hom_rows)?;
-        classes.push(WalkClass { id, m, orbit: 1 });
+        classes.push(WalkClass {
+            id,
+            m,
+            orbit: orbit_mks.len(),
+        });
         masks.push(mk);
         rays.push(ray);
     }
@@ -1933,4 +2016,42 @@ pub fn read_support_masks(path: &std::path::Path) -> Result<Vec<Vec<u64>>, Strin
         out.push(words);
     }
     Ok(out)
+}
+
+/// One class ray's lit modes, decoded: the transform's nonzero indices
+/// as `[index, a0, a1, b0, b1, b_radius_squared]` tuples — the JSON the
+/// gallery and the periodic table read. The dot, the transform, and the
+/// decode are the witnesses' own machinery, generic over the rung.
+pub fn lit_modes_public<const Q: usize>(
+    ray: &[i128],
+    hom_rows: &[Vec<maph::number::frac::Frac>],
+    n: usize,
+    q: usize,
+) -> String {
+    use maph::number::frac::Frac;
+    use maph::search::cyclo::{Cyclo, transform4d};
+    let zeta = Cyclo::<Q>::root();
+    let mut f: Vec<Cyclo<Q>> = Vec::with_capacity(n);
+    for row in hom_rows {
+        let mut s = 0i128;
+        for (r, x) in ray.iter().zip(row.iter()) {
+            s += r * x.numerator();
+        }
+        f.push(Cyclo::<Q>::from_frac(Frac::new(s, 1)));
+    }
+    let fwd = transform4d(&f, zeta);
+    let mut tuples: Vec<String> = Vec::new();
+    for (mi, e) in fwd.iter().enumerate() {
+        if e.coeffs.iter().all(|c| c.is_zero()) {
+            continue;
+        }
+        let a0 = (mi / (q * q)) % 2;
+        let a1 = mi / (q * q * 2);
+        let b0 = mi % q;
+        let b1 = (mi / q) % q;
+        let nb = |k: usize| k.min(q - k);
+        let br2 = nb(b0) * nb(b0) + nb(b1) * nb(b1);
+        tuples.push(format!("[{}, {}, {}, {}, {}, {}]", mi, a0, a1, b0, b1, br2));
+    }
+    format!("[{}]", tuples.join(", "))
 }

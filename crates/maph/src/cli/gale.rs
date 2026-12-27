@@ -11,8 +11,8 @@ use maph::search::adm::close_facet_by_recursive_adm;
 use maph::search::census;
 use maph::search::gale_dd::{
     HoloPolicy, audit_checkpoint, checkpoint_classes, dump_gale_matrix,
-    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, parse_checkpoint_file,
-    stabiliser_census,
+    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, lit_modes_public,
+    parse_checkpoint_file, stabiliser_census, walk_classes,
 };
 use maph::search::pivot::canonical_mask_hybrid;
 
@@ -94,6 +94,68 @@ pub fn gale(
     };
 
     match action {
+        "modes" => {
+            // the periodic table's data verb: walk the scenario's facet
+            // classes exactly, then emit each class's lit-mode spectrum —
+            // the nonzero transform indices, decoded into the mode's
+            // (a0, a1, b0, b1) coordinates, with the b-plane ring
+            // occupancy table. The gallery and the table read this.
+            let scen = scenario
+                .ok_or_else(|| "`maph gale modes` requires --scenario <sa,oa,sb,ob>".to_string())?;
+            let parts: Vec<usize> = scen
+                .split(',')
+                .filter_map(|x| x.trim().parse().ok())
+                .collect();
+            let [sa, oa, sb, ob] = parts.as_slice() else {
+                return Err("the scenario wants four numbers".to_string());
+            };
+            let report = walk_classes(*sa, *oa, *sb, *ob, 100_000, HoloPolicy::Auto)?;
+            let vertices = maph::search::facets::behaviours(*sa, *oa, *sb, *ob);
+            let (coords, _) = maph::search::facets::affine_coordinates(&vertices);
+            let hom_rows: Vec<Vec<maph::number::frac::Frac>> = coords
+                .iter()
+                .map(|x| {
+                    let mut r = x.clone();
+                    r.push(maph::number::frac::Frac::one());
+                    r
+                })
+                .collect();
+            let q = *ob;
+            let n = vertices.len();
+            let mut classes_json: Vec<String> = Vec::new();
+            for (ci, class) in report.classes.iter().enumerate() {
+                let ray = &report.rays[ci];
+                // f(v) = <ray, hom_row(v)> over the tower's vertices
+                let lit = match q {
+                    2 => lit_modes_public::<2>(ray, &hom_rows, n, q),
+                    3 => lit_modes_public::<3>(ray, &hom_rows, n, q),
+                    4 => lit_modes_public::<4>(ray, &hom_rows, n, q),
+                    5 => lit_modes_public::<5>(ray, &hom_rows, n, q),
+                    6 => lit_modes_public::<6>(ray, &hom_rows, n, q),
+                    7 => lit_modes_public::<7>(ray, &hom_rows, n, q),
+                    8 => lit_modes_public::<8>(ray, &hom_rows, n, q),
+                    _ => {
+                        return Err(format!(
+                            "the modes verb's ladder covers q = 2..8; q = {q} wants a rung added"
+                        ));
+                    }
+                };
+                classes_json.push(format!(
+                    "{{\"id\": {}, \"m\": {}, \"orbit\": {}, \"lit\": {}}}",
+                    class.id, class.m, class.orbit, lit
+                ));
+            }
+            println!(
+                "{{\"scenario\": \"{},{} {},{}\", \"vertices\": {}, \"classes\": [{}]}}",
+                sa,
+                oa,
+                sb,
+                ob,
+                n,
+                classes_json.join(", ")
+            );
+            Ok(())
+        }
         "stab" => {
             let ckpt = checkpoint
                 .ok_or_else(|| "`maph gale stab` requires --checkpoint <path>".to_string())?;
@@ -385,10 +447,8 @@ pub fn gale(
             // finish a walk from a dumped mask file: the grouping half as
             // its own process, never sharing a heap with the DD's ray pool
             let scen = scenario
-                .as_deref()
                 .ok_or_else(|| "`maph gale group` requires --scenario <sa,oa,sb,ob>".to_string())?;
             let dump = out_path
-                .as_deref()
                 .ok_or_else(|| "`maph gale group` requires --out <masks file>".to_string())?;
             let parts: Vec<usize> = scen
                 .split(',')
@@ -405,7 +465,7 @@ pub fn gale(
             let report = maph::search::gale_dd::group_classes(
                 parts[0], parts[1], parts[2], parts[3], &supports,
             )?;
-            if let Some(out) = checkpoint.as_deref() {
+            if let Some(out) = checkpoint {
                 maph::search::gale_dd::write_checkpoint(
                     Path::new(out),
                     report.scenario,
@@ -454,7 +514,7 @@ pub fn gale(
                 for c in &report.classes {
                     println!("  Class #{:<2}: m={:<3} orbit={}", c.id, c.m, c.orbit);
                 }
-                if let Some(out) = checkpoint.as_deref() {
+                if let Some(out) = checkpoint {
                     println!("  checkpoint written: {out}");
                 }
             }
@@ -462,7 +522,6 @@ pub fn gale(
         }
         "probe" => {
             let scen = scenario
-                .as_deref()
                 .ok_or_else(|| "`maph gale probe` requires --scenario <sa,oa,sb,ob>".to_string())?;
             let parts: Vec<usize> = scen
                 .split(',')
@@ -480,7 +539,7 @@ pub fn gale(
             } else {
                 ray_cap
             };
-            let dump = out_path.as_deref().map(Path::new);
+            let dump = out_path.map(Path::new);
             let probe = maph::search::gale_dd::walk_probe(
                 parts[0],
                 parts[1],
@@ -490,10 +549,8 @@ pub fn gale(
                 holo_policy,
                 dump,
             )?;
-            if !json {
-                if let Some(d) = dump {
-                    println!("  masks dumped: {}", d.display());
-                }
+            if !json && let Some(d) = dump {
+                println!("  masks dumped: {}", d.display());
             }
             if json {
                 println!(
@@ -534,7 +591,6 @@ pub fn gale(
         }
         "walk" => {
             let scen = scenario
-                .as_deref()
                 .ok_or_else(|| "`maph gale walk` requires --scenario <sa,oa,sb,ob>".to_string())?;
             let parts: Vec<usize> = scen
                 .split(',')
@@ -559,7 +615,7 @@ pub fn gale(
             // arg struct accepts both, and silently ignoring `--checkpoint`
             // (the flag every OTHER verb uses for the checkpoint file) is a
             // trap the two-phase rework left behind
-            let write_path = out_path.as_deref().or(checkpoint);
+            let write_path = out_path.or(checkpoint);
             if let Some(out) = write_path {
                 maph::search::gale_dd::write_checkpoint(
                     Path::new(out),
@@ -618,7 +674,7 @@ pub fn gale(
                 for c in &report.classes {
                     println!("  Class #{:<2}: m={:<3} orbit={}", c.id, c.m, c.orbit);
                 }
-                if let Some(out) = out_path.as_deref() {
+                if let Some(out) = out_path {
                     println!("  checkpoint written: {out}");
                 }
             }

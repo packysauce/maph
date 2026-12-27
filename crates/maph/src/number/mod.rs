@@ -14,6 +14,7 @@ pub mod divisors;
 pub mod double;
 pub mod fix;
 pub mod frac;
+pub use frac::Frac;
 pub mod index;
 #[cfg(feature = "std")]
 pub mod inert;
@@ -30,6 +31,7 @@ pub mod ramification;
 pub mod ratio;
 pub mod real;
 pub mod ring;
+pub mod series;
 pub mod sign;
 pub mod signed;
 pub mod stern;

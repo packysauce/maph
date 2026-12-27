@@ -71,6 +71,10 @@
 // `a >= b + 1` is how a strict comparison over unsigned numbers is written, and the simplification
 // hides the strictness rather than clarifying it.
 #![allow(clippy::int_plus_one)]
+// the alloc's Vec/vec! for the no_std builds — the collections live in
+// alloc, not core, and the no_std feature set still has the allocator.
+#[cfg(not(feature = "std"))]
+extern crate alloc;
 
 // The domains, and the one place their names are listed.
 //

@@ -18,6 +18,12 @@ pub mod distance;
 pub mod eighth;
 pub mod error;
 pub mod euler;
+pub mod redheffer;
+// the Weil positivity cone: the f64 float machinery (the cos/sin/exp
+// transcendental core) — the std-locked module, per the pebble digest's
+// honest note ("WeilCone is Double").
+#[cfg(feature = "std")]
+pub mod weil;
 pub use crate::circle::exp;
 pub mod explicit;
 pub mod fourier;

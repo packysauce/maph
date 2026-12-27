@@ -699,8 +699,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> proc_macro2::TokenS
              false`/`while false`/`for _ in 0..0`. Write the arithmetic, or call the claim it rests on -- `let _ = \
              TheClaim::witness();` is a body, because the witness may assert.",
         )
-        .to_compile_error()
-        .into();
+        .to_compile_error();
     }
     // Everything except `#[maph]` itself: an attribute macro still sees its own attribute on the item, and emitting it
     // again would expand this macro on its own output.
@@ -829,7 +828,6 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> proc_macro2::TokenS
             &[ #( #refs ),* ]
         );
     }
-    .into()
 }
 
 /// `#[maph]` on a **trait**: a law, registered so a rule can name it and a `where` bound can be an edge.
@@ -853,8 +851,7 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> proc_macro2::TokenStream 
              `#[maph(marker = true)]` to declare that the impls carry the arithmetic, or give the trait the const \
              that is the law",
         )
-        .to_compile_error()
-        .into();
+        .to_compile_error();
     }
     if carries_arithmetic && args.marker {
         return syn::Error::new_spanned(
@@ -862,8 +859,7 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> proc_macro2::TokenStream 
             "`marker = true` on a trait that carries associated items: a marker names a property and holds no number, \
              so this one is a law and the flag would hide its arithmetic from every reader",
         )
-        .to_compile_error()
-        .into();
+        .to_compile_error();
     }
     // a law declares no premise list, for the same reason a claim does not: the premise is a call or a bound
     let needs: Vec<String> = Vec::new();
@@ -900,7 +896,6 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> proc_macro2::TokenStream 
             }
         }
     }
-    .into()
 }
 
 /// Is this the statement shape: `fn name()`, no arguments, no return?
@@ -1370,11 +1365,11 @@ fn node_kind(item: syn::ItemStruct, args: &MathArgs) -> proc_macro2::TokenStream
     let kind = snake_case(&name.to_string());
     let inputs = match node_sockets(args.inputs.as_deref(), span, "input") {
         Ok(sockets) => sockets,
-        Err(error) => return error.to_compile_error().into(),
+        Err(error) => return error.to_compile_error(),
     };
     let outputs = match node_sockets(args.outputs.as_deref(), span, "output") {
         Ok(sockets) => sockets,
-        Err(error) => return error.to_compile_error().into(),
+        Err(error) => return error.to_compile_error(),
     };
     quote! {
         #item
@@ -1392,7 +1387,6 @@ fn node_kind(item: syn::ItemStruct, args: &MathArgs) -> proc_macro2::TokenStream
             <#name as ::maph::nodegraph::ToNodeKind>::KIND
         );
     }
-    .into()
 }
 
 /// A node kind **derived from a definition**: the function's name is the kind, its parameters are the input sockets
@@ -1408,8 +1402,7 @@ fn node_definition(function: syn::ItemFn, args: &MathArgs) -> proc_macro2::Token
             "a definition derives its sockets from the signature: drop `inputs`/`outputs`, which belong on a unit \
              struct with no body",
         )
-        .to_compile_error()
-        .into();
+        .to_compile_error();
     }
     let name = &function.sig.ident;
     let span = name.span();
@@ -1423,16 +1416,14 @@ fn node_definition(function: syn::ItemFn, args: &MathArgs) -> proc_macro2::Token
                 &function,
                 "a node kind's definition takes plain parameters: there is no `self` to name a socket after",
             )
-            .to_compile_error()
-            .into();
+            .to_compile_error();
         };
         let syn::Pat::Ident(pattern) = &*argument.pat else {
             return syn::Error::new_spanned(
                 &argument.pat,
                 "a node kind's definition names its parameters, because each name is a socket's name",
             )
-            .to_compile_error()
-            .into();
+            .to_compile_error();
         };
         let Some(connector) = connector_of(&argument.ty) else {
             return connector_error(&argument.ty);
@@ -1453,8 +1444,7 @@ fn node_definition(function: syn::ItemFn, args: &MathArgs) -> proc_macro2::Token
                 &function,
                 "a node kind's definition returns the value its output socket carries, so it cannot return `()`",
             )
-            .to_compile_error()
-            .into();
+            .to_compile_error();
         }
     };
     let inputs: Vec<proc_macro2::TokenStream> = parameters
@@ -1484,7 +1474,6 @@ fn node_definition(function: syn::ItemFn, args: &MathArgs) -> proc_macro2::Token
             <#marker as ::maph::nodegraph::ToNodeKind>::KIND
         );
     }
-    .into()
 }
 
 /// `Differentiate` becomes `differentiate`, `SimpleNode` becomes `simple_node`: the protocol's name for a marker.

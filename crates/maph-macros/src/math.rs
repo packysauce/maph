@@ -135,6 +135,6 @@ fn parse_declaration(input: ParseStream) -> Result<Declaration> {
 fn peek_keyword(input: ParseStream, word: &str) -> bool {
     let fork = input.fork();
     fork.parse::<Ident>()
-        .map(|ident| ident.to_string() == word)
+        .map(|ident| ident == word)
         .unwrap_or(false)
 }

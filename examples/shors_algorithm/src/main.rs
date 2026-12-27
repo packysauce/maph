@@ -65,15 +65,15 @@ fn main() {
     let mut seen: Vec<(usize, usize)> = Vec::new();
     let mut a = 1usize;
     while a < 15 {
-        if gcd(a, 15) == 1 {
-            if let Some(r) = order(a, 15, 8) {
-                let mut m = 1usize;
-                while m < r {
-                    if gcd(m, r) == 1 && !seen.contains(&(r, m)) {
-                        seen.push((r, m));
-                    }
-                    m += 1;
+        if gcd(a, 15) == 1
+            && let Some(r) = order(a, 15, 8)
+        {
+            let mut m = 1usize;
+            while m < r {
+                if gcd(m, r) == 1 && !seen.contains(&(r, m)) {
+                    seen.push((r, m));
                 }
+                m += 1;
             }
         }
         a += 1;

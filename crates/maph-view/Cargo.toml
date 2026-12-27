@@ -1,0 +1,12 @@
+[package]
+name = "maph-view"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# the core stays dependency-free; this sibling carries the rendering —
+# png now, bevy when the gallery wants engine-grade — the user's own
+# line: the mathematical core, then the other crates import whatever
+# silliness they want
+maph = { path = "../maph" }
+png = "0.18"

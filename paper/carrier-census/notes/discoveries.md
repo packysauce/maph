@@ -1,0 +1,688 @@
+# Campaign notes — the discoveries banked between claims
+
+The registry carries the theorem-shaped results; this file carries the
+readings, rhymes, and queued instruments that don't fit a claim yet.
+Everything here has a provenance line. Updated 2026-12-26.
+
+## The slack is a signed distance field; the facets are the nodal sets
+
+Reading: the certified facet function f(v) = ⟨r, v⟩ is zero exactly on the
+facet, positive inside, negative outside — the slack IS the signed
+distance field, up to scale, and the facets are the nodal surfaces of the
+vertex-value functions. The "crossing toroids in the undrawn void"
+(monkey-mode on the hydrogen orbital gallery, (4,3,1): three overlapping
+toroids around the central core viewed overhead — Patrick White's) is the
+facet intersection structure: ridges, the ADM's pivots. Mankind's frame:
+nodal domain theory (Courant's nodal domain theorem, Pleijel's bounds).
+Provenance: the certify law's own semantics, named 2026-12-26.
+
+## Courant, twice
+
+`pipeline/em.rs` (430 lines) is a 2D Yee-lattice FDTD Maxwell solver —
+Ez/Hx/Hy leapfrog, PEC boundaries, Ricker wavelet, one step graph in three
+dialects — with `COURANT = 1/√2`, the CFL limit, as a named parameter.
+Richard Courant owns both the CFL condition and the nodal domain theorem:
+maph carried the second's eponym all along. The rhyme threading hydrogen's
+toroids, sonic rings, and the tower: both the CFL condition and the
+b-plane integer-radius law are lattice wave dispersion answers — which
+frequencies a discrete lattice carries, at what radius. CFL = mankind's
+(already in em.rs); the tower's radius law = ours. If a facet's nodal
+structure is ever simulated rather than enumerated, em.rs is the harness.
+
+## The lqcd method: finite subgroup → exact sum
+
+`structure/lattice_qcd.rs` (234 lines): the 1×1 periodic lattice with the
+link group = the finite SU(3) monomial subgroup of order 27, the partition
+function an exact sum over 729 configurations, the quark determinant
+derived, gauge invariance checked, beta = 42 from the toy universe. The
+transferable pattern: replace the continuous symmetry with a finite
+subgroup and the wave-function gallery becomes an exact finite table.
+Hydrogen's SO(3) gallery cannot be made exact directly; its finite-subgroup
+cousins can — and the tower's lit-mode gallery already is one.
+`real_trace_times_two` (the cube roots' real parts → the integers 2, −1,
+−1) is the real-subfield confinement's sibling: the same arithmetic the
+tower's energies live in.
+
+## The orbit-DD: measured motivation
+
+The traced DD's per-step orbit counts (the collapse curve, the corrected
+strategies formula oa^sa·ob^sb): (2,2,2,3) 93 rays / 10 orbits = 9.3×;
+(2,2,2,4) 413 / 17 = 24.3×; (2,2,2,5) 1813 / 25 = 72.5×. The factor grows
+~×2.6 per rung — extrapolated to q12 that brackets ~50,000×, turning the
+9.9M-ray wall into a few hundred orbit representatives. Three rungs
+measured; the rest is a bracket to verify at q6–q8 before betting the
+build. The theory is the campaign's own: "facet classes and NS-vertex
+orbits are two sides of one ring" (PAPER.md §5), the stabiliser ladder's
+closed form (§4), Theorem B's signature, Adm's Stab-orbit ridge BFS — the
+orbit-DD is their assembly. The Bland-rules exact hunter (f64 proposes,
+Bareiss nullspace disposes) landed but its f64 proposals stall
+rank-deficient at dim 68: the beano Frac256 carrier (limbs.rs's pair
+primitives) remains the mace's honest fix.
+
+## Queue
+
+1. The holo cull-counter: pairs killed by the hologram screen vs
+   survivors, per step, at 8–16 word widths — decides the excess-word
+   question with data (the recorded 1.2% is the 3-word narrow end).
+2. The DD's const-M upgrade: the column count rides a const generic the
+   way the mask width already does — rows become `[i128; M]`, no heap in
+   the inner loops (user directive: "you're killing us with those vecs").
+3. The orbitals-style gallery render: the (a-axis, b-ring, multiplicity)
+   blocks as the periodic table; draw the VOID (nodal sets, sign fields),
+   not the brightness; the ridge crossing gets the toroid glyph.
+4. STAB.hs port: the lefttosolve origin court (is max Tr(A(x)²) over Λ₃
+   = 2, threshold 2/15?) — the highest-value unported executable.
+5. Open items: the q5 DD's final ray count 1813 vs the certified 1840
+   (one honest check); the signature-on-intermediate-rays check (Theorem B
+   on the DD's intermediates); crown/unicorn "open discharge" text in
+   pebble's PAPER.md is stale — the stop directive retired those searches.
+
+## The machine as a wave equation (the lightbulb, 2026-12-27)
+
+Patrick's reading, the session's clock layer made physical: the lattice
+forms and transfers "motion" with overlapping bits of tape — a step
+scootches with an offset and expands to overlap a neighboring expanded
+matrix in the read step. That is a finite-difference stencil, and the
+crate has one: em.rs's FDTD with COURANT = 1/sqrt(2) named.
+
+- **mass -> energy -> mass -> energy = the clock's two phases**: the
+  mask is the position-form (the rest), the spectrum the frequency-form
+  (the motion) — E = hbar*omega is the statement that the frequency-form
+  carries the energy. The rising/falling edges are the conversion. The
+  de Broglie relation as a memory-access pattern.
+- **light = the Courant number**: the propagation speed is one
+  matrix-step per clock; the stencil's reach per step sets it.
+- **inertia = the propagation depth**: the time for a change to
+  propagate through the machine is the hop-depth from the attractor —
+  the layered physarum's five layers ARE the inertia scale. A change at
+  the frontier takes four ticks to reach c15.
+- The machine = a discrete wave equation on the state lattice: the
+  states the field values, the deltas the stencils, the clock the
+  leapfrog. The Courant-twice note (CFL + the nodal domains) gains its
+  third echo here.
+
+## The Gaussian-binary phase alphabet (the FFFT's upgrade, 2026-12-27)
+
+Patrick's thread: "we know how to interleave values and operators with
+gaussian binaries. we can dust off binary complex up through
+Sedenions."
+
+- The dust-off target = Knuth's quater-imaginary base (base 2i, 1960):
+  the complex numbers as plain bit strings, no sign bit; the
+  multiplication by i = the bit-pair swap with the sign flip — the
+  values and the operators interleaved in the same string.
+- The Cayley-Dickson chain (complex -> quat -> oct -> sedenion) = the
+  same 2-adic doubling as the rung ladder. The Frobenius boundary:
+  division stops at the octonions; the sedenions carry zero-divisors.
+  A phase alphabet needs exact addition, not division — the
+  zero-divisors are the degenerate phase-codes (the unlit slots,
+  already named).
+- The register file is 16 slots = the sedenion's width. The chain and
+  the machine share the ladder.
+- The FFFT's fix: the phase-code field = the Gaussian binary string;
+  the butterflies stay index-adds in the base-2i digit arithmetic.
+  Next session's first move: feed the FFFT the quater-imaginary
+  phases and check the overlap 23-for-23 against the certified
+  transform4d.
+
+## The FFFT's honest ceiling, measured (2026-12-27)
+
+The phase-only machine's promise checked against the certified data:
+the 2-phase sign-machine over the 34 states scored recall 37.4%
+precision 37.3% — not a usable pre-filter, and the total misses
+(c1, c5: zero candidates where the exact transform has 25 and 20 lit
+modes) are worse than noise. The boundary, named:
+
+- The machine's inputs are real integers: a real value carries exactly
+  two phases (the sign). The 23-for-23 was unreachable by design —
+  the magnitude information that determines the output phases is not
+  in the input phases.
+- The quater-imaginary encoding is the right instinct for the OUTPUT
+  side (the cyclotomic coefficients are genuinely complex), not the
+  input side.
+- Where the FFFT earns its keep: complex-valued machines, inputs
+  whose phases carry real information. On real-valued machines the
+  exact transform4d already exists and is exact; the cheap version
+  has nothing to pre-filter that it can see.
+- The phase information's price is the magnitudes; the magnitudes
+  require the multiplications. "The multiplications are gone" is true
+  only for the phase-carrier, and the phase-carrier alone is a 37%
+  instrument on real data.
+
+## The session's learning ledger (2026-12-27, consolidated)
+
+The coding-toolkit verdicts, each measured before adopted:
+
+- **Morton**: adopted as the FIELD-PACKING tool (the fork's instruction
+  address is one word: the class and the phase interleaved through the
+  crate's own tower::interleave, the move-bit on top, the round-trip
+  exact); rejected as the vertex-LOCALITY tool (the 4-neighborhood
+  spread 9.0 vs the concatenated 8.5 — the Morton locality is a
+  quadrant property, not a 4-neighbor property).
+- **Hilbert**: rejected as the addressing tool (the spread 10.7, the
+  worst of the three) — the space-filling curves promise
+  d-consecutive-to-xy locality (the traversal direction), not
+  xy-neighbor-to-d (the addressing direction). The right tool for
+  coherent raster walks; not for address arithmetic. The concatenated
+  form stays the incumbent.
+- **De Bruijn**: verified as the time-side coding — the Morton codes
+  space, the de Bruijn codes time; the session's two layers (the
+  states vs the edges) have their respective codings. The 2/2 arity
+  (the 2-bit windows, "complex in, complex out") verified 8-of-8
+  edges on the crate's accelerated map; the honest contrast receipt:
+  the UNaccelerated map takes only 5 of 8 (the (1,1)-state phantom —
+  the acceleration is what completes the automaton).
+- **The Mertens triptych**: the session's three named-conjecture
+  postures — the Collatz (still standing, verified to 2^68, the
+  average-monotone potential measured at log(3/4) = -0.28768 vs the
+  measured -0.2873), the Mertens (fell analytically in 1985, the
+  counterexamples never exhibited — the redheffer.rs machinery is in
+  the crate), and the session's own 34 = 2+2^5 (fell to the census in
+  an afternoon). The three ways legends die or survive, all in the
+  repo.
+- **The FFFT's ceiling**: the phase-only machine on real-valued data
+  is a 37% instrument, by architecture (the real inputs carry two
+  phases; the output phases need the magnitudes; the magnitudes need
+  the multiplications). The FFFT earns its keep on complex-valued
+  machines (the cyclotomic-coefficient inputs, the holography's
+  phase-fields).
+
+## The queue, refreshed
+
+1. The hardness measurement — the PQ spike's deciding number (the
+   pre-image problem's cost, unpriced).
+2. The canopy detector — the family's basins-census sweep: a machine
+   that fails TheNobleGasIsTheGlobalMinimum is the Collatz-shaped
+   polytope; the kernel-checked claims are the acceptance tests.
+3. The two-prime Collatz canvas — the joint mod-(2^a x 3^b) machine on
+   the mixed lattice (spike 006's geometry), with the de Bruijn as its
+   parity-coding layer and the Hilbert available for its scan order.
+4. The const-generic pass riding the Index newtype — the twelve
+   hardcoded examples, the fork-addresses Index-wrapped, the Morton
+   packed words as the template.
+5. The typewriter's theorem gap — the preservation law and the
+   selector algebra over the 561 pairs; the c6/c16 residue's unnamed
+   group operation.
+6. The q12 census as the key-generation batch — the Carrier Census's
+   next rung and the PQ spike's first certifier run, dual-purpose.
+
+## The joint canvas's anatomy (2026-12-27)
+
+The two-prime machine built on the CRT product torus — the state =
+(n mod 2^a, n mod 3^b) — and the honest asymmetry measured:
+
+- **The 2-adic side MIXES**: the full automaton at every arity (the
+  arity ladder, kernel-checked as TheAcceleratedAutomatonIsFull). The
+  parity dynamics reaches every residue, no forbidden transition.
+- **The 3-adic side FORGETS**: the odd branch's action (3n+1)/2 mod
+  3^b drops the top 3-adic digit of n every step — the orbit walks
+  down its b digits and parks in b+1 steps (measured: the cycle
+  lengths 2, 3, 4, 5 at b = 1..4). The multiplicative structure
+  everyone suspects does nothing: 3n+1 = 1 mod 3 rigidity plus the
+  halving's inverse makes the 3-adic read a pure leak.
+- **The difficulty = the product**: the mixing that never settles
+  riding the forgetting that never fills back. The mixed-lattice
+  torus is small enough to render (432 states at 2^4 x 3^3, 20,736 at
+  2^8 x 3^4) — the canvas the mod-N discussion was aiming at, now
+  tractable.
+
+## The two-prime axes in the binary formats (2026-12-27)
+
+Patrick's question: can the mod-2 and mod-3 axes go into the complex
+binary formats? The honest answer = two formats, not one:
+
+- **The mod-2 axis lives in the Gaussian binary (base 2i)**: in Z[i]
+  the prime 2 is ramified (2 = -i(1+i)^2), so base-2i carries the
+  ramification structure, not just the residues. The halving — the
+  down-move — is a digit-shift in base 2i, exactly as the parity
+  machine's windows are shifts in plain binary.
+- **The mod-3 axis lives in ternary (base 3)**, not binary: Z[w] is
+  where 3 ramifies (3 = -w^2(1-w)^2), but a bit-format needs base 2
+  and 3-adic digits are not bits. The drift's b+1 law IS the ternary
+  digit-loss walk, verified digit by digit: each odd step drops the
+  top ternary digit of the state.
+- **The joint canvas's binary representation = the (base-2i string,
+  base-3 string) pair** — the CRT product expressed as the two native
+  formats side by side, each shift doing its own prime's work.
+
+## The Gaussian Collatz, run (2026-12-27)
+
+"What happens when you put a complex number through collatz" — the
+crate's own gaussian_step (the Z[i]/2 four classes) run honestly:
+
+- **The diagonal carries a 2-cycle**: (1,1) <-> (2,2) forever. The
+  real map's 1-4-2-1 has a complex twin, and it is a different loop
+  (a 2-cycle on the diagonal, not a 3-cycle).
+- **Both axes are invariant** (verified): the real axis carries the
+  conjectured-convergent Collatz; the imaginary axis carries its own
+  dynamics. The complex plane is three problems laminated: the real
+  slice, the imaginary slice, the off-axis wilds.
+- **The off-axis orbits escape, explosively** (measured): from (3,1)
+  the norm went 10 -> 187,018 in 30 steps; from (10,3), 109 -> 6.4
+  billion. The mechanism, the crate's own doc now measured: off-axis,
+  three of four residue classes are odd — the Galton board is biased,
+  the growth branch fires 3/4 of the time, the drift is exponential.
+- **The verdict**: the difficulty of Collatz is an accident of the
+  real slice. Complexify and the mystery evaporates into a biased
+  walk; restrict to the real line and it returns. The hardness lives
+  not in the map but in the measure of integers on it.
+
+## The trivial-cycle + fork census, both sides (2026-12-27)
+
+The Collatz-mirror question (bit patterns choosing the moves; the
+1-4-2-1 populate rule) answered by census:
+
+- **The Collatz edge-population rule is a pure bit test, verified**:
+  every m takes the 2m pre-image; the (m-1)/3 fork exists iff m = 4
+  mod 6 — the low bit clear AND the alternating-bit-sum = 1 (the
+  mod-3 trick, zero mismatches over 1..2^16, no division). The
+  window's reverse-tree degrees: the spine 1/2, the forks 1/12, the
+  average 0.667 (the boundary-cut window).
+- **The trivial-cycle census en masse** (every start < 2^18): exactly
+  one terminal cycle, {1,2,4} — the 1-4-2-1 loop, the power-of-2
+  4-cycle. One cycle in the whole window, as the literature says.
+- **The machine side (five certified checkpoints, goal-free)**: the
+  Hamming-nearest functional graph's cycles = the machine's trivial
+  cycles. All five carry exactly one 2-cycle at small width (the
+  2222/2223 pair-cycles; the 2227/2228's [1,2]); the 34-class machine
+  carries TEN 2-cycles ([1,24], [2,16], [3,19], [4,12], [5,23],
+  [7,22], [21,31], [13,30], [17,18], [28,32]) — the machine is
+  littered with trivial loops, the Collatz has one.
+- **The power-of-2 cycle test**: no pair in any certified checkpoint
+  sits at Hamming distance 1 — the narrowest instruction is 10 bits
+  (2222/2244), 14-16 elsewhere. A 1-4-2-1-style cycle needs
+  single-bit deltas; the certified machines CANNOT carry one. The
+  machine's trivial cycles are coarse-instruction loops, not
+  bit-twiddled ones.
+- **The detector correction (banked so it stays fixed)**: the
+  all-goals "full sink" sweep is vacuous (the goal itself is always a
+  strictly-closer step, so every goal trivially captures every
+  state); the nearest-step greedy wanders (it minimizes step size,
+  not goal distance). The goal-free functional-graph census (the
+  cycles + the in-degrees) is the detector with teeth.
+- **The sudoku design, named**: the target signature = one trivial
+  cycle with single-bit deltas + the fork share ~1/12 + the spine
+  structure. The constraint-propagation run = the next build: lock
+  the cycle's masks (the unit deltas), propagate the fork degrees
+  through the delta multiset, and let the census score the survivors.
+
+## The P-problem question, answered by walking the pipeline (2026-12-27)
+
+Patrick: "we should have bell polytopes down to a P problem now, right?"
+The honest pipeline read — where the polynomial-time claim stands and
+where it does not:
+
+- **The certified-P parts** (the working code, the polynomial steps):
+  the vertex enumeration (the 2^sum behaviours), the affine
+  coordinates, the integer-row rref (the fraction-free elimination,
+  the tracked denominators), the gift-wrap class partition, the
+  checkpoint save/load, the mask/ray census off a loaded checkpoint,
+  the descent/cycle/fork censuses (this batch). All polynomial in the
+  vertex count, all in the repo as run examples.
+- **The exponential walls, named precisely**:
+  1. The vertex count itself is 2^(a·oa + b·ob + ...) — the input's
+     combinatorial measure, not the algorithm's cost. The class
+     enumeration walks it. P in the OUTPUT size, exponential in the
+     scenario's width — the same class as every convex-hull method.
+  2. The DD certification (the facet/ray dual step) is the LP
+     unlikability: the pivot path is polynomial per class under the
+     simplex's practical behavior, but the facet count it must emit
+     grows like the census ledger (129,096 at q8) — output-size
+     exponential again, not algorithmic.
+  3. The q12 census is bounded by rung-walk breadth, not by any
+     closed-form polynomial in log-space — the honest state: the
+     pipeline is output-sensitive polynomial, not P in the input
+     size.
+- **The verdict sentence**: the Bell polytope pipeline is a
+  polynomial-time CERTIFIER over a exponentially-sized output —
+  "P problem" in the sense that matters for the census work (no
+  heuristics, no numerical fallbacks, everything exact and
+  reproducible), not in the sense of poly(log) input-to-answer.
+  The distinction banked so the paper says it right.
+
+## The Index page: the classes addressable by name (2026-12-27)
+
+Patrick's trait-ladder ask: Iterator -> ExactSizeIterator done (the
+census knows the count) — can Index follow, addressing vertices by
+name? The answer, built and verified (examples/vertex_index.rs):
+
+- **The class's IPv6 name = its CIDR prefix list**: a class is a SET
+  of v-addresses, so its name is not one hextet but the mask's
+  maximal runs as start/prefix pairs. The run-list reconstructs the
+  mask bit-for-bit — uniqueness is STRUCTURAL, not hashed. Measured:
+  34 names, 34 distinct.
+- **The Machine newtype**: the checkpoint wrapper, len() = 34,
+  Index<usize> by position, Index<&VertexAddr> by name. The trait
+  ladder complete: iter, ExactSize, Index.
+- **The m-table verified live from the checkpoint, not memory**:
+  34/34 popcounts agree with the banked inventory. The known
+  instructions re-read through Index: c0 -> c9 = 22 bits (the
+  debugger's receipt), c2 -> c16 = 24 cells (the fork's receipt).
+- **The new invariant column — the run count**: the noble gas c15 is
+  the MOST aggregated subnet (5 runs: 0/12, 16/12, 32/12, 48/12,
+  64/192 — four aligned /12 blocks and one /192 mega-block), while
+  the gateway hub c16 is the most fragmented (46 runs). The
+  aggregation spectrum: c15 (5) <- the funnel's mouth is also the
+  prefix list's cleanest aggregate; c16 (46) <- the hub is sharded.
+  The next census column: the run count per class, all 34.
+- **The promotion path**: the types are example-grade now (the
+  breadcrumb); the core promotion (VertexAddr + Machine into maph
+  proper, const-generic over the width) rides the queue's
+  const-generic/Index pass.
+
+## The harness's first full bite: three claims corrected (2026-12-27)
+
+The first CI cycle to reach the claim harness caught three witnesses
+failing their own censuses — claims written earlier that had never
+once run. The corrections, all verified live:
+
+- **TheDeltasAreEdgePatterns: RETRACTED.** The universal "every delta
+  cell is edge-adjacent to an agreement cell" is false: 9,372 of
+  85,696 delta cells (all 1122 ordered pairs) have no agreeing
+  4-neighbor, and 3,660 have no agreeing 8-neighbor either. The
+  deltas carry block interiors, not just edges — the c0-vs-c2 cell
+  (5,13) is 4-surrounded by delta. The claim was verified 24/24 by
+  eye on ONE pair and universalized without a census. The edge
+  reading survives as a tendency (89% of delta cells touch an
+  agreement cell), not a law. The retraction note lives in
+  theorems.rs; the measurement in witness_probe2.rs. The registry
+  drops to 321.
+- **TheNobleGasIsTheGlobalMinimum: witness corrected, claim holds.**
+  The sentence's walk ("a neighbor closer to c15 than the state
+  itself, at every step") is the GOAL-CLOSER walk — monotone, cannot
+  cycle — but the witness implemented the nearest-STEP walk, which
+  the canopy census had already shown cycles. Corrected witness:
+  32 of 33 states ride real non-goal downhill edges into c15, 1
+  jumps direct — the noble gas genuinely attracts.
+- **TheRungLadderConverges: witness corrected, claim restated.** Same
+  disease, plus the honest content: the funnel is real exactly where
+  the machine has room — the >=3-class rule, measured 0, 0, 3, 7, 32
+  funnel riders against 2, 2, 7, 11, 34 classes across the ladder.
+  The two-class machines are pure jumps (structural). The spine
+  receipts live in the delegation claims.
+- **The skip channel**: witnesses whose evidence is a machine-local
+  banked checkpoint now refuse with a `skipped:` payload and the
+  harness reports them by name — nothing silently passes. The cert
+  dir honors MAPH_CERT_DIR.
+- **The lesson banked**: a decide-mirror over samples is not a
+  runtime census; the first full harness pass is where universalized
+  by-eye claims meet their counterexamples. The funnel walk's
+  lesson: the sentence says goal-closer; the code must not say
+  nearest-step.
+
+## The vocabulary census: the masks are five-tier combinatorial objects (2026-12-27)
+
+Patrick read the geography panels as "just permutations/combinations"
+— the top rows of c16/c5 showing combinations of colors spanning one
+row, then the next, then a third. The census confirmed it and found
+a discrete invariant:
+
+- Every class's 16 row-patterns (the row's lit vector over fb) drawn
+  from a tiny vocabulary; the distinct-count takes EXACTLY FIVE
+  values across all 34 classes: {2, 4, 9, 12, 16} — 1 + 10 + 7 + 4 +
+  12 = 34, no class between tiers.
+- c15: vocabulary 2 (fff0 + ffff, the continent). The 4-tier = the
+  a1-pairs merged and the a0-blocks paired (the (Z/2)^2 action): c16
+  is four patterns {1111, 000f, fff0, eeee} permuted. c0's rows 4-7
+  are LITERALLY rows 8-11 (the period-4 twin, vocabulary 12). The
+  16-tier = every row distinct.
+- The two entropies disagree where it matters: c16 is boundary-high
+  (46 runs) but vocabulary-4; c27 is run-count-mid but vocabulary-16
+  (maximally aperiodic). The boundary entropy (the run count) and
+  the combinatorial entropy (the row vocabulary) are separate axes;
+  the classes where they disagree are the interesting ones.
+- The color made it visible: each run carries a hue, so a row's hue
+  sequence IS its pattern, and the permutations are the vocabulary
+  recurring. (permutation_probe.rs)
+
+## The machine family: the generality census (2026-12-27)
+
+"How general is the machine?" — every certified checkpoint loaded,
+the laws re-tested (machine_family.rs):
+
+- **The seven machines**: (2,2,2,2) 2 classes, (2,2,2,3) 2, (2,2,2,7)
+  7, (2,2,2,8) 11, (2,4,2,4) 34, (2,3,2,3) 4 (the spike-006
+  hex-trit machine), (2,3,2,4) 9. Grids 4x4 to 16x16 to 9x16.
+- **Every machine carries exactly ONE vocabulary-2 class** — the
+  continent signature, the noble-gas analog, at every scenario. The
+  tier sets: {2,4} at the narrow rungs, {2,4,9} at (2,3,2,*), the
+  full {2,4,9,12,16} only at (2,4,2,4) — the tiers deepen with the
+  machine's width.
+- **The funnel rule holds 7/7**: funnel nonempty iff n >= 3 —
+  measured 0/0/3/7/32/2/7 riders against 2/2/7/11/34/4/9 classes.
+  The rule is general, not a 2244 accident.
+- **The color matrix view renders at every grid**: the CIDR
+  run-tinting is width-agnostic; the newcomers' panels (9x9 and
+  9x16, family_bell_2333.png / family_bell_2334.png) show the same
+  continent-archipelago anatomy with 3x3 digit blocks.
+
+## The polytope map: the whole-machine incidence matrix, live (2026-12-27)
+
+Patrick's XKCD-internet-map ask: a big ol matrix of the whole
+polytope, each sub-matrix clickable, entirely driven by calculations.
+Built: polytope_map.rs (the emitter — the funnel order, the runs,
+the vocabularies, the tiers, the popcounts, the 34 masks as hex,
+all computed from the banked checkpoint via maph's parser) +
+playground/visual/polytope_map.html (the page). The matrix: 34
+class-rows in the funnel ladder x 256 vertex-columns in the address
+space, the CIDR seams visible as the fa-group lines; click a row =
+the class's subnet panel with the runs/vocabulary/lit/d15; click a
+column = the vertex's owners (the chips clickable through to the
+class panels). The u64 masks decode as low/high 32-bit halves in the
+browser (the JS bitwise ops are 32-bit). Verified live in the
+browser: zero errors, the drill-downs return the census numbers, the
+continent's row opens gold. The en-route bug the probe caught: the
+emitter's {:?} over a joined string made one-element arrays of
+strings — the plain interpolation fixed it.
+
+## The ribosome reading (2026-12-27, Patrick's)
+
+The polytope map "looks like DNA" — and the machine already carries
+the tape/reader/product shape in its own banked parts. The mapping,
+with its honest boundary:
+
+- **The tape** = the address string (the clock's rising edge loads
+  it: "the tape loaded — the address string as the (fa, fb)
+  matrix" — already in the donut PC's clock panel).
+- **The codons** = the 4-bit b0 nibbles at each (fa, b1) cell — a
+  4-letter alphabet (the phases {0,1,w,w^2}) with degenerate
+  readings, like the genetic code's 4 bases over 3 positions. The
+  row-vocabulary census IS a degeneracy census: c16 reads the tape
+  with 4 codons, c0 with 12, the 16-tier classes with the full
+  table.
+- **The translation** = the XOR instruction execution (the delta's
+  moved bits) — deterministic where the ribosome is stochastic.
+- **The start and the stop** = c0 (the dense core the machine steps
+  from) and c15 (the noble gas absorbing every descent) — the
+  machine's own start/stop structure, certified.
+- **The proteins** = the descent paths (the funnel ladder reads the
+  routes, the auth-path siblings read the branches).
+
+Where it breaks: no chemistry, no error correction, no replication;
+the incidence matrix's band look is the gel/coverage-track rendering
+genre. The cute part that is NOT a coincidence: both systems are
+small alphabets over a 4-base code with degenerate readings and a
+start/stop structure — the vocabulary census measures the
+degeneracy, and the funnel measures the reading's direction.
+
+## Spike 007 — the gene map: the synthetic-lethality screen (2026-12-27)
+
+Patrick: "how we established what genes do what" — and the
+correction that shaped the spike: "that's literally what we do with
+the rays" — the double description IS the knockout instrument (each
+ray a wall, the classes what survives the cuts). Spike 007 runs the
+knockout logic at the gene level: the CG lift's 49 columns, each
+vertex's row sparse (1-2 nonzeros), each class's ray expressing the
+genes it needs (gene_map.rs):
+
+- **The single knockouts: 49/49 zero-collapse.** No single gene
+  decides any class pair — every pair of class rays differs in >= 2
+  columns. The machine is maximally redundant at the single level:
+  genetic robustness, measured.
+- **The synthetic-lethality screen: exactly 2 lethal pairs of 1176** —
+  genes {5, 12} and {20, 22}, each collapsing exactly one class pair:
+  {5,12} holds c11 and c16 apart; {20,22} holds c10 and c13 apart.
+  The near-twin classes are held apart by exactly these gene pairs —
+  the machine's minimal distinguishing code, found by the knockout
+  method, not by inspection.
+- **The gene profiles**: the a-block genes drive 40 vertices each;
+  the expressions span 8-27 classes in 3-4 distinct values each —
+  the genes are broadly expressed, the class identity lives in the
+  value COMBINATIONS, not in any gene's presence.
+- **The open face**: the triple knockouts (the triple-lethal
+  census), the gene-map render (the 49 columns x the vertex sets as
+  the wiring diagram), and the same screen on the (2,3,2,4)
+  humdinger.
+
+## The DNA math, grounded (2026-12-27)
+
+"Any relevant DNA math? Did we accidentally build a ribosome
+emulator?" — the grounded answer:
+
+- **The error-minimization theory** (Woese 1965; Haig & Hurst 1991:
+  1 in 10^4 random codes better; Freeland & Hurst 1998, "The Genetic
+  Code Is One in a Million": 1 in 10^6 with realistic mistranslation
+  biases): the measured quantity is the LOAD — the average effect of
+  errors on meaning. Spike 007's knockout census measures OUR code's
+  load: the single-gene synonymy is 100% (49/49 zero-collapse)
+  against the genetic code's ~23-25% overall point-mutation
+  synonymy (~67% at the third position). The machine's code is MORE
+  degenerate at the functional level than DNA — the wobble
+  hypothesis (Crick 1966) at full strength.
+- **The neutral networks** (Schuster & Fontana 1998, "Chance and
+  Necessity in Evolution: Lessons from RNA"): the genotype-phenotype
+  maps are many-to-one, the neutral networks percolate the sequence
+  space, the percolation threshold ~0.37 for 4-letter alphabets. Our
+  machine IS a GP map: the genotype = the mask/ray space, the
+  phenotype = the class identity. Two nullities measured, distinct:
+  (a) the 34 class rays are LINEARLY INDEPENDENT (the rank 34, the
+  ambient nullity 15 — no class is a mix of others, ray_rank.rs);
+  (b) the carried synonym nullity 20 (the mask->ray
+  underdetermination): each class's ray sits in a 20-dimensional
+  synonym family — the neutral-network dimension, 20/49 ~ 0.41,
+  ABOVE the ~0.37 RNA percolation threshold — suggestive, honestly
+  flagged: different spaces, different link definitions, not a
+  proof.
+- **The verdict on the emulator**: the skeleton yes, the emulator
+  no. Built deliberately: the tape (the clock), the read head, the
+  start/stop (c0/c15), the degenerate code. Discovered afterward by
+  the censuses: the neutrality, the wobble, the synthetic-lethal
+  pairs. Missing for a true emulator: the tRNA adaptor layer (the
+  many-to-one map is direct), the kinetics and error editing (GTP
+  proofreading), the unbounded tape, and the polymer product (ours:
+  the descent path). The honest name: a degenerate-code transducer —
+  and a new instance of the GP-map class Schuster's field studies,
+  testable by their methods (the knockout screen IS their
+  essentiality method).
+
+## Spike 008 candidate — the tape of matrices, the half-stride intermediate (2026-12-27, Patrick's)
+
+The riff: overlapping tapes reaching into the neighboring matrix via
+the clock's expansion/contraction cycle; a tape of MATRICES where
+one cell communicates with the next by moving the operation window
+half a stride; "when we untangle the matrix to an array, half of one
+cell's bits and half of the next cell's bits make up the intermediate
+cell" — like an in-progress protein piling up before detaching into
+a free-standing object.
+
+The mapping to the banked machinery, all three parts already
+certified primitives:
+
+1. **The half-stride intermediate = the tower's interleave** — half
+   of a's bits and half of b's bits IS the Morton packing (the
+   certified round-trip). The vertex space already IS two tapes
+   interleaved into one address; the tape-of-matrices is the next
+   rung of the same tower, and the clock's expansion/contraction is
+   the stage structure that walks it (the same stride halving the
+   butterflies do).
+2. **The pile-up before detach = the pre-carry sum, enforced as
+   discipline.** The exact-arithmetic core's accumulation law: the
+   intermediate piles up unreduced, bound to its producer, and
+   detaches into a free-standing (canonical) object only when the
+   ceiling triggers the gcd/rref normalization — never silently, no
+   early detachment, the detach always exact and auditable. The
+   protein image is the carry discipline.
+3. **The honest math name: overlap-halved convolution** — windows at
+   half-stride, intermediate cells of the shared bits, carry as the
+   detach; the reaching-in is the halo, the expansion/contraction
+   the window.
+
+The testable question (the census to run): form the interleaved
+intermediate words between adjacent matrix-cells of the certified
+machine and measure the intermediate's spectrum against the
+separated cells — does the pile-up zone carry class-relevant
+structure (a nascent-class signal) or is it pure carry noise? One
+bounded run off the checkpoint.
+
+## Spike 008 run — the half-stride census results (2026-12-27)
+
+The pile-up zone is NOT pure carry noise — and it does not spawn new
+classes. The findings (half_stride.rs, the 33 funnel-adjacent pairs):
+
+- **The design flaw, confessed**: the nascent-class test as written
+  (the intermediate nearer a class than both parents) could never
+  fire — the parents ARE classes at d0 from themselves. The honest
+  replacement signal: the even/odd distance SPLIT.
+- **The split is the structure**: the disagreement between adjacent
+  classes concentrates non-uniformly across the even/odd v positions
+  (= the b0 low bit!). c15-c16 splits 58 even / 24 odd (2.4:1);
+  **c2-c6 splits 0 even / 8 odd — the pair differs ONLY in the
+  b0-low-bit half**, and the even/odd intermediate of c2 and c6
+  EQUALS c6 exactly: the half-stride intermediate is an EXISTING
+  class. The in-progress protein was already detached — the
+  half-stride degeneracy is real: some class pairs live entirely in
+  one half of the stride.
+- **The intermediates land in the class-like band**: the run counts
+  25-56 against the machine's 5-49 — the pile-up zone is
+  shape-compatible with classes even when it is not one. The mean
+  even/odd deviation is ~0 (-0.02) with pair-specific excursions
+  (|dev| up to 16) — the structure is per-pair, not a global bias.
+- **The AND overlap (the reach-in zone): 2254 vs the independence
+  expectation 1293 — 74% above**. Honestly flagged: the funnel
+  ordering makes adjacency = similarity, so part of the excess is
+  the ordering's construction; the control (the same census on a
+  shuffled ordering) is the follow-up.
+- **The verdict**: the half-stride structure EXISTS — the machine's
+  distinctions are b0-bit-localized for some pairs, and the
+  intermediate cells can equal existing classes (the c2-c6
+  degeneracy) — but the pile-up zone does not spawn new classes.
+  The seam carries real, localized structure: the
+  "in-progress protein" sometimes IS a folded one.
+
+## The half-stride spot's operation candidates + the machine as oracle (2026-12-27)
+
+"Basically a spot where some operation could occur" — the candidates,
+ranked by what the machine already owns:
+
+1. **The phase conjugation** (the strongest — the machine owns the
+   op): the conjugation maps the phase index k -> -k mod 4
+   ({0->0, 1->3, 2->2, 3->1}) — it bites EXACTLY on the odd-b0
+   positions and fixes the even ones. The half-stride spot is where
+   conjugation acts, and the certified finding "up = the conjugate
+   of down" is already its signature. The c2-c6 degeneracy (the pair
+   differing only in the odd half) is the op's footprint.
+2. **The second difference (the discrete Laplacian)**: the Laplacian
+   acts across the half-stride — the midpoint between two cells is
+   where the second derivative lives; the symmetrizer (the average/
+   difference at the midpoint) is the same spot's other op.
+3. **The carry** (the forbidden-silent one): the detachment op — our
+   arithmetic only allows it as an exact auditable event.
+
+The lattice mysteries the machine could accelerate:
+
+- **The q12 pre-registration (the oracle)**: the family census's
+  three laws as predictions for the 17-class humdinger before it is
+  walked: (a) exactly ONE vocabulary-2 class (the continent/noble
+  signature held 7/7); (b) the funnel rule (nonempty iff n >= 3,
+  held 7/7); (c) the tier set deepens with width (q12's >= the
+  five tiers). The machine pre-registers the new machine's anatomy
+  before the walk — the census as oracle.
+- **The typewriter's 561 selector pairs**: the tier census applied
+  to the edit grammar's masks = the selector classification without
+  the algebra grind.
+- **The delegation nesting** (designed, never run): the funnel walk
+  computes each rung's routes in one pass — the nesting check is the
+  funnel comparison across rungs.
+- **The crystallographic restriction table**: the digit-block
+  decomposition per mod-p (2 square, 3 hexagon, 4 nested squares,
+  5+ none) — the block census classifies the periodic geometries.

@@ -353,11 +353,11 @@ fn parse_atom(input: ParseStream) -> Result<Expr> {
 
 fn eat_keyword(input: ParseStream, word: &str) -> bool {
     let fork = input.fork();
-    if let Ok(ident) = fork.parse::<Ident>() {
-        if ident.to_string() == word {
-            let _: Ident = input.parse().expect("the fork parsed the same identifier");
-            return true;
-        }
+    if let Ok(ident) = fork.parse::<Ident>()
+        && ident == word
+    {
+        let _: Ident = input.parse().expect("the fork parsed the same identifier");
+        return true;
     }
     false
 }
