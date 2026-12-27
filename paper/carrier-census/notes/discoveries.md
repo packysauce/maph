@@ -305,3 +305,67 @@ The Collatz-mirror question (bit patterns choosing the moves; the
   structure. The constraint-propagation run = the next build: lock
   the cycle's masks (the unit deltas), propagate the fork degrees
   through the delta multiset, and let the census score the survivors.
+
+## The P-problem question, answered by walking the pipeline (2026-12-27)
+
+Patrick: "we should have bell polytopes down to a P problem now, right?"
+The honest pipeline read — where the polynomial-time claim stands and
+where it does not:
+
+- **The certified-P parts** (the working code, the polynomial steps):
+  the vertex enumeration (the 2^sum behaviours), the affine
+  coordinates, the integer-row rref (the fraction-free elimination,
+  the tracked denominators), the gift-wrap class partition, the
+  checkpoint save/load, the mask/ray census off a loaded checkpoint,
+  the descent/cycle/fork censuses (this batch). All polynomial in the
+  vertex count, all in the repo as run examples.
+- **The exponential walls, named precisely**:
+  1. The vertex count itself is 2^(a·oa + b·ob + ...) — the input's
+     combinatorial measure, not the algorithm's cost. The class
+     enumeration walks it. P in the OUTPUT size, exponential in the
+     scenario's width — the same class as every convex-hull method.
+  2. The DD certification (the facet/ray dual step) is the LP
+     unlikability: the pivot path is polynomial per class under the
+     simplex's practical behavior, but the facet count it must emit
+     grows like the census ledger (129,096 at q8) — output-size
+     exponential again, not algorithmic.
+  3. The q12 census is bounded by rung-walk breadth, not by any
+     closed-form polynomial in log-space — the honest state: the
+     pipeline is output-sensitive polynomial, not P in the input
+     size.
+- **The verdict sentence**: the Bell polytope pipeline is a
+  polynomial-time CERTIFIER over a exponentially-sized output —
+  "P problem" in the sense that matters for the census work (no
+  heuristics, no numerical fallbacks, everything exact and
+  reproducible), not in the sense of poly(log) input-to-answer.
+  The distinction banked so the paper says it right.
+
+## The Index page: the classes addressable by name (2026-12-27)
+
+Patrick's trait-ladder ask: Iterator -> ExactSizeIterator done (the
+census knows the count) — can Index follow, addressing vertices by
+name? The answer, built and verified (examples/vertex_index.rs):
+
+- **The class's IPv6 name = its CIDR prefix list**: a class is a SET
+  of v-addresses, so its name is not one hextet but the mask's
+  maximal runs as start/prefix pairs. The run-list reconstructs the
+  mask bit-for-bit — uniqueness is STRUCTURAL, not hashed. Measured:
+  34 names, 34 distinct.
+- **The Machine newtype**: the checkpoint wrapper, len() = 34,
+  Index<usize> by position, Index<&VertexAddr> by name. The trait
+  ladder complete: iter, ExactSize, Index.
+- **The m-table verified live from the checkpoint, not memory**:
+  34/34 popcounts agree with the banked inventory. The known
+  instructions re-read through Index: c0 -> c9 = 22 bits (the
+  debugger's receipt), c2 -> c16 = 24 cells (the fork's receipt).
+- **The new invariant column — the run count**: the noble gas c15 is
+  the MOST aggregated subnet (5 runs: 0/12, 16/12, 32/12, 48/12,
+  64/192 — four aligned /12 blocks and one /192 mega-block), while
+  the gateway hub c16 is the most fragmented (46 runs). The
+  aggregation spectrum: c15 (5) <- the funnel's mouth is also the
+  prefix list's cleanest aggregate; c16 (46) <- the hub is sharded.
+  The next census column: the run count per class, all 34.
+- **The promotion path**: the types are example-grade now (the
+  breadcrumb); the core promotion (VertexAddr + Machine into maph
+  proper, const-generic over the width) rides the queue's
+  const-generic/Index pass.
