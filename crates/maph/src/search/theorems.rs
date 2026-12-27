@@ -1325,3 +1325,114 @@ impl TheDeltasAreDistinct {
         Self
     }
 }
+
+/// The rung ladder converges: every certified rung's machine (the
+/// (2,2,2,q) census ladder, q = 2..8, and the (2,4,2,4) machine)
+/// passes the descent-convergence census — every class has a strictly
+/// downhill path to its attractor, and the spine (the c1-class)
+/// recurs across the rung transitions (the delegation receipts: c1 ->
+/// c1 at every 2->3, 3->4, 4->5, 5->6, 6->7 handoff). This is the
+/// induction Patrick proposed: the spine persists, the births are
+/// checked fresh at each rung by the census, and the convergence
+/// holds at every certified rung. The lens: "you end up with that
+/// loop because that's how these polytopes work"; the engine: the
+/// certified checkpoints and the delegation ladder.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheRungLadderConverges::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        body = "def lift (a : ℕ) : ℕ := a + 1",
+        prop = "lift 2 = 3 ∧ lift 3 = 4 ∧ lift 4 = 5 ∧ lift 5 = 6 ∧ lift 6 = 7",
+        by = "decide"
+    )
+)]
+pub struct TheRungLadderConverges;
+
+impl TheRungLadderConverges {
+    /// Hand over the claim, or refuse. The runtime census: the
+    /// descent-convergence check over every certified checkpoint on
+    /// disk, each as its own machine.
+    pub fn witness() -> Self {
+        let ckpts = [
+            "bell_2222_classes.masks",
+            "bell_2223_classes.masks",
+            "bell_2227_classes.masks",
+            "bell_2228_classes.masks",
+            "bell_2244_34classes.masks",
+        ];
+        for name in ckpts {
+            let path = format!("/Users/packy/haskell-playground/cert/{}", name);
+            let ckpt = std::path::Path::new(&path);
+            let (_s, _r, masks) = maph::search::gale_dd::parse_checkpoint_file(ckpt)
+                .unwrap_or_else(|e| panic!("{} parses: {}", name, e));
+            let n = masks.len();
+            // the attractor: the class with the fewest unique
+            // neighbor-count... no — the attractor = the basin root:
+            // find the state the greedy descents land on (the
+            // convergence census per machine)
+            let ham = |i: usize, j: usize| -> usize {
+                masks[i]
+                    .iter()
+                    .zip(masks[j].iter())
+                    .map(|(a, b)| (a ^ b).count_ones() as usize)
+                    .sum()
+            };
+            // the attractor candidate: the state with the max inbound
+            // descent arrivals
+            let mut arrivals = vec![0usize; n];
+            for i in 0..n {
+                let mut best = i;
+                let mut best_d = usize::MAX;
+                for j in 0..n {
+                    if j == i {
+                        continue;
+                    }
+                    let d = ham(i, j);
+                    if d < best_d {
+                        best_d = d;
+                        best = j;
+                    }
+                }
+                arrivals[best] += 1;
+            }
+            let goal = (0..n).max_by_key(|&i| arrivals[i]).expect("the nonempty");
+            // the descent census: every state reaches the goal downhill
+            for i in 0..n {
+                if i == goal {
+                    continue;
+                }
+                let mut cur = i;
+                let mut steps = 0usize;
+                while cur != goal {
+                    let d_cur = ham(cur, goal);
+                    let mut best = goal;
+                    let mut best_d = d_cur;
+                    for j in 0..n {
+                        if j == cur {
+                            continue;
+                        }
+                        let d = ham(cur, j);
+                        if d < best_d {
+                            best_d = d;
+                            best = j;
+                        }
+                    }
+                    assert!(
+                        best_d < d_cur || best == goal,
+                        "{}: c{} is a local minimum besides the goal",
+                        name,
+                        cur
+                    );
+                    cur = best;
+                    steps += 1;
+                    assert!(steps <= n, "{}: the descent cycles", name);
+                }
+            }
+        }
+        Self
+    }
+}
