@@ -71,13 +71,18 @@ fn main() {
     let fibres_a = oa.pow(sa as u32); // the Alice strategies: the rows
     let fibres_b = ob.pow(sb as u32); // the Bob strategies: the columns
 
-    let cell = 14usize; // pixels per vertex cell
-    let pad = 64usize; // the label gutter
+    // the square panels: the answer layout (rows = 4q, cols = q) drawn
+    // into a square frame — the cells become tall rectangles, the data
+    // layout stays truthful, the canvas obeys the eye
     let board_rows = sa * oa * ob; // (a0, a1, b0)
     let board_cols = ob; // b1
-    let board = board_cols * cell + 2;
+    let side = 512usize; // the square panel's side
+    let cell_h = side / board_rows;
+    let cell_w = side / board_cols;
+    let pad = 64usize; // the label gutter
+    let board = side + 2;
     let width = pad + report.classes.len() * (board + pad);
-    let height = pad + board_rows * cell + 2 * pad;
+    let height = pad + side + 2 * pad;
     let mut rgb = vec![0u8; width * height * 3];
     for px in rgb.chunks_mut(3) {
         px.copy_from_slice(&VOID);
@@ -117,10 +122,10 @@ fn main() {
             let b1 = fb / ob;
             let row = (a0 * oa + a1) * ob + b0;
             let col = b1;
-            let cx0 = x0 + (col * cell) as i64 + 1;
-            let cy0 = y0 + (row * cell) as i64 + 1;
-            for dy in 0..(cell - 1) as i64 {
-                for dx in 0..(cell - 1) as i64 {
+            let cx0 = x0 + (col * cell_w) as i64 + 1;
+            let cy0 = y0 + (row * cell_h) as i64 + 1;
+            for dy in 0..(cell_h - 1) as i64 {
+                for dx in 0..(cell_w - 1) as i64 {
                     let border = dx == 0 || dy == 0;
                     let c = if lit {
                         if border { GRID } else { GOLD }
@@ -141,7 +146,7 @@ fn main() {
                 &mut rgb,
                 width,
                 x0 - 20,
-                y0 + (k * cell) as i64,
+                y0 + (k * cell_h) as i64,
                 &k.to_string(),
                 DIM,
             );
@@ -150,8 +155,8 @@ fn main() {
             draw_text(
                 &mut rgb,
                 width,
-                x0 + (k * cell) as i64,
-                y0 + n_rows as i64 * cell as i64 + 6,
+                x0 + (k * cell_w) as i64,
+                y0 + n_rows as i64 * cell_h as i64 + 6,
                 &k.to_string(),
                 DIM,
             );
