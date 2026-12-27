@@ -166,6 +166,10 @@ fn transform4d<const Q: usize>(f: &[Cyclo<Q>], q: usize, zeta: Cyclo<Q>) -> Vec<
 fn run_scenario<const Q: usize>() {
     let path = format!("/Users/packy/haskell-playground/scratch/ckpt_test_222{Q}.masks");
     let alt = format!("/Users/packy/haskell-playground/scratch/bell_222{Q}_recheck.masks");
+    if !std::path::Path::new(&path).exists() && !std::path::Path::new(&alt).exists() {
+        eprintln!("skipped (2,2,2,{Q}): no banked checkpoint on this machine");
+        return;
+    }
     let (scenario, rays) = if std::path::Path::new(&path).exists() {
         parse_checkpoint(&path)
     } else {

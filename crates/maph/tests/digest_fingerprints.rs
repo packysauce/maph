@@ -95,14 +95,19 @@ fn the_tower_catalogue_emits() {
         emit_scenario(&mut scenarios, &rows, 2, 2, 2, 2, &rays);
     }
 
-    // q = 3, 4, 8: the banked checkpoints
+    // q = 3, 4, 8: the banked checkpoints (machine-local scratch;
+    // absent off the authoring machine — the probe skips, the
+    // laws.rs convention)
     for q in [3usize, 4, 8] {
         let path = format!("/Users/packy/haskell-playground/scratch/ckpt_test_222{q}.masks");
         let alt = format!("/Users/packy/haskell-playground/scratch/bell_222{q}_recheck.masks");
         let (scenario, rays) = if std::path::Path::new(&path).exists() {
             parse_checkpoint(&path)
-        } else {
+        } else if std::path::Path::new(&alt).exists() {
             parse_checkpoint(&alt)
+        } else {
+            eprintln!("skipped q={q}: no banked checkpoint on this machine");
+            continue;
         };
         assert_eq!(scenario, vec![2, 2, 2, q], "the header is the authority");
         let rows = Rows::of_scenario(2, 2, 2, q).expect("the scenario certifies");
