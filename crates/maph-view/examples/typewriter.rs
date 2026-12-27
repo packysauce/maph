@@ -141,4 +141,78 @@ fn main() {
     }
     println!("the delta per fb-row: {:?}", row_counts);
     println!("the delta per fa-col: {:?}", col_counts);
+    // the de Bruijn trick: the tap-edit T_S(m) = m XOR (shift(m) AND S)
+    // is the LFSR update — the shift moves the tape, the XOR feeds back,
+    // S is the tap mask. Recover S from the c17/c18 delta (S = the
+    // delta's own support, since D(c18) covers it), then T_S's action
+    // on ALL 34 certified masks: the register's state cycle.
+    println!();
+    println!("== the LFSR action: T_S on the catalog ==");
+    let to_grid = |m: &[u64]| -> [[u8; 16]; 16] {
+        let mut g = [[0u8; 16]; 16];
+        for fa in 0..16usize {
+            for fb in 0..16usize {
+                g[fa][fb] = at(m, fa, fb) as u8;
+            }
+        }
+        g
+    };
+    let from_grid = |g: &[[u8; 16]; 16]| -> Vec<u64> {
+        let mut m = vec![0u64; 4];
+        for fa in 0..16usize {
+            for fb in 0..16usize {
+                if g[fa][fb] == 1 {
+                    let v = fa * 16 + fb;
+                    m[v / 64] |= 1u64 << (v % 64);
+                }
+            }
+        }
+        m
+    };
+    let c17g = to_grid(&masks[17]);
+    let c18g = to_grid(&masks[18]);
+    // T_S: per cell, m' = m XOR (D(m) AND S) where D = the fa-shift
+    // derivative and S = the delta support
+    let tap = |g: &[[u8; 16]; 16]| -> [[u8; 16]; 16] {
+        let mut out = [[0u8; 16]; 16];
+        for fa in 0..16usize {
+            for fb in 0..16usize {
+                let shifted = g[(fa + 15) % 16][fb];
+                let d = g[fa][fb] ^ shifted;
+                // S: the delta support (the c17/c18 differing cells)
+                let s = c17g[fa][fb] ^ c18g[fa][fb];
+                out[fa][fb] = g[fa][fb] ^ (d & s);
+            }
+        }
+        out
+    };
+    let t18 = from_grid(&tap(&c18g));
+    let ham = |a: &[u64], b: &[u64]| -> usize {
+        a.iter()
+            .zip(b.iter())
+            .map(|(x, y)| (x ^ y).count_ones() as usize)
+            .sum()
+    };
+    println!(
+        "T_S(c18) vs c17: hamming {} (0 = the typewriter writes exactly)",
+        ham(&t18, &masks[17])
+    );
+    // the action table: T_S applied to every class mask, the nearest
+    // class to each result
+    println!("T_S's action on the catalog:");
+    for ci in 0..n_classes {
+        let g = to_grid(&masks[ci]);
+        let t = from_grid(&tap(&g));
+        let mut best = (999usize, 999usize);
+        for cj in 0..n_classes {
+            let d = ham(&t, &masks[cj]);
+            if d < best.0 {
+                best = (d, cj);
+            }
+        }
+        println!(
+            "  T_S(c{}) -> nearest c{} at distance {}",
+            ci, best.1, best.0
+        );
+    }
 }
