@@ -148,7 +148,19 @@
       <div class="fine">ring capacity: <b>3</b> at the origin · <b>12</b> interior · <b>6</b> at the q/2 boundary ring (the circle's antipodes collapse).</div>
     </div>
 
-    <div class="card note">
+        <div class="card">
+      <div class="chdr">THE CLOCK — TIME-ACCESS MEMORY</div>
+      <div class="fine" id="clkPhase" style="margin-bottom:6px"></div>
+      <canvas id="clkCanvas" width="256" height="64" style="width:100%;height:64px;border:1px solid var(--line);border-radius:6px;background:#04070e"></canvas>
+      <div class="fine" id="clkData" style="margin-top:6px;min-height:52px"></div>
+      <div class="rowbtns" style="margin-top:8px">
+        <button class="btn" id="clkBtn">&⟳; clock</button>
+        <span class="chk" id="clkCount">phase 0/2</span>
+      </div>
+      <div class="fine" style="margin-top:6px">the rising edge loads the tape (the address string &rarr; the matrix, the Morton de-interleave); the falling edge crunches (transform4d, the butterflies' phases = the opcodes); the extract reads the values back out (the lit modes as addresses). The log is the bus between the stages.</div>
+    </div>
+
+<div class="card note">
       <div class="chdr">THE MATH THIS TOY IS</div>
       <p><b class="c-gold">Facet law.</b> A facet's functional vanishes exactly on its tight vertex set. The descending plane is that functional: wherever <i>plane = 0</i>, the lit vertices are the certified mask — each ping is the law firing, and the circles it locks in are the facet traced on the torus surface.</p>
       <p><b class="c-cyan">Moment map.</b> The descent is the tropical / moment-map reading: from the top the sweep draws concentric circles; from the side, neighboring circle orbits — the cyclic coordinates of (Z/2)² × (Z/q)².</p>
@@ -767,5 +779,79 @@ window.__donut = {
     };
     render();
   })();
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  if (typeof MACHINE === 'undefined') return;
+  var phase = 0; // 0 = the rising (the tape), 1 = the falling (the crunch), 2 = the extract
+  var names = [
+    'the rising edge: the tape loaded — the address string as the (fa, fb) matrix',
+    'the falling edge: the crunch — transform4d, the butterflies execute their phase-opcodes',
+    'the extract: the values out — the lit modes read back as addresses'
+  ];
+  var pc = 0; // the debugger's current class (mirrored lazily)
+  function draw(){
+    var st = MACHINE.states[pc];
+    var cv = $('clkCanvas'), cx = cv.getContext('2d');
+    cx.fillStyle = '#04070e';
+    cx.fillRect(0, 0, cv.width, cv.height);
+    $('clkPhase').innerHTML = '<b style="color:var(--gold)">c' + pc + '</b> ' + names[phase];
+    if (phase === 0) {
+      // the rising: the mask as the 16x16 matrix (the de-interleaved addresses)
+      var bits = [];
+      var hex = st.mask;
+      for (var w = 0; w < hex.length; w += 16) {
+        var word = BigInt('0x' + hex.slice(w, w + 16));
+        for (var b = 0; b < 64; b++) bits.push(Number((word >> BigInt(b)) & 1n));
+      }
+      var cell = cv.width / 16;
+      for (var v = 0; v < 256; v++) {
+        if (!bits[v]) continue;
+        var fa = Math.floor(v / 16), fb = v % 16;
+        cx.fillStyle = '#ffd479';
+        cx.fillRect(fb * cell, fa * cell, cell - 1, cell - 1);
+      }
+      $('clkData').innerHTML = 'the mask: ' + st.m + ' vertices tight (plane = 0) — the positions ARE the data';
+    } else if (phase === 1) {
+      // the falling: the spectrum as the energy bars at the mode indices
+      var modes = st.modes;
+      var maxe = 1;
+      for (var k = 0; k < modes.length; k++) maxe = Math.max(maxe, modes[k][5]);
+      for (var k2 = 0; k2 < modes.length; k2++) {
+        var mi = modes[k2][0], e = modes[k2][5];
+        var x = mi / 256 * cv.width;
+        var hgt = e / maxe * (cv.height - 4);
+        cx.fillStyle = '#62e3ff';
+        cx.fillRect(x, cv.height - hgt, Math.max(2, cv.width / 256), hgt);
+      }
+      $('clkData').innerHTML = 'the spectrum: ' + modes.length +
+        ' lit modes — the energies at the frequency indices; the phases executed the crunch';
+    } else {
+      // the extract: the modes as addresses
+      var list = st.modes.slice(0, 8).map(function(md) {
+        return 'v' + md[0] + ' = [a0:' + md[1] + ' a1:' + md[2] + ' b0:' + md[3] + ' b1:' + md[4] + '] e=' + md[5];
+      }).join('<br>');
+      $('clkData').innerHTML = 'the lit modes as addresses:<br>' + list +
+        (st.modes.length > 8 ? '<br>… ' + (st.modes.length - 8) + ' more' : '');
+    }
+    $('clkCount').textContent = 'phase ' + phase + '/2';
+  }
+  $('clkBtn').onclick = function(){
+    phase = (phase + 1) % 3;
+    draw();
+  };
+  // mirror the debugger's pc: the poll (the cheap way, the shared DOM)
+  setInterval(function(){
+    var el = document.getElementById('dbgState');
+    if (!el) return;
+    var mm = el.textContent.match(/c(\d+)/);
+    if (mm) {
+      var p = parseInt(mm[1], 10);
+      if (p !== pc) { pc = p; draw(); }
+    }
+  }, 300);
+  draw();
+})();
 </script>
 </body>

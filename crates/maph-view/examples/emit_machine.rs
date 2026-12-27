@@ -82,13 +82,22 @@ fn main() {
         }
         let levels: std::collections::BTreeSet<i128> = norms.iter().cloned().collect();
         let levels_js: Vec<String> = levels.iter().map(|n| n.to_string()).collect();
+        // the lit modes: the clock's falling edge — the transform4d's
+        // nonzero spectrum positions, the [index, a0, a1, b0, b1, r2]
+        // tuples (the extract's address form)
+        let lit_js = match ob {
+            2 => lit_js::<2>(ray),
+            4 => lit_js::<4>(ray),
+            _ => "[]".to_string(),
+        };
         out.push_str(&format!(
-            "    {{ id: {}, m: {}, prim: {}, levels: [{}], mask: \"{}\" }},\n",
+            "    {{ id: {}, m: {}, prim: {}, levels: [{}], mask: \"{}\", modes: {} }},\n",
             ci,
             m,
             if all_primitive { "true" } else { "false" },
             levels_js.join(","),
-            hex.join("")
+            hex.join(""),
+            lit_js
         ));
     }
     out.push_str("  ],\n");
@@ -132,4 +141,53 @@ fn main() {
     let path = "/Users/packy/src/maph.worktrees/pivot-isa/playground/visual/donut_pc_data.js";
     std::fs::write(path, out).expect("the data writes");
     println!("wrote {path}: {} states, {} edges", masks.len(), n_edges);
+}
+
+/// The state's lit modes: the transform4d's nonzero positions — the
+/// clock's falling edge, the spectrum in the address form.
+fn lit_js<const Q: usize>(ray: &[i128]) -> String {
+    use maph::number::frac::Frac;
+    use maph::search::cyclo::{Cyclo, transform4d};
+    let (sa, oa, sb, ob) = (2usize, 4usize, 2usize, Q);
+    let verts = maph::search::facets::behaviours(sa, oa, sb, ob);
+    let n = 4 * Q * Q;
+    // the dot: the ray against each behaviour vertex (the i128
+    // integer dot — the transform4d's input is the Cyclo values from
+    // the dot's coefficients)
+    let mut fs: Vec<Cyclo<Q>> = Vec::with_capacity(n);
+    for vert in &verts {
+        let mut acc = 0i128;
+        for (r, x) in ray.iter().zip(vert.iter()) {
+            acc += r * (*x as i128);
+        }
+        fs.push(Cyclo::<Q>::from_frac(Frac::new(acc, 1)));
+    }
+    let fwd = transform4d(&fs, Cyclo::<Q>::root());
+    let mut out = Vec::new();
+    for (mi, e) in fwd.iter().enumerate() {
+        let c = &e.coeffs;
+        let mlen = c.len();
+        let mut e2 = 0f64;
+        let mut nonzero = false;
+        for i in 0..mlen {
+            let av = c[i].numerator();
+            if av != 0 {
+                nonzero = true;
+            }
+            let bv = c[(mlen - i) % mlen].numerator();
+            e2 += (av * av + bv * bv) as f64;
+        }
+        if !nonzero {
+            continue;
+        }
+        let a0 = (mi / (Q * Q)) % 2;
+        let a1 = (mi / (Q * Q)) / 2;
+        let b0 = mi % Q;
+        let b1 = (mi / Q) % Q;
+        out.push(format!(
+            "[{}, {}, {}, {}, {}, {}]",
+            mi, a0, a1, b0, b1, e2 as i64
+        ));
+    }
+    format!("[{}]", out.join(","))
 }
