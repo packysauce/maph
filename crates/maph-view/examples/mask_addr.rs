@@ -101,6 +101,50 @@ fn main() {
         }
         let mask = &perm_mask;
         let rs = runs(mask, total);
+        // the route table: each run decomposed into its ALIGNED CIDR
+        // blocks (the greedy a router uses for aggregation) and each
+        // address printed as the dotted-quad of its answer digits
+        // a0.a1.b0.b1 — the bits visible, the /N the true prefix
+        let abits = (total as f64).log2().ceil() as u32;
+        let decompose = |s: usize, l: usize| -> Vec<(usize, u32)> {
+            let mut out = Vec::new();
+            let (mut a, mut n) = (s, l);
+            while n > 0 {
+                let tz = a.trailing_zeros();
+                let room = 63 - (n as u64).leading_zeros(); // floor(log2 n)
+                let k = tz.min(room).min(abits);
+                out.push((a, abits - k));
+                a += 1usize << k;
+                n -= 1usize << k;
+            }
+            out
+        };
+        let quad = |addr: usize| -> String {
+            let a0 = (addr >> (abits - 1)) & 1;
+            let a1 = (addr >> (abits - 2)) & 1;
+            let rest = abits - 2;
+            let half = rest / 2;
+            let b0 = (addr >> half) & ((1usize << half) - 1);
+            let b1 = addr & ((1usize << half) - 1);
+            format!("{}.{}.{}.{}", a0, a1, b0, b1)
+        };
+        let mut routes: Vec<(String, u32, usize)> = Vec::new();
+        for &(s, l) in &rs {
+            for (a, p) in decompose(s, l) {
+                routes.push((quad(a), p, 1usize << (abits - p)));
+            }
+        }
+        let cover: usize = routes.iter().map(|r| r.2).sum();
+        println!(
+            "== class {} (m = {}) route table: {} routes covering {} vertices ==",
+            class.id,
+            class.m,
+            routes.len(),
+            cover
+        );
+        for (addr, p, n) in &routes {
+            println!("  {addr}/{}   ({} addrs)", p, n);
+        }
         let blocks: Vec<String> = rs.iter().map(|(s, l)| cidr(*s, *l)).collect();
         let blocks: Vec<String> = rs.iter().map(|(s, l)| cidr(*s, *l)).collect();
         println!(
