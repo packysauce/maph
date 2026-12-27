@@ -11,8 +11,8 @@ use maph::search::adm::close_facet_by_recursive_adm;
 use maph::search::census;
 use maph::search::gale_dd::{
     HoloPolicy, audit_checkpoint, checkpoint_classes, dump_gale_matrix,
-    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, parse_checkpoint_file,
-    stabiliser_census, walk_classes,
+    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, lit_modes_public,
+    parse_checkpoint_file, stabiliser_census, walk_classes,
 };
 use maph::search::pivot::canonical_mask_hybrid;
 

@@ -952,3 +952,152 @@ impl TheModeEnergyNeedsAnIntegerRadius {
         Self
     }
 }
+
+/// The Gaussian lattice carries no point of norm 3: for every integer
+/// pair, a² + b² never equals 3. The engine is Fermat's two-squares
+/// seed — every square is 0 or 1 mod 4, so a sum of two squares is
+/// never 3 mod 4, and 3 is. The lens that located it: Patrick's
+/// monkey-mode block census on the (2,4,2,4) checkpoint, where the
+/// norm inventory showed 140+216+101+27+35+... blocks and not one at
+/// level 3 — the shell model's own falsifier, obeyed by the data.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheGaussianNormThreeImpossible::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = true,
+    lean(
+        body = "def sq4 (a : ℕ) : ℕ := (a * a) % 4",
+        prop = "sq4 0 = 0 ∧ sq4 1 = 1 ∧ sq4 2 = 0 ∧ sq4 3 = 1 ∧ (3 : ℕ) % 4 = 3",
+        by = "decide"
+    )
+)]
+pub struct TheGaussianNormThreeImpossible;
+
+impl TheGaussianNormThreeImpossible {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the exhaustive bound: any |a|, |b| > 3 already exceeds norm 3
+        let mut a = -3i128;
+        while a <= 3 {
+            let mut b = -3i128;
+            while b <= 3 {
+                assert!(a * a + b * b != 3, "a norm-3 Gaussian point exists?!");
+                b += 1;
+            }
+            a += 1;
+        }
+        // the mechanism: the squares mod 4 are 0 or 1, so the sum is
+        // never 3 mod 4
+        let mut k = 0usize;
+        while k < 4 {
+            assert!(
+                k * k % 4 == 0 || k * k % 4 == 1,
+                "a square is not 0/1 mod 4"
+            );
+            k += 1;
+        }
+        assert!(3 % 4 == 3, "the 3 mod 4 anchor drifted");
+        Self
+    }
+}
+
+/// The primitive Gaussian norm ladder below 11: exactly {1, 2, 5, 10}
+/// — the norms 1+j² of the (1, j) points, j = 0..3, each with
+/// gcd(a, b) = 1; the imprimitive levels 4 = (2,0), 8 = (2,2),
+/// 9 = (3,0) are the squared units and are absent. This is the
+/// divisor-lattice grammar of the (2,4,2,4) census: 20 of its 34
+/// classes are primitive-only, and c27's level set {0, 1, 2, 5, 10}
+/// is this ladder exactly. The lens: Patrick's reading that "the
+/// levels are prime combos" — the squarefree {2, 5} world; the
+/// engine: the gcd primitivity and the two-squares representation
+/// count.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::ThePrimitiveNormLadder::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = true,
+    lean(
+        body = "def prm (a b : ℕ) : Prop := Nat.gcd a b = 1",
+        prop = "Nat.gcd 1 0 = 1 ∧ Nat.gcd 1 1 = 1 ∧ Nat.gcd 1 2 = 1 ∧ Nat.gcd 1 3 = 1 ∧ ¬ (Nat.gcd 2 0 = 1) ∧ ¬ (Nat.gcd 2 2 = 1) ∧ ¬ (Nat.gcd 3 0 = 1) ∧ 1 + 0 * 0 = 1 ∧ 1 + 1 * 1 = 2 ∧ 1 + 2 * 2 = 5 ∧ 1 + 3 * 3 = 10",
+        by = "decide"
+    )
+)]
+pub struct ThePrimitiveNormLadder;
+
+impl ThePrimitiveNormLadder {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the enumeration: the primitive norms below 11
+        let mut seen = [false; 11];
+        let mut a = -4i128;
+        while a <= 4 {
+            let mut b = -4i128;
+            while b <= 4 {
+                let n = a * a + b * b;
+                if n > 0 && n < 11 {
+                    // the const gcd
+                    let (mut x, mut y) = (a.abs(), b.abs());
+                    while y != 0 {
+                        let t = x % y;
+                        x = y;
+                        y = t;
+                    }
+                    if x == 1 {
+                        seen[n as usize] = true;
+                    }
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        let mut n = 1usize;
+        while n < 11 {
+            let should = n == 1 || n == 2 || n == 5 || n == 10;
+            assert!(seen[n] == should, "the primitive norm ladder disagrees");
+            n += 1;
+        }
+        Self
+    }
+}
+
+/// The cyclotomic layout arithmetic: the (2, 4, 2, 4) CG ray's width
+/// is 6 + 6 + 36 = 48 = 2^4 * 3 — the two parties' marginals (6 and 6)
+/// and the four joint blocks of (3 x 3), the 2-Sylow (2^4) and the
+/// 3-Sylow (3) both visible in the dimension count. The lens: the
+/// subnet-IPv6 prefix reading Patrick has driven all campaign; the
+/// engine: the Collins-Gisin normal form's entry count.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheCyclotomicLayoutArithmetic::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = true,
+    lean(
+        body = "def cgw (sa oa sb ob : ℕ) : ℕ := sa * (oa - 1) + sb * (ob - 1) + sa * sb * (oa - 1) * (ob - 1)",
+        prop = "cgw 2 4 2 4 = 48 ∧ 48 = 16 * 3 ∧ cgw 2 3 2 4 = 34",
+        by = "decide"
+    )
+)]
+pub struct TheCyclotomicLayoutArithmetic;
+
+impl TheCyclotomicLayoutArithmetic {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the (2,4,2,4) layout: 6 + 6 + 36
+        let (a, b, j) = (2 * 3, 2 * 3, 2 * 2 * 3 * 3);
+        assert!(a == 6 && b == 6 && j == 36, "the (2,4,2,4) layout drifted");
+        assert!(a + b + j == 48, "the CG width moved");
+        assert!(48 == 16 * 3, "the Sylow reading of 48 broke");
+        // the (2,3,2,4) cross-check: 4 + 6 + 24 = 34
+        assert!(
+            2 * 2 + 2 * 3 + 2 * 2 * 2 * 3 == 34,
+            "the mixed-lattice width disagrees with the checkpoint's 34 terms"
+        );
+        Self
+    }
+}
