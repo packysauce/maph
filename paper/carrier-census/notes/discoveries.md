@@ -731,3 +731,32 @@ The honest boundaries: no populations, no selection, no
 recombination; the phenotype = the class geometry (the
 mask-to-ray map); the machine's evolution is a certified walk, not a
 population process.
+
+## The walk-free shape question (2026-12-27, Patrick's)
+
+"Can we generate the shape without the O(big) vertex walk, if we
+only need the relationships?" The honest split:
+
+- **Walk-free today**: the class count (the birth law's accumulator,
+  17 at q12), the conserved structure (the delegation ladder), the
+  reserved pair (the cyclotomic arithmetic), the growth law. The
+  census-as-oracle (P6) IS the walk-free part standing.
+- **The walk's unique product**: the class identities (the masks,
+  the deltas, the funnel, the tiers). The honest scar: the rung-12
+  exact strikes came back 0/48 — the naive arithmetic
+  ray-generation missed every class. The newborns' identities were
+  "the geometry's gift."
+- **The lane that exists**: the separable transform over the field
+  arithmetic (ModP, the q16_radius5 machinery) computes any known
+  class's full exact spectrum in seconds — "the walk is the cost;
+  everything after it is seconds."
+- **Spike 009 design — the arithmetic proposes, the geometry
+  disposes**: enumerate the candidate value-functions from the
+  constrained mode lattice (the subfield confinement, the integer
+  radii, the axial support — plus the J-block cross-term modes the
+  0/48 misses suggest the constraint set lacks), certify each
+  candidate with the tight-set convexity check (Face::certify). The
+  DD's find-step replaced by a propose-and-verify loop; the cost
+  model: the candidate-lattice size vs the vertex count. The 0/48
+  says the naive candidate set was wrong, not that the lane is
+  closed.
