@@ -124,3 +124,27 @@ Sedenions."
   Next session's first move: feed the FFFT the quater-imaginary
   phases and check the overlap 23-for-23 against the certified
   transform4d.
+
+## The FFFT's honest ceiling, measured (2026-12-27)
+
+The phase-only machine's promise checked against the certified data:
+the 2-phase sign-machine over the 34 states scored recall 37.4%
+precision 37.3% — not a usable pre-filter, and the total misses
+(c1, c5: zero candidates where the exact transform has 25 and 20 lit
+modes) are worse than noise. The boundary, named:
+
+- The machine's inputs are real integers: a real value carries exactly
+  two phases (the sign). The 23-for-23 was unreachable by design —
+  the magnitude information that determines the output phases is not
+  in the input phases.
+- The quater-imaginary encoding is the right instinct for the OUTPUT
+  side (the cyclotomic coefficients are genuinely complex), not the
+  input side.
+- Where the FFFT earns its keep: complex-valued machines, inputs
+  whose phases carry real information. On real-valued machines the
+  exact transform4d already exists and is exact; the cheap version
+  has nothing to pre-filter that it can see.
+- The phase information's price is the magnitudes; the magnitudes
+  require the multiplications. "The multiplications are gone" is true
+  only for the phase-carrier, and the phase-carrier alone is a 37%
+  instrument on real data.
