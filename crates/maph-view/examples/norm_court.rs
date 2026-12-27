@@ -136,6 +136,63 @@ fn main() {
             println!("  c{}: PRIMITIVE-ONLY", ci);
         }
     }
+    // c27's block detail: the actual (a, b) Gaussian points — the
+    // divisor-lattice reading says the levels {0, 1, 2, 5, 10} are the
+    // (1, -j) family: 1 + j^2 for j = 0..3
+    println!();
+    println!("== c27's blocks: the (a, b) points ==");
+    {
+        let ray = &rays[27];
+        let mut base = 0usize;
+        let mut pts: Vec<(String, i128, i128)> = Vec::new();
+        for side in ["A", "B"] {
+            for s in 0..sa {
+                let a = -ray[base + 1];
+                let b = ray[base] - ray[base + 2];
+                pts.push((format!("{}{}", side, s), a, b));
+                base += 3;
+            }
+        }
+        for j in 0..(sa * sb) {
+            for r in 0..(oa - 1) {
+                let a = -ray[base + 1];
+                let b = ray[base] - ray[base + 2];
+                pts.push((format!("J{}r{}", j, r), a, b));
+                base += ob - 1;
+            }
+        }
+        for (slot, a, b) in &pts {
+            let n = a * a + b * b;
+            if n > 0 {
+                println!(
+                    "  {:>4}: ({}, {}) norm {}{}",
+                    slot,
+                    a,
+                    b,
+                    n,
+                    if {
+                        let g = {
+                            let (mut x, mut y) = (a.abs(), b.abs());
+                            while y != 0 {
+                                let t = x % y;
+                                x = y;
+                                y = t;
+                            }
+                            x
+                        };
+                        g == 1
+                    } {
+                        ""
+                    } else {
+                        " IMPRIMITIVE"
+                    }
+                );
+            }
+        }
+        let nonzero = pts.iter().filter(|(_, a, b)| a * a + b * b > 0).count();
+        let silent = pts.len() - nonzero;
+        println!("  ({} nonzero blocks, {} silent)", nonzero, silent);
+    }
     // the per-class signature: the norm multiset sorted
     println!();
     println!("== the per-class norm signatures ==");
