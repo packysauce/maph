@@ -504,3 +504,32 @@ genre. The cute part that is NOT a coincidence: both systems are
 small alphabets over a 4-base code with degenerate readings and a
 start/stop structure — the vocabulary census measures the
 degeneracy, and the funnel measures the reading's direction.
+
+## Spike 007 — the gene map: the synthetic-lethality screen (2026-12-27)
+
+Patrick: "how we established what genes do what" — and the
+correction that shaped the spike: "that's literally what we do with
+the rays" — the double description IS the knockout instrument (each
+ray a wall, the classes what survives the cuts). Spike 007 runs the
+knockout logic at the gene level: the CG lift's 49 columns, each
+vertex's row sparse (1-2 nonzeros), each class's ray expressing the
+genes it needs (gene_map.rs):
+
+- **The single knockouts: 49/49 zero-collapse.** No single gene
+  decides any class pair — every pair of class rays differs in >= 2
+  columns. The machine is maximally redundant at the single level:
+  genetic robustness, measured.
+- **The synthetic-lethality screen: exactly 2 lethal pairs of 1176** —
+  genes {5, 12} and {20, 22}, each collapsing exactly one class pair:
+  {5,12} holds c11 and c16 apart; {20,22} holds c10 and c13 apart.
+  The near-twin classes are held apart by exactly these gene pairs —
+  the machine's minimal distinguishing code, found by the knockout
+  method, not by inspection.
+- **The gene profiles**: the a-block genes drive 40 vertices each;
+  the expressions span 8-27 classes in 3-4 distinct values each —
+  the genes are broadly expressed, the class identity lives in the
+  value COMBINATIONS, not in any gene's presence.
+- **The open face**: the triple knockouts (the triple-lethal
+  census), the gene-map render (the 49 columns x the vertex sets as
+  the wiring diagram), and the same screen on the (2,3,2,4)
+  humdinger.
