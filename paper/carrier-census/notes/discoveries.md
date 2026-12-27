@@ -613,3 +613,38 @@ machine and measure the intermediate's spectrum against the
 separated cells — does the pile-up zone carry class-relevant
 structure (a nascent-class signal) or is it pure carry noise? One
 bounded run off the checkpoint.
+
+## Spike 008 run — the half-stride census results (2026-12-27)
+
+The pile-up zone is NOT pure carry noise — and it does not spawn new
+classes. The findings (half_stride.rs, the 33 funnel-adjacent pairs):
+
+- **The design flaw, confessed**: the nascent-class test as written
+  (the intermediate nearer a class than both parents) could never
+  fire — the parents ARE classes at d0 from themselves. The honest
+  replacement signal: the even/odd distance SPLIT.
+- **The split is the structure**: the disagreement between adjacent
+  classes concentrates non-uniformly across the even/odd v positions
+  (= the b0 low bit!). c15-c16 splits 58 even / 24 odd (2.4:1);
+  **c2-c6 splits 0 even / 8 odd — the pair differs ONLY in the
+  b0-low-bit half**, and the even/odd intermediate of c2 and c6
+  EQUALS c6 exactly: the half-stride intermediate is an EXISTING
+  class. The in-progress protein was already detached — the
+  half-stride degeneracy is real: some class pairs live entirely in
+  one half of the stride.
+- **The intermediates land in the class-like band**: the run counts
+  25-56 against the machine's 5-49 — the pile-up zone is
+  shape-compatible with classes even when it is not one. The mean
+  even/odd deviation is ~0 (-0.02) with pair-specific excursions
+  (|dev| up to 16) — the structure is per-pair, not a global bias.
+- **The AND overlap (the reach-in zone): 2254 vs the independence
+  expectation 1293 — 74% above**. Honestly flagged: the funnel
+  ordering makes adjacency = similarity, so part of the excess is
+  the ordering's construction; the control (the same census on a
+  shuffled ordering) is the follow-up.
+- **The verdict**: the half-stride structure EXISTS — the machine's
+  distinctions are b0-bit-localized for some pairs, and the
+  intermediate cells can equal existing classes (the c2-c6
+  degeneracy) — but the pile-up zone does not spawn new classes.
+  The seam carries real, localized structure: the
+  "in-progress protein" sometimes IS a folded one.
