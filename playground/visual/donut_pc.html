@@ -99,6 +99,7 @@
       <div class="rowbtns" style="margin-top:8px">
         <button class="btn" id="dbgBack">&larr; back</button>
         <button class="btn" id="dbgRst">reset to c0</button>
+        <button class="btn gold" id="dbgJ27">jump to c27</button>
         <span class="chk" id="dbgTrail"></span>
       </div>
       <div class="fine" id="dbgInstr" style="margin-top:6px"></div>
@@ -754,6 +755,14 @@ window.__donut = {
     $('dbgRst').onclick = function(){
       DB = { pc: 0, history: [0] };
       $('dbgInstr').textContent = '';
+      render();
+    };
+    $('dbgJ27').onclick = function(){
+      DB.history.push(27);
+      DB.pc = 27;
+      $('dbgInstr').innerHTML = 'the oddball: the {2, 5}-world class — its norm levels ' +
+        '{0, 1, 2, 5, 10} are the squarefree prime combos, the 5 carried by the ' +
+        'single block B1 = (1 + 2i), the split Gaussian prime above 5';
       render();
     };
     render();
