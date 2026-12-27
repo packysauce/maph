@@ -57,6 +57,8 @@ fn main() {
     let ckpt =
         std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
     let (_scenario, _rays, masks) = parse_checkpoint_file(ckpt).expect("the checkpoint");
+    let n_strat = 16usize; // the strategies per side: oa^sa = 4^2 = 16 = 2^4
+    let total = n_strat * n_strat;
     // the catalog rows: (class index, popcount), sorted densest first
     let mut rows: Vec<(usize, usize)> = masks
         .iter()
@@ -67,7 +69,7 @@ fn main() {
     let cell = 10usize;
     let per_row = 6usize;
     let pad = 30usize;
-    let board = 16 * cell + 1;
+    let board = n_strat * cell + 1;
     let cols = per_row.min(rows.len());
     let n_rows = (rows.len() + per_row - 1) / per_row;
     let width = pad + cols * (board + pad);
@@ -99,9 +101,10 @@ fn main() {
                 rgb[i..i + 3].copy_from_slice(&OFF);
             }
         }
-        // the cells: the checkpoint's own vertex order, v = fa * 16 + fb
+        // the cells: the vertex order v = fa * n_strat + fb
         let mask = &masks[ci];
-        for v in 0..256 {
+        let words = (total + 63) / 64;
+        for v in 0..total {
             let lit = mask
                 .get(v / 64)
                 .map(|w| (w >> (v % 64)) & 1 == 1)
@@ -109,13 +112,29 @@ fn main() {
             if !lit {
                 continue;
             }
-            let fa = v / 16;
-            let fb = v % 16;
+            let fa = v / n_strat;
+            let fb = v % n_strat;
             for dy in 1..cell {
                 for dx in 1..cell {
                     let px = x0 as i64 + (fa * cell) as i64 + dx as i64;
                     let py = yb + (fb * cell) as i64 + dy as i64;
                     put(px, py, GOLD, &mut rgb);
+                }
+            }
+        }
+        // the 2-Sylow frame: the strategy = (Z/4)^2, its two 2-bit
+        // answer digits are the 4x4 blocks — the block boundaries drawn
+        for k in (0..16).step_by(4) {
+            for t in 0..(16 * cell) {
+                let gx = x0 as usize + k * cell;
+                let gy = yb as usize + t;
+                let i = (gy * width + gx) * 3;
+                if i + 3 <= rgb.len() {
+                    rgb[i..i + 3].copy_from_slice(&[0x2c, 0x42, 0x6b]);
+                }
+                let i2 = ((yb as usize + k * cell) * width + x0 as usize + t) * 3;
+                if i2 + 3 <= rgb.len() {
+                    rgb[i2..i2 + 3].copy_from_slice(&[0x2c, 0x42, 0x6b]);
                 }
             }
         }
