@@ -130,7 +130,24 @@
       <div class="fine">ring capacity: <b>3</b> at the origin · <b>12</b> interior · <b>6</b> at the q/2 boundary ring (the circle's antipodes collapse).</div>
     </div>
 
-    <div class="card note">
+        <div class="card">
+      <div class="chdr">ISA DEBUGGER — THE (2,4,2,4) MACHINE</div>
+      <div class="fine" id="dbgState" style="margin-bottom:6px"></div>
+      <canvas id="dbgMask" width="192" height="192" style="width:96px;height:96px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;float:left;margin:0 10px 6px 0"></canvas>
+      <div class="fine" id="dbgNorms" style="min-height:40px"></div>
+      <div style="clear:both"></div>
+      <div class="chdr" style="margin-top:8px">THE PROGRAM COUNTER'S EDGES</div>
+      <div id="dbgEdges"></div>
+      <div class="rowbtns" style="margin-top:8px">
+        <button class="btn" id="dbgBack">&larr; back</button>
+        <button class="btn" id="dbgRst">reset to c0</button>
+        <span class="chk" id="dbgTrail"></span>
+      </div>
+      <div class="fine" id="dbgInstr" style="margin-top:6px"></div>
+      <div class="fine" style="margin-top:6px">the ISA: the state = the 256-bit mask, the instruction = the delta (the moved bits, the gated derivative's edge), the execution = the XOR. The edges are the certified pair census; the step is exact.</div>
+    </div>
+
+<div class="card note">
       <div class="chdr">THE MATH THIS TOY IS</div>
       <p><b class="c-gold">Facet law.</b> A facet's functional vanishes exactly on its tight vertex set. The descending plane is that functional: wherever <i>plane = 0</i>, the lit vertices are the certified mask — each ping is the law firing, and the circles it locks in are the facet traced on the torus surface.</p>
       <p><b class="c-cyan">Moment map.</b> The descent is the tropical / moment-map reading: from the top the sweep draws concentric circles; from the side, neighboring circle orbits — the cyclic coordinates of (Z/2)² × (Z/q)².</p>
@@ -172,6 +189,7 @@ void main(){
 }
 </script>
 
+<script src="donut_pc_data.js"></script>
 <script>
 (function(){
 'use strict';
@@ -650,7 +668,95 @@ window.__donut = {
     return n;
   }
 };
+
+
 })();
 </script>
+<script>
+  var $ = function(id){ return document.getElementById(id); };
+  // ---------------- the ISA debugger ----------------
+  (function(){
+    if (typeof MACHINE === 'undefined') {
+      var st0 = $('dbgState');
+      if (st0) st0.textContent = 'the machine data did not load';
+      return;
+    }
+    var DB = { pc: 0, history: [0] };
+    var maskCv = $('dbgMask'), maskCx = maskCv ? maskCv.getContext('2d') : null;
+    function hexToBits(hex){
+      var bits = [];
+      for(var w = 0; w < hex.length; w += 16){
+        var word = BigInt('0x' + hex.slice(w, w + 16));
+        for(var b = 0; b < 64; b++) bits.push(Number((word >> BigInt(b)) & 1n));
+      }
+      return bits;
+    }
+    function drawMask(st){
+      if(!maskCx) return;
+      var bits = hexToBits(st.mask);
+      var cell = maskCv.width / 16;
+      maskCx.fillStyle = '#04070e';
+      maskCx.fillRect(0, 0, maskCv.width, maskCv.height);
+      for(var v = 0; v < 256; v++){
+        if(!bits[v]) continue;
+        var fa = Math.floor(v / 16), fb = v % 16;
+        maskCx.fillStyle = '#ffd479';
+        maskCx.fillRect(fb * cell, fa * cell, cell - 1, cell - 1);
+      }
+    }
+    function edgesFrom(pc){
+      var out = [];
+      for(var k = 0; k < MACHINE.edges.length; k++){
+        var e = MACHINE.edges[k];
+        if(e.from === pc) out.push(e);
+      }
+      out.sort(function(a, b){ return a.d.length - b.d.length; });
+      return out;
+    }
+    function render(){
+      var st = MACHINE.states[DB.pc];
+      $('dbgState').innerHTML = '<b style="color:var(--gold)">c' + DB.pc +
+        '</b> &nbsp;m=' + st.m + ' &nbsp;' + (st.prim ? 'primitive-only' : 'imprimitive blocks') +
+        ' &nbsp;levels {' + st.levels.join(', ') + '}';
+      drawMask(st);
+      $('dbgNorms').innerHTML = 'the norm inventory: ' + st.levels.join(', ') +
+        '<br>the trail: ' + DB.history.map(function(h){ return 'c' + h; }).join(' &rarr; ');
+      var es = edgesFrom(DB.pc);
+      var html = '';
+      for(var k = 0; k < Math.min(es.length, 6); k++){
+        var e = es[k];
+        html += '<button class="btn" data-to="' + e.to + '" data-d="' + e.d.length +
+          '">step &rarr; c' + e.to + ' (' + e.d.length + ' bits)</button> ';
+      }
+      $('dbgEdges').innerHTML = html;
+      var btns = $('dbgEdges').querySelectorAll('button');
+      for(var b = 0; b < btns.length; b++){
+        btns[b].onclick = (function(to, n){
+          return function(){
+            DB.history.push(to);
+            DB.pc = to;
+            $('dbgInstr').innerHTML = 'the instruction fired: <b style="color:var(--cyan)">' +
+              n + ' moved bits</b> — the delta edge pattern (the gated derivative smacked cells)';
+            render();
+          };
+        })(parseInt(btns[b].getAttribute('data-to'), 10), parseInt(btns[b].getAttribute('data-d'), 10));
+      }
+      $('dbgTrail').textContent = 'depth ' + (DB.history.length - 1);
+    }
+    $('dbgBack').onclick = function(){
+      if(DB.history.length > 1){
+        DB.history.pop();
+        DB.pc = DB.history[DB.history.length - 1];
+        $('dbgInstr').textContent = '';
+        render();
+      }
+    };
+    $('dbgRst').onclick = function(){
+      DB = { pc: 0, history: [0] };
+      $('dbgInstr').textContent = '';
+      render();
+    };
+    render();
+  })();
+</script>
 </body>
-</html>
