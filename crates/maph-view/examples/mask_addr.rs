@@ -214,4 +214,48 @@ fn main() {
         }
         println!();
     }
+    // the addressbook: every vertex its N-bit address in IPv6 hextet
+    // typography, the classes as membership columns, the special
+    // addresses (the unspecified/router ::0, the broadcast ::max)
+    // flagged — the campaign's ipv6-shaped hints, made literal
+    let fibres_a = oa.pow(sa as u32);
+    let fibres_b = ob.pow(sb as u32);
+    println!(
+        "== the addressbook: {} addresses, one column per class ==",
+        total
+    );
+    let classes_n = report.classes.len();
+    let mut header = String::from("  addr      hextet  ");
+    for ci in 0..classes_n {
+        header.push_str(&format!("c{} ", report.classes[ci].id));
+    }
+    println!("{}", header.trim_end());
+    for v in 0..total {
+        let fa = v / fibres_b;
+        let fb = v % fibres_b;
+        let a0 = fa / oa;
+        let a1 = fa % oa;
+        let b0 = fb % ob;
+        let b1 = fb / ob;
+        let hextet = format!("{:04x}", v);
+        let special = if v == 0 {
+            " <- the router (::0)"
+        } else if v == total - 1 {
+            " <- the broadcast"
+        } else {
+            ""
+        };
+        let mut cols = String::new();
+        for mask in &report.masks {
+            let lit = mask
+                .get(v / 64)
+                .map(|w| (w >> (v % 64)) & 1 == 1)
+                .unwrap_or(false);
+            cols.push_str(if lit { " x " } else { " . " });
+        }
+        println!(
+            "  {:04}      {}   {}{}   [a0={} a1={} b0={} b1={}]",
+            v, hextet, cols, special, a0, a1, b0, b1
+        );
+    }
 }
