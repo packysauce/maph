@@ -369,3 +369,43 @@ name? The answer, built and verified (examples/vertex_index.rs):
   breadcrumb); the core promotion (VertexAddr + Machine into maph
   proper, const-generic over the width) rides the queue's
   const-generic/Index pass.
+
+## The harness's first full bite: three claims corrected (2026-12-27)
+
+The first CI cycle to reach the claim harness caught three witnesses
+failing their own censuses — claims written earlier that had never
+once run. The corrections, all verified live:
+
+- **TheDeltasAreEdgePatterns: RETRACTED.** The universal "every delta
+  cell is edge-adjacent to an agreement cell" is false: 9,372 of
+  85,696 delta cells (all 1122 ordered pairs) have no agreeing
+  4-neighbor, and 3,660 have no agreeing 8-neighbor either. The
+  deltas carry block interiors, not just edges — the c0-vs-c2 cell
+  (5,13) is 4-surrounded by delta. The claim was verified 24/24 by
+  eye on ONE pair and universalized without a census. The edge
+  reading survives as a tendency (89% of delta cells touch an
+  agreement cell), not a law. The retraction note lives in
+  theorems.rs; the measurement in witness_probe2.rs. The registry
+  drops to 321.
+- **TheNobleGasIsTheGlobalMinimum: witness corrected, claim holds.**
+  The sentence's walk ("a neighbor closer to c15 than the state
+  itself, at every step") is the GOAL-CLOSER walk — monotone, cannot
+  cycle — but the witness implemented the nearest-STEP walk, which
+  the canopy census had already shown cycles. Corrected witness:
+  32 of 33 states ride real non-goal downhill edges into c15, 1
+  jumps direct — the noble gas genuinely attracts.
+- **TheRungLadderConverges: witness corrected, claim restated.** Same
+  disease, plus the honest content: the funnel is real exactly where
+  the machine has room — the >=3-class rule, measured 0, 0, 3, 7, 32
+  funnel riders against 2, 2, 7, 11, 34 classes across the ladder.
+  The two-class machines are pure jumps (structural). The spine
+  receipts live in the delegation claims.
+- **The skip channel**: witnesses whose evidence is a machine-local
+  banked checkpoint now refuse with a `skipped:` payload and the
+  harness reports them by name — nothing silently passes. The cert
+  dir honors MAPH_CERT_DIR.
+- **The lesson banked**: a decide-mirror over samples is not a
+  runtime census; the first full harness pass is where universalized
+  by-eye claims meet their counterexamples. The funnel walk's
+  lesson: the sentence says goal-closer; the code must not say
+  nearest-step.

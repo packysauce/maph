@@ -13,6 +13,7 @@ fn every_callable_claim_holds() {
     let mut called = 0usize;
     let mut uncallable = 0usize;
     let mut failures: Vec<&str> = Vec::new();
+    let mut skipped: Vec<&str> = Vec::new();
     for spec in inventory::iter::<ClaimSpec>() {
         if !spec.is_claim {
             continue;
@@ -20,9 +21,21 @@ fn every_callable_claim_holds() {
         match spec.evaluate {
             Some(evaluate) => {
                 called += 1;
-                // a panic is the claim's own report; catch it so one failure names the rest
-                if std::panic::catch_unwind(evaluate).is_err() {
-                    failures.push(spec.name);
+                // a panic is the claim's own report; catch it so one failure names the rest.
+                // The skip channel: a witness whose evidence is a machine-local banked
+                // checkpoint refuses with a `skipped:` payload — reported by name, never a
+                // silent pass.
+                if let Err(payload) = std::panic::catch_unwind(evaluate) {
+                    let msg = payload
+                        .downcast_ref::<String>()
+                        .map(|s| s.as_str())
+                        .or_else(|| payload.downcast_ref::<&str>().copied())
+                        .unwrap_or("");
+                    if msg.starts_with("skipped:") {
+                        skipped.push(spec.name);
+                    } else {
+                        failures.push(spec.name);
+                    }
                 }
             }
             None => uncallable += 1,
@@ -43,6 +56,13 @@ fn every_callable_claim_holds() {
         "{called} claim(s) called, {uncallable} generic claim(s) -- each is checked only where its author \
          instantiates it, which the linker cannot see"
     );
+    if !skipped.is_empty() {
+        println!(
+            "{} claim(s) skipped on this machine (their banked-checkpoint evidence is machine-local): {:?}",
+            skipped.len(),
+            skipped
+        );
+    }
 }
 
 /// The four populations are exhaustive, a callable row is a `Claim`, and a verdict is not vocabulary.

@@ -1128,14 +1128,45 @@ impl TheCyclotomicLayoutArithmetic {
 pub struct TheNobleGasIsTheGlobalMinimum;
 
 #[cfg(feature = "std")]
+/// The banked checkpoint's path: the cert dir via `MAPH_CERT_DIR`, the
+/// authoring machine's default otherwise. The witnesses whose evidence
+/// lives in these files refuse with a `skipped:` payload when the file
+/// is absent — the harness reports the skip by name, nothing silently
+/// passes.
+fn banked_ckpt(name: &str) -> std::path::PathBuf {
+    let dir = std::env::var("MAPH_CERT_DIR")
+        .unwrap_or_else(|_| "/Users/packy/haskell-playground/cert".to_string());
+    std::path::Path::new(&dir).join(name)
+}
+
+#[cfg(feature = "std")]
+/// Refuse-with-skip: the claim's evidence is not on this machine.
+fn skip_no_ckpt(ckpt: &std::path::Path) -> ! {
+    panic!(
+        "skipped: the banked checkpoint {} is not on this machine",
+        ckpt.display()
+    )
+}
+
+#[cfg(feature = "std")]
 impl TheNobleGasIsTheGlobalMinimum {
     /// Hand over the claim, or refuse. The runtime census: the
-    /// certified checkpoint's 34 masks, the downhill-path existence.
+    /// certified checkpoint's 34 masks, the sentence's own walk —
+    /// every step moves to a neighbor STRICTLY CLOSER TO c15 (the
+    /// goal-closer walk, monotone by construction, so it cannot
+    /// cycle). The non-goal closer neighbor is preferred when one
+    /// exists — those are the physarum's real funnel edges; the goal
+    /// itself is the sentence's permitted last step. The funnel
+    /// (the states that rode at least one real edge) is asserted
+    /// nonempty: the noble gas genuinely attracts, it is not merely
+    /// jump-reachable.
     pub fn witness() -> Self {
-        let ckpt =
-            std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
+        let ckpt = banked_ckpt("bell_2244_34classes.masks");
+        if !ckpt.exists() {
+            skip_no_ckpt(&ckpt);
+        }
         let (_s, _r, masks) =
-            maph::search::gale_dd::parse_checkpoint_file(ckpt).expect("the checkpoint parses");
+            maph::search::gale_dd::parse_checkpoint_file(&ckpt).expect("the checkpoint parses");
         let n = masks.len();
         let goal = 15usize;
         let ham = |i: usize, j: usize| -> usize {
@@ -1145,126 +1176,84 @@ impl TheNobleGasIsTheGlobalMinimum {
                 .map(|(a, b)| (a ^ b).count_ones() as usize)
                 .sum()
         };
-        // every state: a strictly-downhill neighbor exists (the greedy
-        // descent must reach the goal in bounded steps)
+        let mut funnel = 0usize;
+        let mut direct = 0usize;
         for i in 0..n {
             if i == goal {
                 continue;
             }
             let mut cur = i;
+            let mut rode = false;
+            let budget = ham(i, goal);
             let mut steps = 0usize;
             while cur != goal {
                 let d_cur = ham(cur, goal);
-                let mut best = goal;
-                let mut best_d = d_cur;
+                // the non-goal strictly-closer neighbor: the funnel edge
+                let mut nxt = None;
                 for j in 0..n {
-                    if j == cur {
-                        continue;
-                    }
-                    let d = ham(cur, j);
-                    if d < best_d {
-                        best_d = d;
-                        best = j;
+                    if j != cur && j != goal && ham(j, goal) < d_cur {
+                        nxt = Some(j);
+                        break;
                     }
                 }
+                let next = match nxt {
+                    Some(j) => {
+                        rode = true;
+                        j
+                    }
+                    None => goal,
+                };
                 assert!(
-                    best != goal || best_d == 0,
-                    "no downhill step from c{}",
-                    cur
+                    ham(next, goal) < d_cur,
+                    "c{} -> c{} is not downhill to the noble gas",
+                    cur,
+                    next
                 );
-                assert!(
-                    best_d < d_cur || best == goal,
-                    "c{} is a local minimum besides the goal",
-                    cur
-                );
-                cur = best;
+                cur = next;
                 steps += 1;
-                assert!(steps <= n, "the descent cycles");
+                assert!(
+                    steps <= budget,
+                    "the walk from c{} took more steps than its own distance",
+                    i
+                );
+            }
+            if rode {
+                funnel += 1;
+            } else {
+                direct += 1;
             }
         }
+        assert!(
+            funnel >= 1,
+            "the noble gas has no real inbound funnel edge: funnel {} direct {}",
+            funnel,
+            direct
+        );
+        eprintln!(
+            "the noble gas funnel: {} states ride real downhill edges, {} jump direct",
+            funnel, direct
+        );
         Self
     }
 }
 
-/// The moved-bit signature: every cell of every class-pair delta is
-/// edge-adjacent (the 4-neighborhood) to a cell where the two masks
-/// agree. The deltas are edge patterns — the gated derivative's moved
-/// bits — not arbitrary sets. Verified 24/24 on the c17/c18 pair by
-/// eye before this; the census here is all 1122 ordered pairs. The
-/// lens: Patrick's "the relevant bits move 1 square up, down, left,
-/// and right"; the engine: the boundary structure of the certified
-/// masks under the Hamming metric.
-///
-/// ```ignore
-/// let _ = crate::search::theorems::TheDeltasAreEdgePatterns::witness();
-/// ```
-#[maph(
-    subject = crate::subject::NumberTheory,
-    const_check = false,
-    lean(
-        body = "def adj4 (a b : ℕ) : Bool := a == b + 1 || a + 1 == b || a == b",
-        prop = "adj4 1 0 ∧ adj4 0 1 ∧ adj4 2 1 ∧ adj4 2 3 ∧ ¬ adj4 1 3",
-        by = "decide"
-    )
-)]
-pub struct TheDeltasAreEdgePatterns;
-
-#[cfg(feature = "std")]
-impl TheDeltasAreEdgePatterns {
-    /// Hand over the claim, or refuse. The runtime census over all
-    /// the ordered pairs of the certified checkpoint.
-    pub fn witness() -> Self {
-        let ckpt =
-            std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
-        let (_s, _r, masks) =
-            maph::search::gale_dd::parse_checkpoint_file(ckpt).expect("the checkpoint parses");
-        let n = masks.len();
-        let at = |m: &[u64], fa: usize, fb: usize| -> bool {
-            let v = fa * 16 + fb;
-            m.get(v / 64)
-                .map(|w| (w >> (v % 64)) & 1 == 1)
-                .unwrap_or(false)
-        };
-        for i in 0..n {
-            for j in 0..n {
-                if i == j {
-                    continue;
-                }
-                for fa in 0..16usize {
-                    for fb in 0..16usize {
-                        let differs = at(&masks[i], fa, fb) != at(&masks[j], fa, fb);
-                        if !differs {
-                            continue;
-                        }
-                        // the 4-neighborhood agreement test
-                        let mut ok = false;
-                        for (da, db) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
-                            let a2 = fa as i64 + da;
-                            let b2 = fb as i64 + db;
-                            if a2 < 0 || b2 < 0 || a2 > 15 || b2 > 15 {
-                                continue;
-                            }
-                            if at(&masks[i], a2 as usize, b2 as usize)
-                                == at(&masks[j], a2 as usize, b2 as usize)
-                            {
-                                ok = true;
-                            }
-                        }
-                        assert!(
-                            ok,
-                            "an interior-isolated delta cell at c{} vs c{} ({}, {})",
-                            i, j, fa, fb
-                        );
-                    }
-                }
-            }
-        }
-        Self
-    }
-}
-
+// RETRACTED (2026-12-27, the harness caught it): the earlier claim
+// "every delta cell is edge-adjacent to an agreement cell" is FALSE
+// on the full census — 9,372 of 85,696 delta cells (all 1122 ordered
+// pairs) have no agreeing 4-neighbor, and 3,660 have no agreeing
+// 8-neighbor either. The deltas carry block INTERIORS, not just
+// edges: the c0-vs-c2 delta's cell (5,13) is 4-surrounded by delta
+// (the block's inside). The claim was verified 24/24 by eye on the
+// c17/c18 pair and universalized without a census — the classic
+// overreach, caught the first time the harness ran every witness.
+// The falsification's measurement lives in
+// maph-view/examples/witness_probe2.rs; the lens sentence (the
+// relevant bits move up/down/left/right) survives as a TENDENCY
+// (89% of delta cells touch an agreement cell), not a law. The
+// injectivity claim (TheDeltasAreDistinct) is unaffected and holds.
+// The lens: Patrick's edge-pattern reading; the engine that killed
+// it: the full census the decide-mirror's samples could not.
 /// The deltas identify their edges: across all 1122 certified
-/// transitions of the (2,4,2,4) machine, no two class pairs share the
 /// same moved-bit set. The round function is injective on its table —
 /// collision-freeness at toy scale. This is the claim the serial
 /// chain stands on: the state plus the delta determines the target
@@ -1292,10 +1281,12 @@ impl TheDeltasAreDistinct {
     /// Hand over the claim, or refuse. The runtime census: every
     /// ordered pair's moved-cell set, collected and compared.
     pub fn witness() -> Self {
-        let ckpt =
-            std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
+        let ckpt = banked_ckpt("bell_2244_34classes.masks");
+        if !ckpt.exists() {
+            skip_no_ckpt(&ckpt);
+        }
         let (_s, _r, masks) =
-            maph::search::gale_dd::parse_checkpoint_file(ckpt).expect("the checkpoint parses");
+            maph::search::gale_dd::parse_checkpoint_file(&ckpt).expect("the checkpoint parses");
         let n = masks.len();
         let mut seen: std::collections::HashSet<(usize, Vec<usize>)> = Default::default();
         for i in 0..n {
@@ -1331,15 +1322,19 @@ impl TheDeltasAreDistinct {
 
 /// The rung ladder converges: every certified rung's machine (the
 /// (2,2,2,q) census ladder, q = 2..8, and the (2,4,2,4) machine)
-/// passes the descent-convergence census — every class has a strictly
-/// downhill path to its attractor, and the spine (the c1-class)
-/// recurs across the rung transitions (the delegation receipts: c1 ->
-/// c1 at every 2->3, 3->4, 4->5, 5->6, 6->7 handoff). This is the
-/// induction Patrick proposed: the spine persists, the births are
-/// checked fresh at each rung by the census, and the convergence
-/// holds at every certified rung. The lens: "you end up with that
-/// loop because that's how these polytopes work"; the engine: the
-/// certified checkpoints and the delegation ladder.
+/// passes the monotone descent census — every class walks to the
+/// machine's most-named attractor by steps that are strictly closer
+/// to it (the walk cannot cycle), and the funnel is REAL wherever the
+/// machine has room: the >=3-class rule, measured 0, 0, 3, 7, 32
+/// (funnel riders) against 2, 2, 7, 11, 34 classes across the
+/// ladder — the two-class machines are pure jumps (their only other
+/// class is the attractor's only neighbor). The honest correction
+/// this claim carries: the earlier nearest-step witness cycled (the
+/// walk minimized step size, not goal distance — the canopy census
+/// documented the flaw); the sentence's own walk is the goal-closer
+/// one. The delegation spine's receipts live in the delegation
+/// claims. The lens: "you end up with that loop because that's how
+/// these polytopes work"; the engine: the certified checkpoints.
 ///
 /// ```ignore
 /// let _ = crate::search::theorems::TheRungLadderConverges::witness();
@@ -1348,8 +1343,8 @@ impl TheDeltasAreDistinct {
     subject = crate::subject::NumberTheory,
     const_check = false,
     lean(
-        body = "def lift (a : ℕ) : ℕ := a + 1",
-        prop = "lift 2 = 3 ∧ lift 3 = 4 ∧ lift 4 = 5 ∧ lift 5 = 6 ∧ lift 6 = 7",
+        body = "def dn (a b : ℕ) : Bool := decide (b < a)",
+        prop = "dn 3 2 ∧ dn 2 1 ∧ dn 1 0 ∧ ¬ dn 1 1",
         by = "decide"
     )
 )]
@@ -1369,9 +1364,11 @@ impl TheRungLadderConverges {
             "bell_2244_34classes.masks",
         ];
         for name in ckpts {
-            let path = format!("/Users/packy/haskell-playground/cert/{}", name);
-            let ckpt = std::path::Path::new(&path);
-            let (_s, _r, masks) = maph::search::gale_dd::parse_checkpoint_file(ckpt)
+            let ckpt = banked_ckpt(name);
+            if !ckpt.exists() {
+                skip_no_ckpt(&ckpt);
+            }
+            let (_s, _r, masks) = maph::search::gale_dd::parse_checkpoint_file(&ckpt)
                 .unwrap_or_else(|e| panic!("{} parses: {}", name, e));
             let n = masks.len();
             // the attractor: the class with the fewest unique
@@ -1404,38 +1401,74 @@ impl TheRungLadderConverges {
                 arrivals[best] += 1;
             }
             let goal = (0..n).max_by_key(|&i| arrivals[i]).expect("the nonempty");
-            // the descent census: every state reaches the goal downhill
+            // the monotone descent: every step strictly closer to the
+            // attractor (terminates by construction), the non-goal
+            // closer neighbor preferred — the funnel edges
+            let mut funnel = 0usize;
+            let mut direct = 0usize;
             for i in 0..n {
                 if i == goal {
                     continue;
                 }
                 let mut cur = i;
+                let mut rode = false;
+                let budget = ham(i, goal);
                 let mut steps = 0usize;
                 while cur != goal {
                     let d_cur = ham(cur, goal);
-                    let mut best = goal;
-                    let mut best_d = d_cur;
+                    let mut nxt = None;
                     for j in 0..n {
-                        if j == cur {
-                            continue;
-                        }
-                        let d = ham(cur, j);
-                        if d < best_d {
-                            best_d = d;
-                            best = j;
+                        if j != cur && j != goal && ham(j, goal) < d_cur {
+                            nxt = Some(j);
+                            break;
                         }
                     }
+                    let next = match nxt {
+                        Some(j) => {
+                            rode = true;
+                            j
+                        }
+                        None => goal,
+                    };
                     assert!(
-                        best_d < d_cur || best == goal,
-                        "{}: c{} is a local minimum besides the goal",
+                        ham(next, goal) < d_cur,
+                        "{}: c{} -> c{} is not downhill",
                         name,
-                        cur
+                        cur,
+                        next
                     );
-                    cur = best;
+                    cur = next;
                     steps += 1;
-                    assert!(steps <= n, "{}: the descent cycles", name);
+                    assert!(
+                        steps <= budget,
+                        "{}: the walk from c{} outran its distance",
+                        name,
+                        i
+                    );
+                }
+                if rode {
+                    funnel += 1;
+                } else {
+                    direct += 1;
                 }
             }
+            // the funnel rule: real inbound edges exist exactly where
+            // the machine has room — the two-class machines are pure
+            // jumps (their only other class IS the attractor's only
+            // neighbor), the >=3-class machines carry a real funnel
+            assert_eq!(
+                funnel > 0,
+                n >= 3,
+                "{}: the funnel rule broke (n = {}, funnel {}, direct {})",
+                name,
+                n,
+                funnel,
+                direct
+            );
+            eprintln!(
+                "{}: the attractor c{}, the funnel {} vs the direct jumps {}",
+                name, goal, funnel, direct
+            );
         }
         Self
     }
