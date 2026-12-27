@@ -51,9 +51,8 @@ fn main() {
     println!("== the machines' in-trees (the counts per depth from the attractor) ==");
     for name in ckpts {
         let path = format!("/Users/packy/haskell-playground/cert/{}", name);
-        let (_s, _r, masks) =
-            parse_checkpoint_file(std::path::Path::new(&path))
-                .unwrap_or_else(|e| panic!("{} parses: {}", name, e));
+        let (_s, _r, masks) = parse_checkpoint_file(std::path::Path::new(&path))
+            .unwrap_or_else(|e| panic!("{} parses: {}", name, e));
         let n = masks.len();
         let ham = |i: usize, j: usize| -> usize {
             masks[i]
@@ -118,10 +117,7 @@ fn main() {
             levels[d] += 1;
         }
         let max_d = levels.iter().rposition(|&c| c > 0).unwrap_or(0);
-        let row: Vec<String> = levels[..=max_d]
-            .iter()
-            .map(|&c| c.to_string())
-            .collect();
+        let row: Vec<String> = levels[..=max_d].iter().map(|&c| c.to_string()).collect();
         println!(
             "  {} ({} classes, attractor c{}): [{}]",
             name,
