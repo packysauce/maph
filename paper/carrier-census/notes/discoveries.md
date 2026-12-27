@@ -648,3 +648,41 @@ classes. The findings (half_stride.rs, the 33 funnel-adjacent pairs):
   degeneracy) — but the pile-up zone does not spawn new classes.
   The seam carries real, localized structure: the
   "in-progress protein" sometimes IS a folded one.
+
+## The half-stride spot's operation candidates + the machine as oracle (2026-12-27)
+
+"Basically a spot where some operation could occur" — the candidates,
+ranked by what the machine already owns:
+
+1. **The phase conjugation** (the strongest — the machine owns the
+   op): the conjugation maps the phase index k -> -k mod 4
+   ({0->0, 1->3, 2->2, 3->1}) — it bites EXACTLY on the odd-b0
+   positions and fixes the even ones. The half-stride spot is where
+   conjugation acts, and the certified finding "up = the conjugate
+   of down" is already its signature. The c2-c6 degeneracy (the pair
+   differing only in the odd half) is the op's footprint.
+2. **The second difference (the discrete Laplacian)**: the Laplacian
+   acts across the half-stride — the midpoint between two cells is
+   where the second derivative lives; the symmetrizer (the average/
+   difference at the midpoint) is the same spot's other op.
+3. **The carry** (the forbidden-silent one): the detachment op — our
+   arithmetic only allows it as an exact auditable event.
+
+The lattice mysteries the machine could accelerate:
+
+- **The q12 pre-registration (the oracle)**: the family census's
+  three laws as predictions for the 17-class humdinger before it is
+  walked: (a) exactly ONE vocabulary-2 class (the continent/noble
+  signature held 7/7); (b) the funnel rule (nonempty iff n >= 3,
+  held 7/7); (c) the tier set deepens with width (q12's >= the
+  five tiers). The machine pre-registers the new machine's anatomy
+  before the walk — the census as oracle.
+- **The typewriter's 561 selector pairs**: the tier census applied
+  to the edit grammar's masks = the selector classification without
+  the algebra grind.
+- **The delegation nesting** (designed, never run): the funnel walk
+  computes each rung's routes in one pass — the nesting check is the
+  funnel comparison across rungs.
+- **The crystallographic restriction table**: the digit-block
+  decomposition per mod-p (2 square, 3 hexagon, 4 nested squares,
+  5+ none) — the block census classifies the periodic geometries.
