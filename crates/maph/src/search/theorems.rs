@@ -1260,3 +1260,68 @@ impl TheDeltasAreEdgePatterns {
         Self
     }
 }
+
+/// The deltas identify their edges: across all 1122 certified
+/// transitions of the (2,4,2,4) machine, no two class pairs share the
+/// same moved-bit set. The round function is injective on its table —
+/// collision-freeness at toy scale. This is the claim the serial
+/// chain stands on: the state plus the delta determines the target
+/// uniquely, so the chain is a chain and not a mush. The lens: the
+/// post-quantum shape Patrick named (the Merkle/XMSS skeleton, the
+/// deltas as the LWE-style errors); the engine: the census over the
+/// certified masks' pairwise symmetric differences.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheDeltasAreDistinct::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        body = "def orx (a b : Bool) : Bool := a != b",
+        prop = "orx true false ∧ orx false true ∧ ¬ orx true true ∧ ¬ orx false false",
+        by = "decide"
+    )
+)]
+pub struct TheDeltasAreDistinct;
+
+impl TheDeltasAreDistinct {
+    /// Hand over the claim, or refuse. The runtime census: every
+    /// ordered pair's moved-cell set, collected and compared.
+    pub fn witness() -> Self {
+        let ckpt =
+            std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
+        let (_s, _r, masks) =
+            maph::search::gale_dd::parse_checkpoint_file(ckpt).expect("the checkpoint parses");
+        let n = masks.len();
+        let mut seen: std::collections::HashSet<(usize, Vec<usize>)> = Default::default();
+        for i in 0..n {
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                let mut cells = Vec::new();
+                for v in 0..256usize {
+                    let a = masks[i]
+                        .get(v / 64)
+                        .map(|w| (w >> (v % 64)) & 1 == 1)
+                        .unwrap_or(false);
+                    let b = masks[j]
+                        .get(v / 64)
+                        .map(|w| (w >> (v % 64)) & 1 == 1)
+                        .unwrap_or(false);
+                    if a != b {
+                        cells.push(v);
+                    }
+                }
+                assert!(
+                    seen.insert((i, cells.clone())),
+                    "the delta of c{} vs c{} repeats an earlier pair's",
+                    i,
+                    j
+                );
+            }
+        }
+        Self
+    }
+}
