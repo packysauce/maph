@@ -178,12 +178,14 @@ fn main() {
     }
     let path = "/Users/packy/.hermes/profiles/haskell/cache/scratch/showcase_2242.png";
     let file = std::fs::File::create(path).expect("the file");
-    let w = &mut std::io::BufWriter::new(file);
-    let mut encoder = png::Encoder::new(w, width as u32, height as u32);
-    encoder.set_color(png::ColorType::Rgb);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().expect("the header");
-    writer.write_image_data(&rgb).expect("the data");
+    let mut w = std::io::BufWriter::new(file);
+    {
+        let mut encoder = png::Encoder::new(&mut w, width as u32, height as u32);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().expect("the header");
+        writer.write_image_data(&rgb).expect("the data");
+    }
     use std::io::Write;
     w.flush().expect("the flush");
     println!("wrote {path}");

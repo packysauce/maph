@@ -87,7 +87,7 @@ fn phase_of(a: i128, b: i128) -> u8 {
 
 fn main() {
     let ckpt = std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2333_classes.masks");
-    let (_s, _r, masks) = parse_checkpoint_file(ckpt).expect("the checkpoint");
+    let (_s, rays, masks) = parse_checkpoint_file(ckpt).expect("the checkpoint");
     // the slot list: A0, A1, B0, B1, J0r0, J0r1, J1r0, J1r1, J2r0,
     // J2r1, J3r0, J3r1 — the layout order
     let mut slots: Vec<String> = Vec::new();
@@ -122,7 +122,7 @@ fn main() {
             DIM,
         );
     }
-    for (ci, ray) in _rays.iter().enumerate() {
+    for (ci, ray) in rays.iter().enumerate() {
         // the slots' (a, b) reads
         let mut vals: Vec<(i128, i128)> = Vec::new();
         let mut base = 0usize;
