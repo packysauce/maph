@@ -84,6 +84,58 @@ fn main() {
         };
         println!("  norm {:>3}: {:>5} blocks  {}", n, c, tag);
     }
+    // the primitive census: is every nonzero block a PRIMITIVE
+    // Gaussian point (gcd(a, b) = 1)? The c27 reading: the primitive
+    // only class — the levels {0, 1, 2, 5, 10} are all primitive
+    // norms (1 = (1,0), 2 = (1,1), 5 = (1,2), 10 = (1,3)), and the
+    // absent 4 = (2,0), 8 = (2,2), 9 = (3,0) are all imprimitive.
+    println!();
+    println!("== the primitive census: gcd(a, b) per block ==");
+    let gcd = |mut a: i128, mut b: i128| -> i128 {
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        a.abs()
+    };
+    for (ci, ray) in rays.iter().enumerate() {
+        let mut all_primitive = true;
+        let mut imprimitive = 0usize;
+        let mut base = 0usize;
+        for _s in 0..sa {
+            let a = -ray[base + 1];
+            let b = ray[base] - ray[base + 2];
+            if !(a == 0 && b == 0) && gcd(a, b) != 1 {
+                all_primitive = false;
+                imprimitive += 1;
+            }
+            base += 3;
+        }
+        for _s in 0..sb {
+            let a = -ray[base + 1];
+            let b = ray[base] - ray[base + 2];
+            if !(a == 0 && b == 0) && gcd(a, b) != 1 {
+                all_primitive = false;
+                imprimitive += 1;
+            }
+            base += 3;
+        }
+        for _j in 0..(sa * sb) {
+            for _r in 0..(oa - 1) {
+                let a = -ray[base + 1];
+                let b = ray[base] - ray[base + 2];
+                if !(a == 0 && b == 0) && gcd(a, b) != 1 {
+                    all_primitive = false;
+                    imprimitive += 1;
+                }
+                base += ob - 1;
+            }
+        }
+        if all_primitive {
+            println!("  c{}: PRIMITIVE-ONLY", ci);
+        }
+    }
     // the per-class signature: the norm multiset sorted
     println!();
     println!("== the per-class norm signatures ==");
