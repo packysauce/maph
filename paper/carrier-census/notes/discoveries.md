@@ -205,3 +205,23 @@ The coding-toolkit verdicts, each measured before adopted:
    group operation.
 6. The q12 census as the key-generation batch — the Carrier Census's
    next rung and the PQ spike's first certifier run, dual-purpose.
+
+## The joint canvas's anatomy (2026-12-27)
+
+The two-prime machine built on the CRT product torus — the state =
+(n mod 2^a, n mod 3^b) — and the honest asymmetry measured:
+
+- **The 2-adic side MIXES**: the full automaton at every arity (the
+  arity ladder, kernel-checked as TheAcceleratedAutomatonIsFull). The
+  parity dynamics reaches every residue, no forbidden transition.
+- **The 3-adic side FORGETS**: the odd branch's action (3n+1)/2 mod
+  3^b drops the top 3-adic digit of n every step — the orbit walks
+  down its b digits and parks in b+1 steps (measured: the cycle
+  lengths 2, 3, 4, 5 at b = 1..4). The multiplicative structure
+  everyone suspects does nothing: 3n+1 = 1 mod 3 rigidity plus the
+  halving's inverse makes the 3-adic read a pure leak.
+- **The difficulty = the product**: the mixing that never settles
+  riding the forgetting that never fills back. The mixed-lattice
+  torus is small enough to render (432 states at 2^4 x 3^3, 20,736 at
+  2^8 x 3^4) — the canvas the mod-N discussion was aiming at, now
+  tractable.
