@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>the polytope map — the incidence matrix</title>
+<style>
+  body { background: #04070e; color: #e8e8e8; font: 13px/1.45 Menlo, monospace; margin: 0; padding: 18px; }
+  h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: 2px; }
+  .sub { color: #8394b2; font-size: 11px; margin-bottom: 12px; }
+  #wrap { display: flex; gap: 18px; align-items: flex-start; }
+  #matrix { border: 1px solid #1c2b47; cursor: crosshair; }
+  #side { width: 320px; }
+  .panel { border: 1px solid #1c2b47; padding: 10px; margin-bottom: 12px; }
+  .panel h3 { margin: 0 0 6px; font-size: 12px; color: #62e3ff; }
+  .chip { display: inline-block; width: 12px; height: 12px; margin: 1px; cursor: pointer; border: 1px solid #04070e; }
+  .chip:hover { outline: 1px solid #fff; }
+  .kv { color: #8394b2; }
+  .kv b { color: #e8e8e8; }
+  .hint { color: #55627a; font-size: 10px; }
+  #detail { min-height: 320px; }
+  canvas.mini { border: 1px solid #1c2b47; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<h1>THE POLYTOPE MAP</h1>
+<div class="sub">the incidence matrix: 34 classes (the funnel ladder, top = the noble gas) x 256 vertices (the address space). every number generated from the banked checkpoint by maph — regenerate with: cargo run --release -p maph-view --example polytope_map</div>
+<div id="wrap">
+  <div>
+    <canvas id="matrix" width="796" height="782"></canvas>
+    <div class="hint">click a row = the class's subnet panel; click a column = the vertex's owners; the vertical lines are the fa-groups (the CIDR seams)</div>
+  </div>
+  <div id="side">
+    <div class="panel">
+      <h3>the class roster (the funnel ladder)</h3>
+      <div id="roster"></div>
+    </div>
+    <div class="panel"><h3>the drill-down</h3><div id="detail"><span class="hint">click the matrix</span></div></div>
+  </div>
+</div>
+<script src="polytope_map_data.js"></script>
+<script>
+(function () {
+  var D = window.POLYTOPE_MAP;
+  var N = D.n, ORDER = D.order, DIST = D.dist, RUNS = D.runs, VOCAB = D.vocab, POP = D.pop;
+  var HEX = 16, CELL = 3, ROWH = 22, LBL = 40;
+  var HUES = [[255,212,121],[98,227,255],[108,240,181],[255,139,165],[181,139,255],[255,176,96],[80,208,192],[255,108,181],[120,160,255],[255,225,130],[140,255,200],[210,140,255]];
+  function hue(i) { return HUES[i % HUES.length]; }
+  function css(h) { return 'rgb(' + h[0] + ',' + h[1] + ',' + h[2] + ')'; }
+  // decode the masks: the u64 words as low/high 32-bit halves (the JS
+  // bitwise ops are 32-bit)
+  var MASKS = D.masks.map(function (hx) {
+    var halves = [];
+    for (var i = 0; i < 4; i++) {
+      var w = hx.substr(i * 16, 16);
+      halves.push([parseInt(w.substr(8, 8), 16), parseInt(w.substr(0, 8), 16)]);
+    }
+    return halves;
+  });
+  function lit(c, v) {
+    var w = Math.floor(v / 64), b = v % 64;
+    var half = MASKS[c][w][b < 32 ? 0 : 1];
+    return ((half >>> (b % 32)) & 1) === 1;
+  }
+  var cv = document.getElementById('matrix');
+  var ctx = cv.getContext('2d');
+  var W = LBL + 256 * CELL;
+  var H = N * ROWH + 20;
+  cv.width = W; cv.height = H;
+  cv.style.width = Math.min(W, 760) + 'px';
+  function draw() {
+    ctx.fillStyle = '#04070e';
+    ctx.fillRect(0, 0, W, H);
+    for (var r = 0; r < N; r++) {
+      var c = ORDER[r];
+      var y = r * ROWH;
+      ctx.fillStyle = 'rgb(40,52,80)';
+      ctx.fillRect(0, y, W, 1);
+      ctx.fillStyle = '#8394b2';
+      ctx.font = '10px Menlo';
+      ctx.fillText('c' + c + ' r' + RUNS[r], 2, y + 14);
+      for (var v = 0; v < 256; v++) {
+        if (lit(r, v)) {
+          ctx.fillStyle = css(hue(r));
+          ctx.fillRect(LBL + v * CELL, y + 2, CELL - 1, ROWH - 5);
+        }
+      }
+    }
+    // the fa-group seams: every 16 vertices
+    ctx.fillStyle = 'rgb(60,72,100)';
+    for (var g = 1; g < 16; g++) {
+      ctx.fillRect(LBL + g * 16 * CELL - 1, 0, 1, N * ROWH);
+    }
+    // the vertex ruler
+    ctx.fillStyle = '#55627a';
+    for (var t = 0; t < 256; t += 16) {
+      ctx.fillText('' + t, LBL + t * CELL, N * ROWH + 14);
+    }
+  }
+  draw();
+  // the roster: the chips in the funnel order
+  var roster = document.getElementById('roster');
+  for (var i = 0; i < N; i++) {
+    (function (i) {
+      var d = document.createElement('span');
+      d.className = 'chip';
+      d.style.background = css(hue(i));
+      d.title = 'c' + ORDER[i] + ' d' + DIST[i] + ' runs' + RUNS[i] + ' vocab' + VOCAB[i];
+      d.onclick = function () { showClass(i); };
+      roster.appendChild(d);
+    })(i);
+  }
+  var detail = document.getElementById('detail');
+  function clear() { detail.innerHTML = ''; }
+  function kv(k, v) {
+    var d = document.createElement('div');
+    d.className = 'kv';
+    d.innerHTML = k + ' <b>' + v + '</b>';
+    return d;
+  }
+  function showClass(i) {
+    clear();
+    var c = ORDER[i];
+    var h = document.createElement('h3');
+    h.textContent = 'c' + c + ' — the subnet panel (runs ' + RUNS[i] + ', vocabulary ' + VOCAB[i] + ', lit ' + POP[i] + ', d15 ' + DIST[i] + ')';
+    detail.appendChild(h);
+    var mc = document.createElement('canvas');
+    mc.className = 'mini';
+    var S = 8;
+    mc.width = 16 * S; mc.height = 16 * S;
+    var mctx = mc.getContext('2d');
+    mctx.fillStyle = '#04070e';
+    mctx.fillRect(0, 0, mc.width, mc.height);
+    // the runs
+    var runId = [], ri = 0, prev = false;
+    for (var v = 0; v < 256; v++) {
+      var l = lit(i, v);
+      if (l && !prev) ri++;
+      runId.push(l ? ri - 1 : -1);
+      prev = l;
+    }
+    for (var v2 = 0; v2 < 256; v2++) {
+      var fa = Math.floor(v2 / 16), fb = v2 % 16;
+      if (runId[v2] >= 0) {
+        var hh = HUES[runId[v2] % HUES.length];
+        mctx.fillStyle = css(hh);
+        mctx.fillRect(fb * S, fa * S, S - 1, S - 1);
+      }
+    }
+    detail.appendChild(mc);
+    detail.appendChild(kv('the run count', RUNS[i]));
+    detail.appendChild(kv('the vocabulary (the distinct row-words)', VOCAB[i]));
+    detail.appendChild(kv('the lit count', POP[i]));
+    detail.appendChild(kv('the funnel distance to c15', DIST[i]));
+  }
+  function showVertex(v) {
+    clear();
+    var fa = Math.floor(v / 16), fb = v % 16;
+    var h = document.createElement('h3');
+    h.textContent = 'v' + v + ' — the vertex (fa ' + fa + ', fb ' + fb + '; a0 ' + Math.floor(fa / 4) + ', a1 ' + (fa % 4) + ', b1 ' + Math.floor(fb / 4) + ', b0 ' + (fb % 4) + ')';
+    detail.appendChild(h);
+    var owners = [];
+    for (var r = 0; r < N; r++) {
+      if (lit(r, v)) owners.push(r);
+    }
+    detail.appendChild(kv('the owners', owners.length + ' of ' + N + ' classes'));
+    var strip = document.createElement('div');
+    for (var k = 0; k < owners.length; k++) {
+      (function (r) {
+        var d = document.createElement('span');
+        d.className = 'chip';
+        d.style.background = css(hue(r));
+        d.style.width = '18px';
+        d.title = 'c' + ORDER[r];
+        d.onclick = function () { showClass(r); };
+        strip.appendChild(d);
+      })(owners[k]);
+    }
+    detail.appendChild(strip);
+  }
+  cv.addEventListener('click', function (ev) {
+    var rect = cv.getBoundingClientRect();
+    var scale = cv.width / rect.width;
+    var x = (ev.clientX - rect.left) * scale;
+    var y = (ev.clientY - rect.top) * (cv.height / rect.height);
+    if (x < LBL) { return; }
+    var col = Math.floor((x - LBL) / CELL);
+    var row = Math.floor(y / ROWH);
+    if (row >= 0 && row < N && col >= 0 && col < 256) {
+      if (ev.shiftKey) { showVertex(col); } else { showClass(row); }
+    }
+  });
+  window.__errs = [];
+  window.onerror = function (m) { window.__errs.push(m); };
+})();
+</script>
+</body>
+</html>

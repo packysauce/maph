@@ -455,3 +455,22 @@ the laws re-tested (machine_family.rs):
   run-tinting is width-agnostic; the newcomers' panels (9x9 and
   9x16, family_bell_2333.png / family_bell_2334.png) show the same
   continent-archipelago anatomy with 3x3 digit blocks.
+
+## The polytope map: the whole-machine incidence matrix, live (2026-12-27)
+
+Patrick's XKCD-internet-map ask: a big ol matrix of the whole
+polytope, each sub-matrix clickable, entirely driven by calculations.
+Built: polytope_map.rs (the emitter — the funnel order, the runs,
+the vocabularies, the tiers, the popcounts, the 34 masks as hex,
+all computed from the banked checkpoint via maph's parser) +
+playground/visual/polytope_map.html (the page). The matrix: 34
+class-rows in the funnel ladder x 256 vertex-columns in the address
+space, the CIDR seams visible as the fa-group lines; click a row =
+the class's subnet panel with the runs/vocabulary/lit/d15; click a
+column = the vertex's owners (the chips clickable through to the
+class panels). The u64 masks decode as low/high 32-bit halves in the
+browser (the JS bitwise ops are 32-bit). Verified live in the
+browser: zero errors, the drill-downs return the census numbers, the
+continent's row opens gold. The en-route bug the probe caught: the
+emitter's {:?} over a joined string made one-element arrays of
+strings — the plain interpolation fixed it.
