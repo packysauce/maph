@@ -148,3 +148,60 @@ modes) are worse than noise. The boundary, named:
   require the multiplications. "The multiplications are gone" is true
   only for the phase-carrier, and the phase-carrier alone is a 37%
   instrument on real data.
+
+## The session's learning ledger (2026-12-27, consolidated)
+
+The coding-toolkit verdicts, each measured before adopted:
+
+- **Morton**: adopted as the FIELD-PACKING tool (the fork's instruction
+  address is one word: the class and the phase interleaved through the
+  crate's own tower::interleave, the move-bit on top, the round-trip
+  exact); rejected as the vertex-LOCALITY tool (the 4-neighborhood
+  spread 9.0 vs the concatenated 8.5 — the Morton locality is a
+  quadrant property, not a 4-neighbor property).
+- **Hilbert**: rejected as the addressing tool (the spread 10.7, the
+  worst of the three) — the space-filling curves promise
+  d-consecutive-to-xy locality (the traversal direction), not
+  xy-neighbor-to-d (the addressing direction). The right tool for
+  coherent raster walks; not for address arithmetic. The concatenated
+  form stays the incumbent.
+- **De Bruijn**: verified as the time-side coding — the Morton codes
+  space, the de Bruijn codes time; the session's two layers (the
+  states vs the edges) have their respective codings. The 2/2 arity
+  (the 2-bit windows, "complex in, complex out") verified 8-of-8
+  edges on the crate's accelerated map; the honest contrast receipt:
+  the UNaccelerated map takes only 5 of 8 (the (1,1)-state phantom —
+  the acceleration is what completes the automaton).
+- **The Mertens triptych**: the session's three named-conjecture
+  postures — the Collatz (still standing, verified to 2^68, the
+  average-monotone potential measured at log(3/4) = -0.28768 vs the
+  measured -0.2873), the Mertens (fell analytically in 1985, the
+  counterexamples never exhibited — the redheffer.rs machinery is in
+  the crate), and the session's own 34 = 2+2^5 (fell to the census in
+  an afternoon). The three ways legends die or survive, all in the
+  repo.
+- **The FFFT's ceiling**: the phase-only machine on real-valued data
+  is a 37% instrument, by architecture (the real inputs carry two
+  phases; the output phases need the magnitudes; the magnitudes need
+  the multiplications). The FFFT earns its keep on complex-valued
+  machines (the cyclotomic-coefficient inputs, the holography's
+  phase-fields).
+
+## The queue, refreshed
+
+1. The hardness measurement — the PQ spike's deciding number (the
+   pre-image problem's cost, unpriced).
+2. The canopy detector — the family's basins-census sweep: a machine
+   that fails TheNobleGasIsTheGlobalMinimum is the Collatz-shaped
+   polytope; the kernel-checked claims are the acceptance tests.
+3. The two-prime Collatz canvas — the joint mod-(2^a x 3^b) machine on
+   the mixed lattice (spike 006's geometry), with the de Bruijn as its
+   parity-coding layer and the Hilbert available for its scan order.
+4. The const-generic pass riding the Index newtype — the twelve
+   hardcoded examples, the fork-addresses Index-wrapped, the Morton
+   packed words as the template.
+5. The typewriter's theorem gap — the preservation law and the
+   selector algebra over the 561 pairs; the c6/c16 residue's unnamed
+   group operation.
+6. The q12 census as the key-generation batch — the Carrier Census's
+   next rung and the PQ spike's first certifier run, dual-purpose.
