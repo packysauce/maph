@@ -225,3 +225,22 @@ The two-prime machine built on the CRT product torus — the state =
   torus is small enough to render (432 states at 2^4 x 3^3, 20,736 at
   2^8 x 3^4) — the canvas the mod-N discussion was aiming at, now
   tractable.
+
+## The two-prime axes in the binary formats (2026-12-27)
+
+Patrick's question: can the mod-2 and mod-3 axes go into the complex
+binary formats? The honest answer = two formats, not one:
+
+- **The mod-2 axis lives in the Gaussian binary (base 2i)**: in Z[i]
+  the prime 2 is ramified (2 = -i(1+i)^2), so base-2i carries the
+  ramification structure, not just the residues. The halving — the
+  down-move — is a digit-shift in base 2i, exactly as the parity
+  machine's windows are shifts in plain binary.
+- **The mod-3 axis lives in ternary (base 3)**, not binary: Z[w] is
+  where 3 ramifies (3 = -w^2(1-w)^2), but a bit-format needs base 2
+  and 3-adic digits are not bits. The drift's b+1 law IS the ternary
+  digit-loss walk, verified digit by digit: each odd step drops the
+  top ternary digit of the state.
+- **The joint canvas's binary representation = the (base-2i string,
+  base-3 string) pair** — the CRT product expressed as the two native
+  formats side by side, each shift doing its own prime's work.
