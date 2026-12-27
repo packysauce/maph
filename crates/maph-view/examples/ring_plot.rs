@@ -52,8 +52,8 @@ fn draw_text(img: &mut [u8], w: usize, x: i64, y: i64, s: &str, c: [u8; 3]) {
                     if bits & (1 << (2 - col)) != 0 {
                         for sy in 0..2 {
                             for sx in 0..2 {
-                                let px = cx + col as i64 * 2 + sx;
-                                let py = y + row as i64 * 2 + sy;
+                                let px = cx + col as i64 * 4 + sx * 2;
+                                let py = y + row as i64 * 4 + sy * 2;
                                 if px >= 0 && py >= 0 && (px as usize) < w {
                                     let i = (py as usize * w + px as usize) * 3;
                                     if i + 3 <= img.len() {
@@ -66,7 +66,7 @@ fn draw_text(img: &mut [u8], w: usize, x: i64, y: i64, s: &str, c: [u8; 3]) {
                 }
             }
         }
-        cx += 8;
+        cx += 16;
     }
 }
 
@@ -74,17 +74,18 @@ fn draw_text(img: &mut [u8], w: usize, x: i64, y: i64, s: &str, c: [u8; 3]) {
 
 const VOID: [u8; 3] = [0x04, 0x07, 0x0e];
 const GOLD: [u8; 3] = [0xff, 0xd4, 0x79];
-const CYAN: [u8; 3] = [0x62, 0xe3, 0xff];
-const ROSE: [u8; 3] = [0xff, 0x6b, 0x8b];
-const INK: [u8; 3] = [0xe3, 0xeb, 0xf9];
+const CYAN: [u8; 3] = [0x8f, 0xec, 0xff];
+const ROSE: [u8; 3] = [0xff, 0x8b, 0xa5];
+const INK: [u8; 3] = [0xff, 0xff, 0xff];
 
 fn main() {
     // one panel per class of one scenario; the CLI arg picks the scenario
-    let args: Vec<usize> = std::env::args()
-        .skip(1)
-        .filter_map(|a| a.parse().ok())
+    let joined = std::env::args().skip(1).collect::<Vec<_>>().join(",");
+    let nums: Vec<usize> = joined
+        .split(',')
+        .filter_map(|x| x.trim().parse().ok())
         .collect();
-    let (sa, oa, sb, ob) = match args.as_slice() {
+    let (sa, oa, sb, ob) = match nums.as_slice() {
         [a, b, c, d] => (*a, *b, *c, *d),
         _ => (2, 2, 2, 4), // the rung where sqrt2 goes dark with four classes
     };
@@ -104,8 +105,8 @@ fn main() {
     let n = 4 * q * q;
 
     // the raster: one panel per class, side by side
-    let panel = 320usize;
-    let pad = 24usize;
+    let panel = 640usize; // the canvas at 2x
+    let pad = 48usize;
     let width = pad + report.classes.len() * (panel + pad);
     let height = panel + 2 * pad;
     let mut rgb = vec![0u8; width * height * 3];
@@ -149,27 +150,41 @@ fn main() {
         }
         let x0 = (pad + ci * (panel + pad)) as i64;
         let y0 = pad as i64;
+        let tag = format!("c{} m{}", report.classes[ci].id, report.classes[ci].m);
+        draw_text(&mut rgb, width, x0, y0 - 4, &tag, INK);
         let half_i = panel as i64 / 2;
         let half = panel / 2;
         // the integer-radius rings: cyan circles at r = 1..q/2
         let rmax = q / 2;
         for r in 1..=rmax {
             let rr = (r * half) as f64 / rmax as f64;
+            // the radius label at the ring's top
+            let lr = format!("{}", r);
+            draw_text(
+                &mut rgb,
+                width,
+                x0 + half as i64 + 4,
+                y0 + half as i64 - (rr as i64) - 2,
+                &lr,
+                CYAN,
+            );
             let mut a = 0.0f64;
             while a < 2.0 * std::f64::consts::PI {
-                put(
-                    x0 + half_i + (rr * a.cos()) as i64,
-                    y0 + half_i + (rr * a.sin()) as i64,
-                    CYAN,
-                    &mut rgb,
-                );
-                a += 0.01;
+                for t in 0..2 {
+                    put(
+                        x0 + half_i + ((rr + t as f64) * a.cos()) as i64,
+                        y0 + half_i + ((rr + t as f64) * a.sin()) as i64,
+                        CYAN,
+                        &mut rgb,
+                    );
+                }
+                a += 0.008;
             }
         }
         // the axes, dim ink
         for t in 0..panel {
-            put(x0 + half_i, y0 + t as i64, [0x1c, 0x2b, 0x47], &mut rgb);
-            put(x0 + t as i64, y0 + half_i, [0x1c, 0x2b, 0x47], &mut rgb);
+            put(x0 + half_i, y0 + t as i64, [0x2c, 0x42, 0x6b], &mut rgb);
+            put(x0 + t as i64, y0 + half_i, [0x2c, 0x42, 0x6b], &mut rgb);
         }
         // the lit modes: each (a-part, b-pair) combo drawn, colored by
         // the a-part — the class's fingerprint lives in which a-parts
@@ -186,9 +201,9 @@ fn main() {
             };
             let x = x0 + half_i + (b0 as i64 * half as i64) / q as i64;
             let y = y0 + half_i + (b1 as i64 * half as i64) / q as i64;
-            for dx in -2i64..=2 {
-                for dy in -2i64..=2 {
-                    if dx * dx + dy * dy <= 4 {
+            for dx in -4i64..=4 {
+                for dy in -4i64..=4 {
+                    if dx * dx + dy * dy <= 16 {
                         put(x + dx, y + dy, tint, &mut rgb);
                     }
                 }
@@ -209,6 +224,8 @@ fn main() {
                 for t in -4..=4 {
                     put(x + t, y + t, ROSE, &mut rgb);
                     put(x + t, y - t, ROSE, &mut rgb);
+                    put(x + t + 1, y + t, ROSE, &mut rgb);
+                    put(x + t, y - t + 1, ROSE, &mut rgb);
                 }
             }
         }
@@ -220,10 +237,10 @@ fn main() {
     // style: no softness, the values are what they are. The IPv6
     // monkey-mode's own lesson: prefix-first ordering makes the
     // structure readable — the cells sit in the ray's layout order.
-    let cellpx = 28usize;
-    let gap = 4usize;
+    let cellpx = 56usize;
+    let gap = 8usize;
     let strip_w = 6 * q - 3; // the ray's coordinate count: the rank + 1
-    let gutter = 56usize;
+    let gutter = 112usize;
     let w_img = gutter + strip_w * (cellpx + gap) + 2 * pad;
     let h_img = report.classes.len() * (cellpx + gap) + 2 * pad + 12;
     let mut mrgb = vec![0u8; w_img * h_img * 3];
