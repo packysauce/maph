@@ -65,7 +65,10 @@ pub fn gather_integer_rows(
 }
 
 /// The integer dot of two width-`dim` vectors — the sign is the only thing the pivot asks.
-pub fn dot_int(a: &[i128], b: &[i128]) -> i128 {
+///
+/// Const: pure `i128` arithmetic over checked operations, no trait calls — the
+/// pivot tests and the claims' witnesses can both run it at compile time.
+pub const fn dot_int(a: &[i128], b: &[i128]) -> i128 {
     let mut total: i128 = 0;
     let mut i = 0usize;
     while i < a.len() && i < b.len() {
