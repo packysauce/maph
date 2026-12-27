@@ -50,10 +50,10 @@ fn draw_text(img: &mut [u8], w: usize, x: i64, y: i64, s: &str, c: [u8; 3]) {
             for (row, bits) in g.iter().enumerate() {
                 for col in 0..3 {
                     if bits & (1 << (2 - col)) != 0 {
-                        for sy in 0..2 {
-                            for sx in 0..2 {
-                                let px = cx + col as i64 * 4 + sx * 2;
-                                let py = y + row as i64 * 4 + sy * 2;
+                        for sy in 0..4 {
+                            for sx in 0..4 {
+                                let px = cx + col as i64 * 4 + sx;
+                                let py = y + row as i64 * 4 + sy;
                                 if px >= 0 && py >= 0 && (px as usize) < w {
                                     let i = (py as usize * w + px as usize) * 3;
                                     if i + 3 <= img.len() {
