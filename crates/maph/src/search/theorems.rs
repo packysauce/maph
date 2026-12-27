@@ -1440,3 +1440,66 @@ impl TheRungLadderConverges {
         Self
     }
 }
+
+/// The accelerated Collatz automaton is full at every arity: on the
+/// de Bruijn graph B(2,k) — the k-bit parity windows, 2^(k+1) edges —
+/// the accelerated map's (3n+1)/2 dynamics takes every edge at every
+/// k measured (k = 1..6, the census 4/4, 8/8, 16/16, 32/32, 64/64,
+/// 128/128). The mechanism: the acceleration injects the odd
+/// multiplication's mixing into the parity dynamics, and mod 2^k that
+/// mixing reaches every residue. The honest contrast: the
+/// UNaccelerated map takes only 5 of 8 at k=2 — the (1,1)-state is a
+/// phantom there; the acceleration is what completes the automaton.
+/// The lens: Patrick's arity framing (the 1/1 Morton vs the 2/2
+/// de Bruijn — the space-coding vs the time-coding); the engine: the
+/// parity-window census over the accelerated map.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheAcceleratedAutomatonIsFull::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        body = "def stepA (n : ℕ) : ℕ := if n % 2 = 0 then n / 2 else (3 * n + 1) / 2",
+        prop = "stepA 1 = 2 ∧ stepA 2 = 1 ∧ stepA 3 = 5 ∧ stepA 5 = 8",
+        by = "decide"
+    )
+)]
+pub struct TheAcceleratedAutomatonIsFull;
+
+impl TheAcceleratedAutomatonIsFull {
+    /// Hand over the claim, or refuse. The runtime census: the
+    /// parity-window coverage over the arities k = 1..6.
+    #[cfg(feature = "std")]
+    pub fn witness() -> Self {
+        let step = |n: u64| -> u64 { if n % 2 == 0 { n / 2 } else { (3 * n + 1) / 2 } };
+        for k in 1..=6usize {
+            let states = 1usize << k;
+            let total_edges = 2 * states;
+            let mut taken = vec![false; total_edges];
+            for n in 1u64..2_000_000 {
+                let mut window = 0usize;
+                let mut m = n;
+                for _ in 0..k {
+                    window = (window << 1) | (m % 2) as usize;
+                    m = step(m);
+                }
+                let next_p = (m % 2) as usize;
+                let edge = window * 2 + next_p;
+                if edge < total_edges {
+                    taken[edge] = true;
+                }
+            }
+            let count = taken.iter().filter(|&&x| x).count();
+            assert!(
+                count == total_edges,
+                "the arity-{} automaton is not full: {}/{}",
+                k,
+                count,
+                total_edges
+            );
+        }
+        Self
+    }
+}
