@@ -474,3 +474,33 @@ browser: zero errors, the drill-downs return the census numbers, the
 continent's row opens gold. The en-route bug the probe caught: the
 emitter's {:?} over a joined string made one-element arrays of
 strings — the plain interpolation fixed it.
+
+## The ribosome reading (2026-12-27, Patrick's)
+
+The polytope map "looks like DNA" — and the machine already carries
+the tape/reader/product shape in its own banked parts. The mapping,
+with its honest boundary:
+
+- **The tape** = the address string (the clock's rising edge loads
+  it: "the tape loaded — the address string as the (fa, fb)
+  matrix" — already in the donut PC's clock panel).
+- **The codons** = the 4-bit b0 nibbles at each (fa, b1) cell — a
+  4-letter alphabet (the phases {0,1,w,w^2}) with degenerate
+  readings, like the genetic code's 4 bases over 3 positions. The
+  row-vocabulary census IS a degeneracy census: c16 reads the tape
+  with 4 codons, c0 with 12, the 16-tier classes with the full
+  table.
+- **The translation** = the XOR instruction execution (the delta's
+  moved bits) — deterministic where the ribosome is stochastic.
+- **The start and the stop** = c0 (the dense core the machine steps
+  from) and c15 (the noble gas absorbing every descent) — the
+  machine's own start/stop structure, certified.
+- **The proteins** = the descent paths (the funnel ladder reads the
+  routes, the auth-path siblings read the branches).
+
+Where it breaks: no chemistry, no error correction, no replication;
+the incidence matrix's band look is the gel/coverage-track rendering
+genre. The cute part that is NOT a coincidence: both systems are
+small alphabets over a 4-base code with degenerate readings and a
+start/stop structure — the vocabulary census measures the
+degeneracy, and the funnel measures the reading's direction.
