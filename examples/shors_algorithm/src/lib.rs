@@ -283,7 +283,7 @@ type Field = Elem<Root<Q, CEIL>, CEIL>;
 /// The indicator of the coset `offset + r Z` in `Z/Q`: one on the coset, zero off it.
 pub const fn comb(x: usize, offset: usize, r: usize) -> bool {
     assert!(r >= 1, "a coset needs a period");
-    (x + r - offset % r) % r == 0
+    (x + r - offset % r).is_multiple_of(r)
 }
 
 /// `F(k) = sum over x of f(x) zeta_Q^(k x)`, exactly, in `Z[zeta_Q]`.
@@ -302,10 +302,10 @@ pub const fn transform(k: usize, offset: usize, r: usize) -> Field {
 /// The closed form: `(Q/r) zeta_Q^(k offset)` on the teeth, zero between them.
 pub const fn prediction(k: usize, offset: usize, r: usize) -> Field {
     assert!(
-        Q % r == 0,
+        Q.is_multiple_of(r),
         "the closed form needs the period to divide the length"
     );
-    if k % (Q / r) != 0 {
+    if !k.is_multiple_of(Q / r) {
         return Field::zero();
     }
     let mut weight = Field::zero();
@@ -344,7 +344,7 @@ const fn check_comb(offset: usize, r: usize) {
             Some(weight) => weight,
             None => panic!("the transform's squared modulus is not rational"),
         };
-        let expected = if k % (Q / r) == 0 {
+        let expected = if k.is_multiple_of(Q / r) {
             ((Q / r) * (Q / r)) as i64
         } else {
             0
@@ -396,11 +396,7 @@ pub const fn read_out(y: usize, scale: usize, bound: usize) -> (usize, usize) {
         let floor = q * y / scale;
         let mut p = floor;
         while p <= floor + 1 && p <= q {
-            let num = if y * q > p * scale {
-                y * q - p * scale
-            } else {
-                p * scale - y * q
-            };
+            let num = (y * q).abs_diff(p * scale);
             if num * best_q < best_num * q {
                 best_p = p;
                 best_q = q;

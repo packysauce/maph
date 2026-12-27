@@ -1154,8 +1154,8 @@ fn show_plan(
             }
             println!("plan: {number} {name} (demand {demand})\n");
             println!(
-                "{:>5}  {:<28} {:>10}  {}",
-                "step", "build", "carries", "makes unnecessary"
+                "{:>5}  {:<28} {:>10}  makes unnecessary",
+                "step", "build", "carries"
             );
             for (at, build) in builds.iter().enumerate() {
                 let dead = if build.dead.is_empty() {

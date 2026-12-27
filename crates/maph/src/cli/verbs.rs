@@ -1400,15 +1400,9 @@ pub fn annotated_theorems() -> Vec<(String, String, String, String)> {
 /// re-deriving centuries of it, the way a compiler delegates to the runtime
 /// rather than emitting its own malloc. The `std::fmt::Debug` alternate mode
 /// (`{:#?}`) of the proof tree.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct LeanConfig {
     pub mathlib: bool,
-}
-
-impl Default for LeanConfig {
-    fn default() -> Self {
-        LeanConfig { mathlib: false }
-    }
 }
 
 /// The delegation table: a symbol's name in Mathlib, when the lowering knows

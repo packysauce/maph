@@ -512,10 +512,7 @@ pub(crate) fn fn_rows(
         emit_item: bool,
     ) -> Result<proc_macro2::TokenStream, syn::Error> {
         let name = function.sig.ident.clone();
-        let text = match definition(function, args.ceiling) {
-            Ok(text) => text,
-            Err(error) => return Err(error),
-        };
+        let text = definition(function, args.ceiling)?;
         let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
         let mut dependencies = calls(function);
         for extra in &args.deps {

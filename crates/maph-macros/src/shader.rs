@@ -330,48 +330,48 @@ impl<S: Spelling> Body<S> {
             syn::Expr::Path(_) => Some(&*it.expr),
             _ => None,
         };
-        if let Some(syn::Expr::Path(path)) = iter_receiver {
-            if let Some(ident) = path.path.get_ident() {
-                let recv = ident.to_string();
-                if let Some((_, elem, len)) = self
-                    .arrays
-                    .iter()
-                    .find(|(name, _, _)| *name == recv)
-                    .cloned()
-                {
-                    let index = self.loops;
-                    self.loops += 1;
-                    let counter = format!("_i{index}");
-                    let header = S::for_header(&counter, "0", "<", &len);
-                    self.line(&header);
-                    self.indent += 1;
-                    let value = format!("{recv}[{counter}]");
-                    let bind = S::local(false, &elem, &pattern.ident.to_string(), &value);
-                    self.line(&bind);
-                    self.block(&it.body)?;
-                    self.indent -= 1;
-                    self.line("}");
-                    return Ok(());
-                }
-                if let Some((_, item)) = self
-                    .iterators
-                    .iter()
-                    .find(|(name, _)| *name == recv)
-                    .cloned()
-                {
-                    let bind = S::local(true, &item, &pattern.ident.to_string(), "0");
-                    self.line(&bind);
-                    let next = S::call_name("next");
-                    self.line(&format!(
-                        "while ({next}({recv}, &mut {})) {{",
-                        pattern.ident
-                    ));
-                    self.indent += 1;
-                    self.block(&it.body)?;
-                    self.indent -= 1;
-                    self.line("}");
-                    return Ok(());
-                }
+        if let Some(syn::Expr::Path(path)) = iter_receiver
+            && let Some(ident) = path.path.get_ident()
+        {
+            let recv = ident.to_string();
+            if let Some((_, elem, len)) = self
+                .arrays
+                .iter()
+                .find(|(name, _, _)| *name == recv)
+                .cloned()
+            {
+                let index = self.loops;
+                self.loops += 1;
+                let counter = format!("_i{index}");
+                let header = S::for_header(&counter, "0", "<", &len);
+                self.line(&header);
+                self.indent += 1;
+                let value = format!("{recv}[{counter}]");
+                let bind = S::local(false, &elem, &pattern.ident.to_string(), &value);
+                self.line(&bind);
+                self.block(&it.body)?;
+                self.indent -= 1;
+                self.line("}");
+                return Ok(());
+            }
+            if let Some((_, item)) = self
+                .iterators
+                .iter()
+                .find(|(name, _)| *name == recv)
+                .cloned()
+            {
+                let bind = S::local(true, &item, &pattern.ident.to_string(), "0");
+                self.line(&bind);
+                let next = S::call_name("next");
+                self.line(&format!(
+                    "while ({next}({recv}, &mut {})) {{",
+                    pattern.ident
+                ));
+                self.indent += 1;
+                self.block(&it.body)?;
+                self.indent -= 1;
+                self.line("}");
+                return Ok(());
             }
         }
         let syn::Expr::Range(range) = &*it.expr else {
@@ -640,18 +640,16 @@ fn iterator_item(function: &syn::ItemFn, name: &str) -> Option<syn::Type> {
     let scan_bounds =
         |bounds: &syn::punctuated::Punctuated<syn::TypeParamBound, syn::token::Plus>| {
             for bound in bounds {
-                if let syn::TypeParamBound::Trait(tb) = bound {
-                    if let Some(segment) = tb.path.segments.last() {
-                        if segment.ident == "Iterator" || segment.ident == "IntoIterator" {
-                            if let syn::PathArguments::AngleBracketed(args) = &segment.arguments {
-                                for arg in &args.args {
-                                    if let syn::GenericArgument::AssocType(binding) = arg {
-                                        if binding.ident == "Item" {
-                                            return Some(binding.ty.clone());
-                                        }
-                                    }
-                                }
-                            }
+                if let syn::TypeParamBound::Trait(tb) = bound
+                    && let Some(segment) = tb.path.segments.last()
+                    && (segment.ident == "Iterator" || segment.ident == "IntoIterator")
+                    && let syn::PathArguments::AngleBracketed(args) = &segment.arguments
+                {
+                    for arg in &args.args {
+                        if let syn::GenericArgument::AssocType(binding) = arg
+                            && binding.ident == "Item"
+                        {
+                            return Some(binding.ty.clone());
                         }
                     }
                 }
@@ -659,24 +657,21 @@ fn iterator_item(function: &syn::ItemFn, name: &str) -> Option<syn::Type> {
             None
         };
     for parameter in &function.sig.generics.params {
-        if let syn::GenericParam::Type(tp) = parameter {
-            if tp.ident == name {
-                if let Some(item) = scan_bounds(&tp.bounds) {
-                    return Some(item);
-                }
-            }
+        if let syn::GenericParam::Type(tp) = parameter
+            && tp.ident == name
+            && let Some(item) = scan_bounds(&tp.bounds)
+        {
+            return Some(item);
         }
     }
     if let Some(where_clause) = &function.sig.generics.where_clause {
         for predicate in &where_clause.predicates {
-            if let syn::WherePredicate::Type(pt) = predicate {
-                if let syn::Type::Path(path) = &pt.bounded_ty {
-                    if path.path.is_ident(name) {
-                        if let Some(item) = scan_bounds(&pt.bounds) {
-                            return Some(item);
-                        }
-                    }
-                }
+            if let syn::WherePredicate::Type(pt) = predicate
+                && let syn::Type::Path(path) = &pt.bounded_ty
+                && path.path.is_ident(name)
+                && let Some(item) = scan_bounds(&pt.bounds)
+            {
+                return Some(item);
             }
         }
     }
@@ -746,16 +741,14 @@ pub(crate) fn definition<S: Spelling>(
                     ));
                 };
                 let name = pattern.ident.to_string();
-                if let syn::Type::Path(path) = &*typed.ty {
-                    if let Some(ident) = path.path.get_ident() {
-                        if let Some((_, item)) =
-                            type_items.iter().find(|(n, _)| *n == ident.to_string())
-                        {
-                            iterators.push((name.clone(), item.clone()));
-                            parameters.push(S::slice_parameter(&name, item));
-                            continue;
-                        }
-                    }
+                if let syn::Type::Path(path) = &*typed.ty
+                    && let Some(ident) = path.path.get_ident()
+                    && let Some((_, item)) =
+                        type_items.iter().find(|(n, _)| *n == ident.to_string())
+                {
+                    iterators.push((name.clone(), item.clone()));
+                    parameters.push(S::slice_parameter(&name, item));
+                    continue;
                 }
                 let declaration = match array_of(&typed.ty) {
                     Some(array) => {

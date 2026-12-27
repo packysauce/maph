@@ -89,7 +89,7 @@ pub fn split_by_registry(names: &[String]) -> (Vec<String>, Vec<String>) {
     let mut named = Vec::new();
     let mut fragments = Vec::new();
     for name in names {
-        if registered.iter().any(|entry| *entry == name.as_str()) {
+        if registered.contains(&name.as_str()) {
             named.push(name.clone());
         } else {
             fragments.push(name.clone());

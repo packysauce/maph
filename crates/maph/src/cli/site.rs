@@ -375,7 +375,7 @@ pub fn site(check: bool) -> Result<(), String> {
     // names, and `public/` is served from a different directory, so a page that says `src="view.js"` finds it only
     // if it was copied. The population is the directory, for the same reason `pages()` is.
     let mut assets = 0usize;
-    for entry in std::fs::read_dir(&root.join(WEB)).map_err(|why| format!("{WEB}/: {why}"))? {
+    for entry in std::fs::read_dir(root.join(WEB)).map_err(|why| format!("{WEB}/: {why}"))? {
         let entry = entry.map_err(|why| format!("{WEB}/: {why}"))?;
         let name = entry.file_name().to_string_lossy().to_string();
         let is_page = name.ends_with(".html");

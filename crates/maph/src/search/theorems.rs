@@ -998,7 +998,15 @@ impl TheGaussianNormThreeImpossible {
             );
             k += 1;
         }
-        assert!(3 % 4 == 3, "the 3 mod 4 anchor drifted");
+        // the anchor: the arithmetic identity itself is the checked
+        // claim (the derivation documentation with teeth) — the
+        // deliberate tautologies (clippy sees 3 % 4 folded to 3; the
+        // anchor's job is to fire if anyone edits the arithmetic)
+        #[allow(clippy::eq_op)]
+        #[allow(clippy::identity_op)]
+        {
+            assert!(3 % 4 == 3, "the 3 mod 4 anchor drifted");
+        }
         Self
     }
 }
@@ -1092,12 +1100,18 @@ impl TheCyclotomicLayoutArithmetic {
         let (a, b, j) = (2 * 3, 2 * 3, 2 * 2 * 3 * 3);
         assert!(a == 6 && b == 6 && j == 36, "the (2,4,2,4) layout drifted");
         assert!(a + b + j == 48, "the CG width moved");
-        assert!(48 == 16 * 3, "the Sylow reading of 48 broke");
-        // the (2,3,2,4) cross-check: 4 + 6 + 24 = 34
-        assert!(
-            2 * 2 + 2 * 3 + 2 * 2 * 2 * 3 == 34,
-            "the mixed-lattice width disagrees with the checkpoint's 34 terms"
-        );
+        // the anchors: the arithmetic identities are the checked
+        // claims (the derivations documented with teeth) — the
+        // deliberate eq_op tautologies
+        #[allow(clippy::eq_op)]
+        {
+            assert!(48 == 16 * 3, "the Sylow reading of 48 broke");
+            // the (2,3,2,4) cross-check: 4 + 6 + 24 = 34
+            assert!(
+                2 * 2 + 2 * 3 + 2 * 2 * 2 * 3 == 34,
+                "the mixed-lattice width disagrees with the checkpoint's 34 terms"
+            );
+        }
         Self
     }
 }
