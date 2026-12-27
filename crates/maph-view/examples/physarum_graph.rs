@@ -156,11 +156,68 @@ fn main() {
         .into_iter()
         .map(|((i, j), l)| (i, j, l))
         .collect();
-    // the render: the circle layout, the carrying tubes at their widths
+    let max_load = tube_loads.iter().map(|&(_, _, l)| l).max().unwrap_or(1);
+    // the force-directed layout: the tubes are springs whose strength
+    // is their flux (the physarum's own adaptation — the carrying tubes
+    // pull their endpoints together), the nodes repel, the machine
+    // organizes itself. The circle is only the seed.
     let side = 1100usize;
     let cx = (side / 2) as f64;
     let cy = (side / 2) as f64;
     let radius = 460.0f64;
+    let pos_seed = |i: usize| -> (f64, f64) {
+        let th = 2.0 * std::f64::consts::PI * i as f64 / n as f64 - std::f64::consts::PI / 2.0;
+        (cx + radius * th.cos(), cy + radius * th.sin())
+    };
+    let mut pos_xy: Vec<(f64, f64)> = (0..n).map(pos_seed).collect();
+    let living: Vec<(usize, usize, f64)> = tube_loads
+        .iter()
+        .filter(|&&(_, _, l)| l > 0)
+        .map(|&(i, j, l)| (i, j, l as f64 / max_load as f64))
+        .collect();
+    let rest = 120.0f64; // the tube's rest length
+    let mut temp = 60.0f64;
+    for _iter in 0..600 {
+        let mut fx = vec![0.0f64; n];
+        let mut fy = vec![0.0f64; n];
+        // the springs: the living tubes pull, the strength = the flux
+        for &(i, j, w) in &living {
+            let (x1, y1) = pos_xy[i];
+            let (x2, y2) = pos_xy[j];
+            let (dx, dy) = (x2 - x1, y2 - y1);
+            let d = (dx.hypot(dy)).max(1.0);
+            let f = w * (d - rest) / d * 0.08;
+            fx[i] += f * dx;
+            fy[i] += f * dy;
+            fx[j] -= f * dx;
+            fy[j] -= f * dy;
+        }
+        // the repulsion: every pair pushes apart
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let (x1, y1) = pos_xy[i];
+                let (x2, y2) = pos_xy[j];
+                let (dx, dy) = (x1 - x2, y1 - y2);
+                let d2 = (dx * dx + dy * dy).max(25.0);
+                let d = d2.sqrt();
+                let f = 24000.0 / d2;
+                fx[i] += f * dx / d;
+                fy[i] += f * dy / d;
+                fx[j] -= f * dx / d;
+                fy[j] -= f * dy / d;
+            }
+        }
+        // the centering pull + the cooled step
+        for i in 0..n {
+            fx[i] += (cx - pos_xy[i].0) * 0.002;
+            fy[i] += (cy - pos_xy[i].1) * 0.002;
+            let step = (fx[i].hypot(fy[i])).min(temp);
+            let d = (fx[i].hypot(fy[i])).max(1e-9);
+            pos_xy[i].0 += fx[i] / d * step;
+            pos_xy[i].1 += fy[i] / d * step;
+        }
+        temp *= 0.99;
+    }
     let mut rgb = vec![0u8; side * side * 3];
     for px in rgb.chunks_mut(3) {
         px.copy_from_slice(&VOID);
@@ -171,12 +228,8 @@ fn main() {
             img[i..i + 3].copy_from_slice(&c);
         }
     };
-    let pos = |i: usize| -> (f64, f64) {
-        let th = 2.0 * std::f64::consts::PI * i as f64 / n as f64 - std::f64::consts::PI / 2.0;
-        (cx + radius * th.cos(), cy + radius * th.sin())
-    };
+    let pos = |i: usize| -> (f64, f64) { pos_xy[i] };
     // the tubes: the widths ∝ the sqrt of the load
-    let max_load = tube_loads.iter().map(|&(_, _, l)| l).max().unwrap_or(1);
     for &(i, j, load) in &tube_loads {
         if load == 0 {
             continue; // the starved tube dies
