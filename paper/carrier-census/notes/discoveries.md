@@ -686,3 +686,48 @@ The lattice mysteries the machine could accelerate:
 - **The crystallographic restriction table**: the digit-block
   decomposition per mod-p (2 square, 3 hexagon, 4 nested squares,
   5+ none) — the block census classifies the periodic geometries.
+
+## The phylogenetic reading: the theory fleshed (2026-12-27, Patrick's starfish)
+
+"You share 99% of your DNA with a starfish" — the vertex snapshot as
+the genome. The census (phylogeny.rs) quantified it, and the
+certified machinery already carries the rest of the theory:
+
+- **The starfish number**: every class shares a mean **97.9%** of its
+  smaller genome with c15 (the range 96-99%) — the machine's "99%
+  with a starfish" is LITERALLY true, and it is the quantitative
+  shadow of the certified common-ancestry theorem
+  (TheNobleGasIsTheGlobalMinimum: every state descends to c15). The
+  shared bulk and the descent are the same fact read twice.
+- **The between-species diversity**: the pairwise Jaccard 0.15-0.86,
+  the mean 0.436; the shared-of-smaller mean 74.5% (the quartiles
+  62/76/88). The top siblings: c2 x c16 at 0.860 (the funnel's hub
+  pair!), c13 x c30 at 0.855 (the near-twin, the Hamming-10 pair).
+- **The phylogeny** = the certified descent tree: the greedy
+  nearest-neighbor walk on the Hamming metric IS the
+  nearest-neighbor-joining phylogeny construction, run on the
+  certified distance matrix. The tree exists and is drawn
+  (descent_tree.rs).
+- **The molecular clock** = the funnel layers: the Hamming depth to
+  c15 spans 82-187 (the mean 151) — the genotype distance IS the
+  lineage depth by construction.
+- **The conserved homologs** = the delegation families (the noble
+  gas recurring at every rung = the conserved gene; P3's embedding
+  prediction = the conserved synteny).
+- **The epistasis** = spike 007's synthetic-lethal pairs ({5,12}
+  holding c11/c16 apart, {20,22} holding c10/c13).
+- **The neutral networks** = the nullity-20 synonym space; **the
+  code degeneracy** = the vocabulary tiers.
+
+The theory's new falsifiable predictions: (a) the homologous classes
+(the recurring families) should show HIGHER Jaccard than the
+non-homologs — checkable at q12 against P3's embedding; (b) the
+phylogeny built from the deltas should AGREE with the phylogeny
+built from the shared bulk (the two tree constructions — the
+descent tree and the UPGMA on the Jaccards — should give the same
+topology; a disagreement = the metrics disagree, a real finding).
+
+The honest boundaries: no populations, no selection, no
+recombination; the phenotype = the class geometry (the
+mask-to-ray map); the machine's evolution is a certified walk, not a
+population process.
