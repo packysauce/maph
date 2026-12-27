@@ -286,6 +286,179 @@ fn main() {
         DIM,
     );
     let path = "/Users/packy/.hermes/profiles/haskell/cache/scratch/physarum_graph.png";
+    // ---- the layered (Sugiyama) render: the y = the hop-depth from
+    // c15 on the living tubes, the x = the barycenter-ordered — the
+    // crossings minimized, the hierarchy vertical, the oddballs loud
+    let side2 = 1100usize;
+    let mut rgb2 = vec![0u8; side2 * side2 * 3];
+    for px in rgb2.chunks_mut(3) {
+        px.copy_from_slice(&VOID);
+    }
+    // the BFS depth from c15 on the living tubes (the undirected)
+    let mut depth: Vec<i64> = vec![-1; n];
+    depth[goal] = 0;
+    let mut frontier = vec![goal];
+    while !frontier.is_empty() {
+        let mut next_f = Vec::new();
+        for &u in &frontier {
+            for &(i, j, _) in &tube_loads {
+                if i == u || j == u {
+                    let v = if i == u { j } else { i };
+                    if depth[v] < 0 {
+                        depth[v] = depth[u] + 1;
+                        next_f.push(v);
+                    }
+                }
+            }
+        }
+        frontier = next_f;
+    }
+    let max_depth = depth.iter().cloned().max().unwrap_or(0);
+    let mut layers: Vec<Vec<usize>> = vec![Vec::new(); (max_depth + 1) as usize];
+    for i in 0..n {
+        let d = if depth[i] < 0 {
+            max_depth + 1
+        } else {
+            depth[i]
+        };
+        layers[d as usize].push(i);
+    }
+    let nl = layers.len();
+    // the barycenter ordering: 8 sweeps over the layers
+    let mut order: Vec<f64> = (0..n).map(|i| i as f64).collect();
+    for _sweep in 0..8 {
+        for d in 1..nl {
+            let mut keyed: Vec<(f64, usize)> = layers[d]
+                .iter()
+                .map(|&i| {
+                    let bs: Vec<f64> = tube_loads
+                        .iter()
+                        .filter(|&&(a, b, l)| l > 0 && (a == i || b == i))
+                        .map(|&(a, b, _)| if a == i { order[b] } else { order[a] })
+                        .collect();
+                    let mean = if bs.is_empty() {
+                        order[i]
+                    } else {
+                        bs.iter().sum::<f64>() / bs.len() as f64
+                    };
+                    (mean, i)
+                })
+                .collect();
+            keyed.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            for (rank, &(_, i)) in keyed.iter().enumerate() {
+                order[i] = rank as f64;
+            }
+            layers[d] = keyed.iter().map(|&(_, i)| i).collect();
+        }
+        for d in (0..nl.saturating_sub(1)).rev() {
+            let mut keyed: Vec<(f64, usize)> = layers[d]
+                .iter()
+                .map(|&i| {
+                    let bs: Vec<f64> = tube_loads
+                        .iter()
+                        .filter(|&&(a, b, l)| l > 0 && (a == i || b == i))
+                        .map(|&(a, b, _)| if a == i { order[b] } else { order[a] })
+                        .collect();
+                    let mean = if bs.is_empty() {
+                        order[i]
+                    } else {
+                        bs.iter().sum::<f64>() / bs.len() as f64
+                    };
+                    (mean, i)
+                })
+                .collect();
+            keyed.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            for (rank, &(_, i)) in keyed.iter().enumerate() {
+                order[i] = rank as f64;
+            }
+            layers[d] = keyed.iter().map(|&(_, i)| i).collect();
+        }
+    }
+    // the positions: the y = the layer (the flow falls down), the x = the order
+    let pos2 = |i: usize| -> (f64, f64) {
+        let d = if depth[i] < 0 {
+            max_depth + 1
+        } else {
+            depth[i]
+        };
+        let li = layers[d as usize].iter().position(|&x| x == i).unwrap_or(0);
+        let lw = layers[d as usize].len().max(1);
+        let x = 90.0 + (side2 as f64 - 180.0) * (li as f64 + 0.5) / lw as f64;
+        let y = (side2 - 120) as f64 - (side2 as f64 - 240.0) * d as f64 / nl as f64;
+        (x, y)
+    };
+    let put2 = |x: i64, y: i64, c: [u8; 3], img: &mut [u8]| {
+        if x >= 0 && y >= 0 && (x as usize) < side2 && (y as usize) < side2 {
+            let i = (y as usize * side2 + x as usize) * 3;
+            img[i..i + 3].copy_from_slice(&c);
+        }
+    };
+    for &(i, j, load) in &tube_loads {
+        if load == 0 {
+            continue;
+        }
+        let (x1, y1) = pos2(i);
+        let (x2, y2) = pos2(j);
+        let thickness = 1.0 + 5.0 * (load as f64 / max_load as f64).sqrt();
+        let steps = ((x2 - x1).hypot(y2 - y1) as usize).max(1);
+        for s in 0..=steps {
+            let f = s as f64 / steps as f64;
+            let x = x1 + f * (x2 - x1);
+            let y = y1 + f * (y2 - y1);
+            let half = (thickness / 2.0) as i64;
+            for dy in -half..=half {
+                for dx in -half..=half {
+                    put2(x as i64 + dx, y as i64 + dy, [0x2c, 0x42, 0x6b], &mut rgb2);
+                }
+            }
+        }
+    }
+    for i in 0..n {
+        let (x, y) = pos2(i);
+        let (xi, yi) = (x as i64, y as i64);
+        let r = if i == goal { 10 } else { 6 };
+        let c = if i == 27 {
+            [0xff, 0x8b, 0xa5]
+        } else if i == goal {
+            CYAN
+        } else {
+            GOLD
+        };
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx * dx + dy * dy <= r * r {
+                    put2(xi + dx, yi + dy, c, &mut rgb2);
+                }
+            }
+        }
+        draw_text(
+            &mut rgb2,
+            side2,
+            xi + r + 2,
+            yi - 2,
+            &format!("c{}", i),
+            if i == 27 { [0xff, 0x8b, 0xa5] } else { DIM },
+        );
+    }
+    draw_text(
+        &mut rgb2,
+        side2,
+        20,
+        20,
+        "the layered physarum: the y = the hop-depth from c15, the crossings barycenter-minimized, c27 the rose",
+        DIM,
+    );
+    let path2 = "/Users/packy/.hermes/profiles/haskell/cache/scratch/physarum_layers.png";
+    let file2 = std::fs::File::create(path2).expect("the file");
+    let mut bw2 = std::io::BufWriter::new(file2);
+    let mut enc2 = png::Encoder::new(&mut bw2, side2 as u32, side2 as u32);
+    enc2.set_color(png::ColorType::Rgb);
+    enc2.set_depth(png::BitDepth::Eight);
+    let mut w2 = enc2.write_header().expect("the header");
+    w2.write_image_data(&rgb2).expect("the data");
+    drop(w2);
+    bw2.flush().expect("the flush");
+    println!("wrote {path2}");
     let file = std::fs::File::create(path).expect("the file");
     let mut bw = std::io::BufWriter::new(file);
     let mut encoder = png::Encoder::new(&mut bw, side as u32, side as u32);
