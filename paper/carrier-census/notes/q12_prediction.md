@@ -61,14 +61,42 @@ weave/valence reading dies.
 
 Two invariants that held at every probed pair and should be
 mechanism-level (not rung accidents):
-1. **The moved-bit signature**: every cell of every class-pair delta is
-   edge-adjacent (the 4-neighborhood) to an agreement cell. (Verified
-   24/24 on c17/c18.)
+
+1. **RETRACTED before the walk (2026-12-27, the falsifier fired
+   early).** The moved-bit signature ("every cell of every
+   class-pair delta is edge-adjacent to an agreement cell,
+   verified 24/24 on c17/c18") was falsified by the full census it
+   never ran: 9,372 of 85,696 delta cells have no agreeing
+   4-neighbor, 3,660 no agreeing 8-neighbor either — the deltas
+   carry block interiors, not just edges. The 24/24-by-eye
+   universalization was the overreach. The q12 walk is moot for
+   this prediction; the honest mechanism candidate that survives:
+   the deltas are MOSTLY edge (89% touch an agreement cell) — as a
+   tendency, not a law.
 2. **The arithmetic selector**: the deltas' selectors are mod-k
    patterns (the c17/c18 selector = the fb ≡ 1 mod 4 rows exactly).
 
-**Falsifier**: interior-isolated delta cells at q = 12 → the
-gated-derivative mechanism is a (2,4,2,4) accident.
+**Falsifier (P5.2 only)**: the selectors at q = 12 stop being mod-k
+patterns → the gated-derivative mechanism is a (2,4,2,4) accident.
+
+## P6 — the machine's three laws (the oracle play, 2026-12-27)
+
+The family census (machine_family.rs) held three laws on all seven
+certified machines; they pre-register the anatomy of the 17-class
+q12 machine before the walk:
+
+1. **Exactly ONE vocabulary-2 class** (the continent/noble
+   signature, 7/7).
+2. **The funnel rule**: the funnel nonempty iff n ≥ 3 — at n = 17,
+   the funnel is nonempty (held 7/7: 0/0/3/7/32/2/7 riders).
+3. **The tier set deepens with width**: q12's vocabulary tiers
+   include {2, 4} and run at least three deep (the (2,3,2,4)
+   9-class machine already reached {2,4,9}; at 17 classes the
+   expectation is ≥ 3 tiers, plausibly 4-5).
+
+**Falsifier**: the q12 checkpoint's machine-family census breaks any
+of the three → the family laws are (2,4,2,4)-shaped accidents, and
+the census-as-oracle program closes.
 
 ## The cost note
 

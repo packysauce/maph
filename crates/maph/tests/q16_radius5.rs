@@ -127,6 +127,14 @@ fn primitive16<const P: u64>() -> u64 {
 
 #[test]
 fn the_radius5_ring_lights_at_q16() {
+    // gated: the full (2,2,2,16) DD walk outgrows any CI budget (the
+    // growth law's q = 16 territory: billions of facets; the walk
+    // ground the CI suite for hours at 99% CPU). Launched
+    // deliberately with Q16_R5=1, the crown_seed pattern.
+    if std::env::var("Q16_R5").is_err() {
+        eprintln!("skipped: Q16_R5 gates the q=16 radius-5 walk");
+        return;
+    }
     let q = 16usize;
     let rows = Rows::of_scenario(2, 2, 2, q).expect("the scenario certifies");
     eprintln!("the walk begins (2,2,2,16): n = {}", 4 * q * q);

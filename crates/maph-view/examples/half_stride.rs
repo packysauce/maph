@@ -21,14 +21,20 @@ fn main() {
     let n = masks.len();
     let goal = 15usize;
     let ham_bits = |a: &[u64], b: &[u64]| -> usize {
-        a.iter().zip(b.iter()).map(|(x, y)| (x ^ y).count_ones() as usize).sum()
+        a.iter()
+            .zip(b.iter())
+            .map(|(x, y)| (x ^ y).count_ones() as usize)
+            .sum()
     };
     let pop = |a: &[u64]| -> usize { a.iter().map(|w| w.count_ones() as usize).sum() };
     let runs_of = |a: &[u64]| -> usize {
         let mut runs = 0usize;
         let mut prev = false;
         for v in 0..256usize {
-            let lit = a.get(v / 64).map(|w| (w >> (v % 64)) & 1 == 1).unwrap_or(false);
+            let lit = a
+                .get(v / 64)
+                .map(|w| (w >> (v % 64)) & 1 == 1)
+                .unwrap_or(false);
             if lit && !prev {
                 runs += 1;
             }
@@ -42,7 +48,10 @@ fn main() {
                 let mut w = 0u16;
                 for fb in 0..16usize {
                     let v = fa * 16 + fb;
-                    if a.get(v / 64).map(|w| (w >> (v % 64)) & 1 == 1).unwrap_or(false) {
+                    if a.get(v / 64)
+                        .map(|w| (w >> (v % 64)) & 1 == 1)
+                        .unwrap_or(false)
+                    {
                         w |= 1 << fb;
                     }
                 }
@@ -81,9 +90,15 @@ fn main() {
         let mut inter = vec![0u64; 4];
         for v in 0..256usize {
             let bit = if v % 2 == 0 {
-                masks[a].get(v / 64).map(|x| (x >> (v % 64)) & 1 == 1).unwrap_or(false)
+                masks[a]
+                    .get(v / 64)
+                    .map(|x| (x >> (v % 64)) & 1 == 1)
+                    .unwrap_or(false)
             } else {
-                masks[b].get(v / 64).map(|x| (x >> (v % 64)) & 1 == 1).unwrap_or(false)
+                masks[b]
+                    .get(v / 64)
+                    .map(|x| (x >> (v % 64)) & 1 == 1)
+                    .unwrap_or(false)
             };
             if bit {
                 inter[v / 64] |= 1 << (v % 64);
