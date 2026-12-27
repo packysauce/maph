@@ -574,3 +574,42 @@ emulator?" — the grounded answer:
   and a new instance of the GP-map class Schuster's field studies,
   testable by their methods (the knockout screen IS their
   essentiality method).
+
+## Spike 008 candidate — the tape of matrices, the half-stride intermediate (2026-12-27, Patrick's)
+
+The riff: overlapping tapes reaching into the neighboring matrix via
+the clock's expansion/contraction cycle; a tape of MATRICES where
+one cell communicates with the next by moving the operation window
+half a stride; "when we untangle the matrix to an array, half of one
+cell's bits and half of the next cell's bits make up the intermediate
+cell" — like an in-progress protein piling up before detaching into
+a free-standing object.
+
+The mapping to the banked machinery, all three parts already
+certified primitives:
+
+1. **The half-stride intermediate = the tower's interleave** — half
+   of a's bits and half of b's bits IS the Morton packing (the
+   certified round-trip). The vertex space already IS two tapes
+   interleaved into one address; the tape-of-matrices is the next
+   rung of the same tower, and the clock's expansion/contraction is
+   the stage structure that walks it (the same stride halving the
+   butterflies do).
+2. **The pile-up before detach = the pre-carry sum, enforced as
+   discipline.** The exact-arithmetic core's accumulation law: the
+   intermediate piles up unreduced, bound to its producer, and
+   detaches into a free-standing (canonical) object only when the
+   ceiling triggers the gcd/rref normalization — never silently, no
+   early detachment, the detach always exact and auditable. The
+   protein image is the carry discipline.
+3. **The honest math name: overlap-halved convolution** — windows at
+   half-stride, intermediate cells of the shared bits, carry as the
+   detach; the reaching-in is the halo, the expansion/contraction
+   the window.
+
+The testable question (the census to run): form the interleaved
+intermediate words between adjacent matrix-cells of the certified
+machine and measure the intermediate's spectrum against the
+separated cells — does the pile-up zone carry class-relevant
+structure (a nascent-class signal) or is it pure carry noise? One
+bounded run off the checkpoint.
