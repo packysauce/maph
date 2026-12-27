@@ -434,3 +434,24 @@ a discrete invariant:
 - The color made it visible: each run carries a hue, so a row's hue
   sequence IS its pattern, and the permutations are the vocabulary
   recurring. (permutation_probe.rs)
+
+## The machine family: the generality census (2026-12-27)
+
+"How general is the machine?" — every certified checkpoint loaded,
+the laws re-tested (machine_family.rs):
+
+- **The seven machines**: (2,2,2,2) 2 classes, (2,2,2,3) 2, (2,2,2,7)
+  7, (2,2,2,8) 11, (2,4,2,4) 34, (2,3,2,3) 4 (the spike-006
+  hex-trit machine), (2,3,2,4) 9. Grids 4x4 to 16x16 to 9x16.
+- **Every machine carries exactly ONE vocabulary-2 class** — the
+  continent signature, the noble-gas analog, at every scenario. The
+  tier sets: {2,4} at the narrow rungs, {2,4,9} at (2,3,2,*), the
+  full {2,4,9,12,16} only at (2,4,2,4) — the tiers deepen with the
+  machine's width.
+- **The funnel rule holds 7/7**: funnel nonempty iff n >= 3 —
+  measured 0/0/3/7/32/2/7 riders against 2/2/7/11/34/4/9 classes.
+  The rule is general, not a 2244 accident.
+- **The color matrix view renders at every grid**: the CIDR
+  run-tinting is width-agnostic; the newcomers' panels (9x9 and
+  9x16, family_bell_2333.png / family_bell_2334.png) show the same
+  continent-archipelago anatomy with 3x3 digit blocks.
