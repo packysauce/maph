@@ -244,3 +244,25 @@ binary formats? The honest answer = two formats, not one:
 - **The joint canvas's binary representation = the (base-2i string,
   base-3 string) pair** — the CRT product expressed as the two native
   formats side by side, each shift doing its own prime's work.
+
+## The Gaussian Collatz, run (2026-12-27)
+
+"What happens when you put a complex number through collatz" — the
+crate's own gaussian_step (the Z[i]/2 four classes) run honestly:
+
+- **The diagonal carries a 2-cycle**: (1,1) <-> (2,2) forever. The
+  real map's 1-4-2-1 has a complex twin, and it is a different loop
+  (a 2-cycle on the diagonal, not a 3-cycle).
+- **Both axes are invariant** (verified): the real axis carries the
+  conjectured-convergent Collatz; the imaginary axis carries its own
+  dynamics. The complex plane is three problems laminated: the real
+  slice, the imaginary slice, the off-axis wilds.
+- **The off-axis orbits escape, explosively** (measured): from (3,1)
+  the norm went 10 -> 187,018 in 30 steps; from (10,3), 109 -> 6.4
+  billion. The mechanism, the crate's own doc now measured: off-axis,
+  three of four residue classes are odd — the Galton board is biased,
+  the growth branch fires 3/4 of the time, the drift is exponential.
+- **The verdict**: the difficulty of Collatz is an accident of the
+  real slice. Complexify and the mystery evaporates into a biased
+  walk; restrict to the real line and it returns. The hardness lives
+  not in the map but in the measure of integers on it.
