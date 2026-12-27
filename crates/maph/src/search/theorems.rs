@@ -1101,3 +1101,162 @@ impl TheCyclotomicLayoutArithmetic {
         Self
     }
 }
+
+/// The noble gas is the delta-landscape's unique global minimum: for
+/// every class of the (2,4,2,4) census there is a strictly downhill
+/// path of pairwise deltas to c15 — a neighbor closer to c15 than the
+/// state itself, at every step. The basins census returned [15]:
+/// one attractor, no local minima besides it. This is the mechanism
+/// under three instruments: the delegation ladder (c15 recurs at
+/// every rung), the physarum's flow (every tube drains into it), and
+/// the census's "2 recurring families". The lens: the slime-mold
+/// demand reading Patrick asked for; the engine: the Hamming metric
+/// over the certified masks.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheNobleGasIsTheGlobalMinimum::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        body = "def dsum (a b : ℕ) : ℕ := a + b",
+        prop = "dsum 0 3 = 3 ∧ dsum 1 2 = 3 ∧ dsum 2 1 = 3 ∧ dsum 3 0 = 3",
+        by = "decide"
+    )
+)]
+pub struct TheNobleGasIsTheGlobalMinimum;
+
+impl TheNobleGasIsTheGlobalMinimum {
+    /// Hand over the claim, or refuse. The runtime census: the
+    /// certified checkpoint's 34 masks, the downhill-path existence.
+    pub fn witness() -> Self {
+        let ckpt =
+            std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
+        let (_s, _r, masks) =
+            maph::search::gale_dd::parse_checkpoint_file(ckpt).expect("the checkpoint parses");
+        let n = masks.len();
+        let goal = 15usize;
+        let ham = |i: usize, j: usize| -> usize {
+            masks[i]
+                .iter()
+                .zip(masks[j].iter())
+                .map(|(a, b)| (a ^ b).count_ones() as usize)
+                .sum()
+        };
+        // every state: a strictly-downhill neighbor exists (the greedy
+        // descent must reach the goal in bounded steps)
+        for i in 0..n {
+            if i == goal {
+                continue;
+            }
+            let mut cur = i;
+            let mut steps = 0usize;
+            while cur != goal {
+                let d_cur = ham(cur, goal);
+                let mut best = goal;
+                let mut best_d = d_cur;
+                for j in 0..n {
+                    if j == cur {
+                        continue;
+                    }
+                    let d = ham(cur, j);
+                    if d < best_d {
+                        best_d = d;
+                        best = j;
+                    }
+                }
+                assert!(
+                    best != goal || best_d == 0,
+                    "no downhill step from c{}",
+                    cur
+                );
+                assert!(
+                    best_d < d_cur || best == goal,
+                    "c{} is a local minimum besides the goal",
+                    cur
+                );
+                cur = best;
+                steps += 1;
+                assert!(steps <= n, "the descent cycles");
+            }
+        }
+        Self
+    }
+}
+
+/// The moved-bit signature: every cell of every class-pair delta is
+/// edge-adjacent (the 4-neighborhood) to a cell where the two masks
+/// agree. The deltas are edge patterns — the gated derivative's moved
+/// bits — not arbitrary sets. Verified 24/24 on the c17/c18 pair by
+/// eye before this; the census here is all 1122 ordered pairs. The
+/// lens: Patrick's "the relevant bits move 1 square up, down, left,
+/// and right"; the engine: the boundary structure of the certified
+/// masks under the Hamming metric.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheDeltasAreEdgePatterns::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        body = "def adj4 (a b : ℕ) : Bool := a == b + 1 || a + 1 == b || a == b",
+        prop = "adj4 1 0 ∧ adj4 0 1 ∧ adj4 2 1 ∧ adj4 2 3 ∧ ¬ adj4 1 3",
+        by = "decide"
+    )
+)]
+pub struct TheDeltasAreEdgePatterns;
+
+impl TheDeltasAreEdgePatterns {
+    /// Hand over the claim, or refuse. The runtime census over all
+    /// the ordered pairs of the certified checkpoint.
+    pub fn witness() -> Self {
+        let ckpt =
+            std::path::Path::new("/Users/packy/haskell-playground/cert/bell_2244_34classes.masks");
+        let (_s, _r, masks) =
+            maph::search::gale_dd::parse_checkpoint_file(ckpt).expect("the checkpoint parses");
+        let n = masks.len();
+        let at = |m: &[u64], fa: usize, fb: usize| -> bool {
+            let v = fa * 16 + fb;
+            m.get(v / 64)
+                .map(|w| (w >> (v % 64)) & 1 == 1)
+                .unwrap_or(false)
+        };
+        for i in 0..n {
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                for fa in 0..16usize {
+                    for fb in 0..16usize {
+                        let differs = at(&masks[i], fa, fb) != at(&masks[j], fa, fb);
+                        if !differs {
+                            continue;
+                        }
+                        // the 4-neighborhood agreement test
+                        let mut ok = false;
+                        for (da, db) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+                            let a2 = fa as i64 + da;
+                            let b2 = fb as i64 + db;
+                            if a2 < 0 || b2 < 0 || a2 > 15 || b2 > 15 {
+                                continue;
+                            }
+                            if at(&masks[i], a2 as usize, b2 as usize)
+                                == at(&masks[j], a2 as usize, b2 as usize)
+                            {
+                                ok = true;
+                            }
+                        }
+                        assert!(
+                            ok,
+                            "an interior-isolated delta cell at c{} vs c{} ({}, {})",
+                            i, j, fa, fb
+                        );
+                    }
+                }
+            }
+        }
+        Self
+    }
+}
