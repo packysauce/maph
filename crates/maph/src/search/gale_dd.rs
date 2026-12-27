@@ -2017,3 +2017,41 @@ pub fn read_support_masks(path: &std::path::Path) -> Result<Vec<Vec<u64>>, Strin
     }
     Ok(out)
 }
+
+/// One class ray's lit modes, decoded: the transform's nonzero indices
+/// as `[index, a0, a1, b0, b1, b_radius_squared]` tuples — the JSON the
+/// gallery and the periodic table read. The dot, the transform, and the
+/// decode are the witnesses' own machinery, generic over the rung.
+pub fn lit_modes_public<const Q: usize>(
+    ray: &[i128],
+    hom_rows: &[Vec<maph::number::frac::Frac>],
+    n: usize,
+    q: usize,
+) -> String {
+    use maph::number::frac::Frac;
+    use maph::search::cyclo::{Cyclo, transform4d};
+    let zeta = Cyclo::<Q>::root();
+    let mut f: Vec<Cyclo<Q>> = Vec::with_capacity(n);
+    for row in hom_rows {
+        let mut s = 0i128;
+        for (r, x) in ray.iter().zip(row.iter()) {
+            s += r * x.numerator();
+        }
+        f.push(Cyclo::<Q>::from_frac(Frac::new(s, 1)));
+    }
+    let fwd = transform4d(&f, zeta);
+    let mut tuples: Vec<String> = Vec::new();
+    for (mi, e) in fwd.iter().enumerate() {
+        if e.coeffs.iter().all(|c| c.is_zero()) {
+            continue;
+        }
+        let a0 = (mi / (q * q)) % 2;
+        let a1 = mi / (q * q * 2);
+        let b0 = mi % q;
+        let b1 = (mi / q) % q;
+        let nb = |k: usize| k.min(q - k);
+        let br2 = nb(b0) * nb(b0) + nb(b1) * nb(b1);
+        tuples.push(format!("[{}, {}, {}, {}, {}, {}]", mi, a0, a1, b0, b1, br2));
+    }
+    format!("[{}]", tuples.join(", "))
+}
