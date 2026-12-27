@@ -1127,6 +1127,7 @@ impl TheCyclotomicLayoutArithmetic {
 )]
 pub struct TheNobleGasIsTheGlobalMinimum;
 
+#[cfg(feature = "std")]
 impl TheNobleGasIsTheGlobalMinimum {
     /// Hand over the claim, or refuse. The runtime census: the
     /// certified checkpoint's 34 masks, the downhill-path existence.
@@ -1208,6 +1209,7 @@ impl TheNobleGasIsTheGlobalMinimum {
 )]
 pub struct TheDeltasAreEdgePatterns;
 
+#[cfg(feature = "std")]
 impl TheDeltasAreEdgePatterns {
     /// Hand over the claim, or refuse. The runtime census over all
     /// the ordered pairs of the certified checkpoint.
@@ -1285,6 +1287,7 @@ impl TheDeltasAreEdgePatterns {
 )]
 pub struct TheDeltasAreDistinct;
 
+#[cfg(feature = "std")]
 impl TheDeltasAreDistinct {
     /// Hand over the claim, or refuse. The runtime census: every
     /// ordered pair's moved-cell set, collected and compared.
@@ -1352,6 +1355,7 @@ impl TheDeltasAreDistinct {
 )]
 pub struct TheRungLadderConverges;
 
+#[cfg(feature = "std")]
 impl TheRungLadderConverges {
     /// Hand over the claim, or refuse. The runtime census: the
     /// descent-convergence check over every certified checkpoint on

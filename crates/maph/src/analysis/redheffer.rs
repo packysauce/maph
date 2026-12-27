@@ -23,6 +23,14 @@
 //! port and the tie to maph's own `levels_of` and `mobius`.
 
 use crate::analysis::error::levels_of;
+#[cfg(not(feature = "std"))]
+use alloc::vec;
+#[cfg(not(feature = "std"))]
+use alloc::vec::Vec;
+#[cfg(feature = "std")]
+use std::vec;
+#[cfg(feature = "std")]
+use std::vec::Vec;
 
 /// The strict divisor-chain counts `a_m(n)`, m = 1 ..= k+1: the exact
 /// integer counts of chains `1 = d_0 | d_1 | ... | d_{m-1} <= n`.
@@ -192,9 +200,22 @@ mod tests {
 
 /// The measured window: the degree-(k+1) polynomial's complex roots, by
 /// Aberth–Ehrlich. Not cyclotomic — a domain attached, honestly.
+// the numerics layer: the f64 transcendental core (the Aberth
+// iteration's sqrt/cos/PI) — the std-locked submodule; the exact
+// integer layers above stay core-only.
+#[cfg(feature = "std")]
 pub mod numerics {
     //! f64 complex arithmetic + Aberth–Ehrlich on the tiny degree-(k+1)
     //! polynomial. The exact layers never enter here.
+
+    #[cfg(not(feature = "std"))]
+    use alloc::vec;
+    #[cfg(not(feature = "std"))]
+    use alloc::vec::Vec;
+    #[cfg(feature = "std")]
+    use std::vec;
+    #[cfg(feature = "std")]
+    use std::vec::Vec;
 
     #[derive(Clone, Copy, Debug, PartialEq)]
     pub struct C64 {
