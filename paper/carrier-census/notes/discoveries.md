@@ -100,3 +100,27 @@ crate has one: em.rs's FDTD with COURANT = 1/sqrt(2) named.
   states the field values, the deltas the stencils, the clock the
   leapfrog. The Courant-twice note (CFL + the nodal domains) gains its
   third echo here.
+
+## The Gaussian-binary phase alphabet (the FFFT's upgrade, 2026-12-27)
+
+Patrick's thread: "we know how to interleave values and operators with
+gaussian binaries. we can dust off binary complex up through
+Sedenions."
+
+- The dust-off target = Knuth's quater-imaginary base (base 2i, 1960):
+  the complex numbers as plain bit strings, no sign bit; the
+  multiplication by i = the bit-pair swap with the sign flip — the
+  values and the operators interleaved in the same string.
+- The Cayley-Dickson chain (complex -> quat -> oct -> sedenion) = the
+  same 2-adic doubling as the rung ladder. The Frobenius boundary:
+  division stops at the octonions; the sedenions carry zero-divisors.
+  A phase alphabet needs exact addition, not division — the
+  zero-divisors are the degenerate phase-codes (the unlit slots,
+  already named).
+- The register file is 16 slots = the sedenion's width. The chain and
+  the machine share the ladder.
+- The FFFT's fix: the phase-code field = the Gaussian binary string;
+  the butterflies stay index-adds in the base-2i digit arithmetic.
+  Next session's first move: feed the FFFT the quater-imaginary
+  phases and check the overlap 23-for-23 against the certified
+  transform4d.
