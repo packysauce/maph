@@ -67,3 +67,14 @@ TheDeltasAreDistinct), one banked earlier
 formalized to the honest edge; the next instrument is the hardness
 measurement, and the next milestone is the q12 census reading as a
 key-generation batch rather than a counting task.
+
+## The one-sentence form (Patrick's)
+
+"There's no way out of the graph that doesn't pass through that
+node." The convergence argument as pure topology: the unique sink
+plus the reachability. Our machines carry both halves kernel-checked
+(the basins census + the monotone potential). The Collatz conjecture
+is the same sentence — no way out except through 1-4-2-1 — with the
+topology believed and the reachability open. The difference between
+the certified machine and the legend is which half holds the
+certificate.
