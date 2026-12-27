@@ -533,3 +533,44 @@ genes it needs (gene_map.rs):
   census), the gene-map render (the 49 columns x the vertex sets as
   the wiring diagram), and the same screen on the (2,3,2,4)
   humdinger.
+
+## The DNA math, grounded (2026-12-27)
+
+"Any relevant DNA math? Did we accidentally build a ribosome
+emulator?" — the grounded answer:
+
+- **The error-minimization theory** (Woese 1965; Haig & Hurst 1991:
+  1 in 10^4 random codes better; Freeland & Hurst 1998, "The Genetic
+  Code Is One in a Million": 1 in 10^6 with realistic mistranslation
+  biases): the measured quantity is the LOAD — the average effect of
+  errors on meaning. Spike 007's knockout census measures OUR code's
+  load: the single-gene synonymy is 100% (49/49 zero-collapse)
+  against the genetic code's ~23-25% overall point-mutation
+  synonymy (~67% at the third position). The machine's code is MORE
+  degenerate at the functional level than DNA — the wobble
+  hypothesis (Crick 1966) at full strength.
+- **The neutral networks** (Schuster & Fontana 1998, "Chance and
+  Necessity in Evolution: Lessons from RNA"): the genotype-phenotype
+  maps are many-to-one, the neutral networks percolate the sequence
+  space, the percolation threshold ~0.37 for 4-letter alphabets. Our
+  machine IS a GP map: the genotype = the mask/ray space, the
+  phenotype = the class identity. Two nullities measured, distinct:
+  (a) the 34 class rays are LINEARLY INDEPENDENT (the rank 34, the
+  ambient nullity 15 — no class is a mix of others, ray_rank.rs);
+  (b) the carried synonym nullity 20 (the mask->ray
+  underdetermination): each class's ray sits in a 20-dimensional
+  synonym family — the neutral-network dimension, 20/49 ~ 0.41,
+  ABOVE the ~0.37 RNA percolation threshold — suggestive, honestly
+  flagged: different spaces, different link definitions, not a
+  proof.
+- **The verdict on the emulator**: the skeleton yes, the emulator
+  no. Built deliberately: the tape (the clock), the read head, the
+  start/stop (c0/c15), the degenerate code. Discovered afterward by
+  the censuses: the neutrality, the wobble, the synthetic-lethal
+  pairs. Missing for a true emulator: the tRNA adaptor layer (the
+  many-to-one map is direct), the kinetics and error editing (GTP
+  proofreading), the unbounded tape, and the polymer product (ours:
+  the descent path). The honest name: a degenerate-code transducer —
+  and a new instance of the GP-map class Schuster's field studies,
+  testable by their methods (the knockout screen IS their
+  essentiality method).
