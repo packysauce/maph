@@ -31,6 +31,7 @@
 
 pub mod adm;
 pub mod arrangement;
+pub mod bell;
 pub mod block;
 pub mod census;
 pub mod certificate;
