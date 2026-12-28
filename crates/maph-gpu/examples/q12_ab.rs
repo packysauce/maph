@@ -9,7 +9,14 @@ fn main() {
             for r in &reports {
                 println!(
                     "cut {}: pos {} x neg {}, the candidates {}, the CPU {:.0} ms, the GPU {:.0} ms, the sets equal: {}, the count-only: {}",
-                    r.cut, r.pos, r.neg, r.candidates, r.cpu_ms, r.gpu_ms, r.sets_equal, r.count_only
+                    r.cut,
+                    r.pos,
+                    r.neg,
+                    r.candidates,
+                    r.cpu_ms,
+                    r.gpu_ms,
+                    r.sets_equal,
+                    r.count_only
                 );
             }
         }

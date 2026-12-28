@@ -57,10 +57,14 @@ fn main() -> Result<(), String> {
         return Ok(());
     }
     // the honest divergence report: which lines, which masks
-    let banked_lines: Vec<String> =
-        String::from_utf8_lossy(&banked_bytes).lines().map(String::from).collect();
-    let our_lines: Vec<String> =
-        String::from_utf8_lossy(&ours).lines().map(String::from).collect();
+    let banked_lines: Vec<String> = String::from_utf8_lossy(&banked_bytes)
+        .lines()
+        .map(String::from)
+        .collect();
+    let our_lines: Vec<String> = String::from_utf8_lossy(&ours)
+        .lines()
+        .map(String::from)
+        .collect();
     let mut diffs = 0usize;
     for i in 0..banked_lines.len().max(our_lines.len()) {
         let b = banked_lines.get(i).map(String::as_str).unwrap_or("<eof>");

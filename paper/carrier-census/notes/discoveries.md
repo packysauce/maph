@@ -1157,3 +1157,30 @@ CUT'S SPECIAL PATH — 817.5 GPU-seconds on ONE transient step (the
 designed-but-unwired instrument for exactly this. (4) THE SYNTHESIS
 — the ~120K adjacent pairs x the exact i128 = the hard fruit; the
 exactness contract lives there; parity-gated project, not a tweak.
+
+## The adjacency question — the two structures (2026-12-27, Patrick's memory)
+
+"didn't we not have to hunt for adjacent pairs — enumerate them from
+the geometric relationships?" — the honest map:
+
+- **The certified machine's edges**: the class-level adjacency = the
+  certified pair census, banked, no hunting. TRUE at the machine
+  level.
+- **The DD's ray-level adjacency**: what the giant cuts screen. The
+  classic cdd/Fukuda DD MAINTAINS the adjacency lists incrementally
+  (the new ray's partners derived from the previous lists + the
+  crossing rule); ours brute-screens pos x neg per cut with the
+  certified union-popcount filter — the dumb-parallel choice that
+  made the GPU bridge possible.
+- **The waste**: step 426 screened 12.7B pairs for 356,660 adjacent
+  — a 36,000x screen-to-hit ratio. The list maintenance touches the
+  ~356K: the three-orders-of-magnitude fruit, bigger than the
+  marshalling wrangling.
+- **The catches**: the incremental lists = serial-ish, the
+  crossing-rule bookkeeping = where DD implementations breed bugs;
+  the bucket-structure enumeration (the zeroBit32 table) doesn't
+  dodge the quadratic (the |p n n| per pair = the union's cost).
+- **The verdict**: the brute screen on Metal = what gets q12 home;
+  the list-maintenance DD = the endgame (the parity-gated project,
+  the q8 byte-for-byte instrument as the gate) — the next walk twice
+  as fast (the marshalling) vs a thousand times faster (the lists).

@@ -15,7 +15,7 @@
 //!
 //! With no Metal device the test skips honestly.
 
-use maph::search::gale_dd::{walk_classes, HoloPolicy};
+use maph::search::gale_dd::{HoloPolicy, walk_classes};
 use maph_gpu::GpuScreenAdj;
 
 #[test]
@@ -45,6 +45,9 @@ fn the_gpu_bridge_walks_q2_identically_to_the_cpu_path() {
     };
     assert_eq!(keys(&cpu), keys(&gpu_report), "classes (id, m, orbit)");
     assert_eq!(cpu.masks, gpu_report.masks, "the tight masks, in order");
-    assert_eq!(cpu.rays, gpu_report.rays, "the representative rays, in order");
+    assert_eq!(
+        cpu.rays, gpu_report.rays,
+        "the representative rays, in order"
+    );
     assert_eq!(cpu.facets, gpu_report.facets, "the facet count");
 }

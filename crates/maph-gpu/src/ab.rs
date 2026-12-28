@@ -156,9 +156,7 @@ pub fn regen_sweep(
     max_cut: Option<usize>,
 ) -> Result<Vec<AbReport>, String> {
     let (m, k, _rows) = ns_gale_constraints(sa, oa, sb, ob);
-    println!(
-        "regen ({sa},{oa},{sb},{ob}): m={m}, k={k} rows — the cut-by-cut A/B"
-    );
+    println!("regen ({sa},{oa},{sb},{ob}): m={m}, k={k} rows — the cut-by-cut A/B");
     let mut out = Vec::new();
     let last = max_cut.unwrap_or(k - 1).min(k - 1);
     for cut in 1..=last {
