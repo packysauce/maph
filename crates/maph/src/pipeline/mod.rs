@@ -31,6 +31,8 @@ pub mod ledger;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod lower;
 #[cfg(feature = "std")]
+pub mod nca;
+#[cfg(feature = "std")]
 pub mod nodegraph;
 pub mod preview;
 pub mod stability;

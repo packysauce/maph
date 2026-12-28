@@ -1,0 +1,162 @@
+//! Neural Patterns tests: the neuralpatterns.io 3x3 scalar CA on a torus.
+
+use maph::pipeline::nca::{
+    Activation, Initial, Kernel, Nca, ScalarField, initial_state, preset, presets,
+};
+
+fn approx(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1e-5
+}
+
+#[test]
+fn full_symmetry_reduces_the_stencil_to_three_parameters() {
+    let k = Kernel::random(7, -1.0, 1.0, false, false, true);
+    let v = k.0;
+    assert_eq!([v[0], v[2], v[6], v[8]], [v[0]; 4], "corners");
+    assert_eq!([v[1], v[3], v[5], v[7]], [v[1]; 4], "edges");
+    assert_eq!(k.full_symmetric(), k, "full symmetry is idempotent");
+    let h = Kernel::random(7, -1.0, 1.0, true, false, false);
+    assert_eq!([h.0[6], h.0[7], h.0[8]], [h.0[0], h.0[1], h.0[2]]);
+    let vv = Kernel::random(7, -1.0, 1.0, false, true, false);
+    assert_eq!([vv.0[2], vv.0[5], vv.0[8]], [vv.0[0], vv.0[3], vv.0[6]]);
+}
+
+#[test]
+fn game_of_life_blinker_oscillates_on_the_torus() {
+    let (nca, _) = preset("game_of_life").expect("preset");
+    let mut field = ScalarField::new(8, 8);
+    for y in 2..=4 {
+        field.set(3, y, 1.0);
+    }
+    let horizontal = field.step(&nca);
+    for x in 2..=4 {
+        assert!(
+            approx(horizontal.get(x as isize, 3), 1.0),
+            "horizontal at {x}"
+        );
+    }
+    let mut expected = ScalarField::new(8, 8);
+    for x in 2..=4 {
+        expected.set(x, 3, 1.0);
+    }
+    assert_eq!(horizontal, expected);
+    let vertical_again = horizontal.step(&nca);
+    assert_eq!(vertical_again, field);
+}
+
+#[test]
+fn the_convolution_wraps_around_the_torus() {
+    let nca = Nca {
+        kernel: Kernel([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+        activation: Activation::Identity,
+        persistent: false,
+        skip_frames: false,
+        quantize: false,
+    };
+    let mut field = ScalarField::new(8, 8);
+    field.set(3, 7, 1.0);
+    let next = field.step(&nca);
+    // index 1 is offset (0,-1): target (3,0) reads source (3,7) across the wrap.
+    assert!(approx(next.get(3, 0), 1.0));
+    assert_eq!(next.cells.iter().filter(|v| **v != 0.0).count(), 1);
+}
+
+#[test]
+fn quantization_is_the_websites_eight_bit_rounding() {
+    let nca = Nca {
+        kernel: Kernel([0.0; 9]).with_center(),
+        activation: Activation::Identity,
+        persistent: false,
+        skip_frames: false,
+        quantize: true,
+    };
+    let mut field = ScalarField::new(4, 4);
+    field.set(1, 1, 0.3);
+    let next = field.step(&nca);
+    assert!(approx(next.get(1, 1), (0.3f32 * 255.0).round() / 255.0));
+}
+
+trait WithCenter {
+    fn with_center(self) -> Self;
+}
+impl WithCenter for Kernel {
+    fn with_center(mut self) -> Self {
+        self.0[4] = 1.0;
+        self
+    }
+}
+
+#[test]
+fn initial_states_are_deterministic_and_shaped() {
+    let a = initial_state(Initial::Random, 8, 8, 99);
+    let b = initial_state(Initial::Random, 8, 8, 99);
+    let c = initial_state(Initial::Random, 8, 8, 100);
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+    let center = initial_state(Initial::Center, 8, 8, 0);
+    assert!(approx(center.get(4, 4), 1.0));
+    assert_eq!(center.cells.iter().filter(|v| **v != 0.0).count(), 1);
+    let top = initial_state(Initial::CenterTop, 8, 8, 0);
+    assert!(approx(top.get(4, 0), 1.0));
+    let bits = initial_state(Initial::RandomBool, 8, 8, 5);
+    assert!(bits.cells.iter().all(|v| *v == 0.0 || *v == 1.0));
+}
+
+#[test]
+fn every_preset_steps_finitely_and_stays_in_range_where_quantized() {
+    let names: Vec<&str> = presets().iter().map(|(name, _, _)| *name).collect();
+    assert_eq!(names.len(), 9);
+    for (name, nca, init) in presets() {
+        let field = nca.init(init, 16, 16, 42);
+        let after = field.run(&nca, 8);
+        assert!(
+            after.cells.iter().all(|v| v.is_finite()),
+            "{name}: non-finite cell"
+        );
+        if nca.quantize {
+            assert!(
+                after.cells.iter().all(|v| (0.0..=1.0).contains(v)),
+                "{name}: quantized cell outside [0,1]"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_worms_activation_fixes_zero_and_the_pathways_gaussian_peaks_at_its_center() {
+    let worms = preset("worms").expect("worms").0;
+    assert!(approx(worms.activation.apply(0.0), 0.0));
+    assert!(worms.activation.apply(1.0) > 0.0);
+    let pathways = preset("pathways").expect("pathways").0;
+    assert!(approx(pathways.activation.apply(3.5), 1.0));
+    assert!(pathways.activation.apply(0.0) < 1.0);
+}
+
+#[test]
+fn python_style_source_snippet_is_present_for_each_activation() {
+    for activation in [
+        Activation::Identity,
+        Activation::Sin,
+        Activation::Square,
+        Activation::Abs,
+        Activation::AbsScaled(1.2),
+        Activation::Tanh,
+        Activation::InverseGaussianExp2(0.6),
+        Activation::InverseGaussianQuadratic(0.89),
+        Activation::GaussianShifted(3.5),
+        Activation::Indicator(&[3.0, 11.0, 12.0]),
+    ] {
+        let source = activation.glsl_source();
+        assert!(source.contains("float activation(float x)"));
+    }
+}
+
+#[test]
+fn rule30_uses_the_persistent_latch() {
+    let (nca, init) = preset("rule30").expect("rule30");
+    assert!(nca.persistent);
+    let field = nca.init(init, 16, 4, 0);
+    let after = field.step(&nca);
+    // persistent: the centre_top cell stays live forever
+    assert!(approx(after.get(8, 0), 1.0));
+}
