@@ -171,3 +171,72 @@ fn the_gpu_module_carries_the_bindings_and_activation() {
     assert!(wgsl.contains("const SIZE: u32 = 256u;"));
     assert!(wgsl.contains("exp("));
 }
+
+use maph::pipeline::nca::{CHANNELS, MultiField, MultiNca};
+
+#[test]
+fn a_lifted_scalar_preset_matches_the_scalar_field_in_channel_zero() {
+    let (scalar, _) = preset("game_of_life").expect("gol");
+    let multi = MultiNca::from_scalar(scalar);
+    let start_scalar = scalar.init(Initial::RandomBool, 8, 8, 11);
+    let start_multi = multi.init(Initial::RandomBool, 8, 8, 11);
+    let a = start_scalar.run(&scalar, 4);
+    let b = start_multi.run(&multi, 4);
+    for y in 0..8 {
+        for x in 0..8 {
+            assert!(approx(a.get(x, y), b.get(x as isize, y as isize)[0]));
+        }
+    }
+}
+
+#[test]
+fn a_wide_stencil_wraps_around_the_torus() {
+    let mut nca = MultiNca::blank(2, Activation::Identity, false);
+    assert_eq!(nca.side(), 5);
+    nca.set_weight(0, 0, 2, 0, 1.0);
+    let mut field = MultiField::new(8, 8);
+    field.set(2, 0, [1.0, 0.0, 0.0, 0.0]);
+    let next = field.step(&nca);
+    // target (0,0) reads source (2,0) through the radius-2 stencil
+    assert!(approx(next.get(0, 0)[0], 1.0));
+    assert_eq!(next.get(1, 0)[0], 0.0);
+}
+
+#[test]
+fn virtual_photons_use_the_hidden_channel_and_stay_finite() {
+    let (nca, init) = MultiNca::from_preset("virtual_photons").expect("virtual_photons");
+    assert_eq!(nca.activations.len(), CHANNELS);
+    assert!(nca.rgb);
+    let field = nca.init(init, 16, 16, 3);
+    let after = field.run(&nca, 5);
+    assert!(after.cells.iter().all(|v| v.is_finite()));
+    let hidden_nonzero = (0..16)
+        .flat_map(|y| (0..16).map(move |x| (x, y)))
+        .filter(|&(x, y)| after.get(x, y)[3] != 0.0)
+        .count();
+    assert!(hidden_nonzero > 0, "the hidden channel must participate");
+    let visible_nonzero = (0..16)
+        .flat_map(|y| (0..16).map(move |x| (x, y)))
+        .filter(|&(x, y)| after.get(x, y)[0] != 0.0)
+        .count();
+    assert!(visible_nonzero > 0);
+}
+
+#[test]
+fn multi_channel_gpu_module_carries_vec4_bindings_and_hidden_channel_terms() {
+    let (nca, _) = MultiNca::from_preset("virtual_photons").expect("virtual_photons");
+    let wgsl = nca.wgsl_module(256);
+    assert!(wgsl.contains("var<storage, read> src: array<vec4<f32>>"));
+    assert!(wgsl.contains("var<storage, read_write> dst: array<vec4<f32>>"));
+    assert!(wgsl.contains("vec4<f32>(v0, v1, v2, v3)"));
+    assert!(wgsl.contains(".w"), "hidden channel terms must be emitted");
+    assert!(wgsl.contains("fn act3"));
+}
+
+#[test]
+fn random_radius_two_multi_nca_stays_finite() {
+    let nca = MultiNca::random(2, 42, true);
+    let field = nca.init(Initial::Random, 12, 12, 1);
+    let after = field.run(&nca, 3);
+    assert!(after.cells.iter().all(|v| v.is_finite()));
+}

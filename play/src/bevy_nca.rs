@@ -1,8 +1,9 @@
 //! Neural Patterns on the GPU: a full-precision f32 3x3 NCA via a Bevy compute pass.
 //!
-//! The WGSL module comes from [`maph::pipeline::nca::Nca::wgsl_module`]; the state lives in
-//! two ping-pong storage buffers (`array<f32>`, no 8-bit quantization), and the plot is an
-//! `Rgba16Float` storage texture.
+//! The WGSL module comes from [`maph::pipeline::nca::MultiNca::wgsl_module`]; the state lives in
+//! two ping-pong `array<vec4<f32>>` storage buffers (no 8-bit quantization), and the plot is an
+//! `Rgba16Float` storage texture. Channel 0 drives the grayscale plot; in RGB mode channels 0..2
+//! are R,G,B and channel 3 is a hidden carrier (a "protein" / "virtual photon").
 //!
 //! `cargo run --features bevy --bin bevy-nca -- --preset worms`
 //! `cargo run --features bevy --bin bevy-nca -- --preset fabric --screenshot out/nca.png`
@@ -32,7 +33,7 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_dis
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
-use maph::pipeline::nca::{Initial, Nca, initial_state, preset};
+use maph::pipeline::nca::{CHANNELS, Initial, MultiNca};
 
 /// The field's side in pixels, and the workgroup's side.
 const PIXELS: u32 = 256;
@@ -40,34 +41,43 @@ const WORKGROUP: u32 = 8;
 
 /// The configuration chosen on the command line.
 struct Chosen {
-    name: &'static str,
-    nca: Nca,
+    name: String,
+    nca: MultiNca,
     initial: Initial,
 }
 
 fn choose(arguments: &[String]) -> Chosen {
-    let name = arguments
+    let requested = arguments
         .iter()
         .position(|a| a == "--preset")
         .and_then(|i| arguments.get(i + 1))
         .cloned()
         .unwrap_or_else(|| "worms".to_string());
-    let (mut nca, initial) = preset(&name).unwrap_or_else(|| {
-        eprintln!("unknown preset `{name}`; using worms");
-        preset("worms").unwrap()
-    });
-    // full f32 on the GPU: no 8-bit texture shackles.
-    nca.quantize = false;
-    let name = if preset(&name).is_some() {
-        Box::leak(name.into_boxed_str())
+    let mut chosen = if requested == "random" {
+        let nca = MultiNca::random(2, 0x5eed, true);
+        Chosen {
+            name: "random (radius 2)".to_string(),
+            nca,
+            initial: Initial::Random,
+        }
+    } else if let Some((nca, initial)) = MultiNca::from_preset(&requested) {
+        Chosen {
+            name: requested.clone(),
+            nca,
+            initial,
+        }
     } else {
-        "worms"
+        eprintln!("unknown preset `{requested}`; using worms");
+        let (nca, initial) = MultiNca::from_preset("worms").unwrap();
+        Chosen {
+            name: "worms".to_string(),
+            nca,
+            initial,
+        }
     };
-    Chosen {
-        name,
-        nca,
-        initial,
-    }
+    // full f32 on the GPU: no 8-bit texture shackles.
+    chosen.nca.quantize = false;
+    chosen
 }
 
 fn main() {
@@ -79,7 +89,9 @@ fn main() {
         .and_then(|i| arguments.get(i + 1))
         .cloned();
 
-    let initial_cells = initial_state(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
+    let initial_cells = chosen
+        .nca
+        .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
         .cells
         .clone();
 
@@ -108,8 +120,8 @@ fn main() {
         running: true,
         step: 0,
         restart: 0,
-        name: chosen.name.to_string(),
-        kernel: chosen.nca,
+        name: chosen.name.clone(),
+        kernel: chosen.nca.clone(),
     })
     .insert_resource(InitialCells(initial_cells))
     .add_systems(Startup, setup)
@@ -129,7 +141,7 @@ struct Config {
     step: u32,
     restart: u64,
     name: String,
-    kernel: Nca,
+    kernel: MultiNca,
 }
 
 #[derive(Resource, Clone, ExtractResource)]
@@ -220,9 +232,10 @@ fn setup(
             ));
             panel.spawn((
                 Text::new(
-                    "One 3x3 convolution + activation per cell, ping-pong f32 storage buffers, \
-                     no 8-bit quantization. The WGSL module is emitted by maph::pipeline::nca; \
-                     this window only owns buffers, bind groups and the dispatch.",
+                    "One stencil convolution + activation per cell per channel, ping-pong f32 storage \
+                     buffers, no 8-bit quantization. Channels 0..2 are the RGB plot; channel 3 is \
+                     a hidden carrier that acts but never appears. The WGSL module is emitted by \
+                     maph::pipeline::nca; this window owns buffers, bind groups and the dispatch.",
                 ),
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::REGULAR).into(),
@@ -370,8 +383,8 @@ fn init_pipeline(
         &BindGroupLayoutEntries::sequential(
             ShaderStages::COMPUTE,
             (
-                storage_buffer_read_only::<f32>(false),
-                storage_buffer::<f32>(false),
+                storage_buffer_read_only::<[f32; 4]>(false),
+                storage_buffer::<[f32; 4]>(false),
                 texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
             ),
         ),
@@ -385,7 +398,8 @@ fn init_pipeline(
     });
     commands.insert_resource(NcaPipeline { layout, step });
 
-    let bytes = (PIXELS as usize * PIXELS as usize * core::mem::size_of::<f32>()) as u64;
+    let bytes =
+        (PIXELS as usize * PIXELS as usize * CHANNELS * core::mem::size_of::<f32>()) as u64;
     let buffer = |label: &'static str| {
         device.create_buffer(&BufferDescriptor {
             label: Some(label),
