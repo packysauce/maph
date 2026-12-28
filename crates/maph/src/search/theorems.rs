@@ -1550,3 +1550,238 @@ impl TheAcceleratedAutomatonIsFull {
         Self
     }
 }
+
+/// **The marginal-profile law on the balanced rungs: `d1` saturates at `q + 1` exactly off the bipartitions.**
+///
+/// On the balanced family `(2, q, 2, q)` the vertex space is `q^4 = B(q, 4)`: the answer vector is a four-letter
+/// word over `Z/q` and the newest digit is the setting-0 answer `b0`. Let `d1, d2, d3` be the number of distinct
+/// values of the one-, two- and three-letter reads `A f, A^2 f, A^3 f` (with `A^4 f` the popcount), and let
+/// `tier` be the row-vocabulary count (the distinct row words of the bunched `q^2 x q^2` matrix).
+///
+/// **The law, measured on every certified balanced rung:**
+///
+/// * `q = 4` (34 classes): `d1 <= 5 = q + 1` always, and `d1 = 5` **iff** the class's `b0`-block patterns
+///   factor through no bipartition of `Z/4`. The 11 unsaturated classes are exactly the masks that factor
+///   through a bipartition: `{0} | {1,2,3}` gives `c2, c7, c15, c16, c18, c22`, and `{0,1} | {2,3}` gives
+///   `c5, c6, c15, c17, c23, c33` (c15, the noble gas, factors through every partition); the other five
+///   bipartitions are realized by no class but c15. On this rung `d1 = 5` iff `tier >= 9` (zero mismatches),
+///   so the 11 unsaturated classes are exactly the tier-2 and tier-4 classes; their profiles are
+///   `(4,2,2)` on `c2, c7, c16, c18, c22`, `(3,1,1)` on `c5`, `(3,3,2)` on `c6, c17, c23, c33`, and `(2,2,2)`
+///   on `c15`.
+/// * `q = 3` (4 classes): `c0` is unsaturated (`d1 = 2 = tier 2`, patterns `{101, 111}`); `c1` (`tier 9`) has
+///   no bipartition and saturates at `d1 = 4 = q + 1`; `c2, c3` (`tier 4`) **also saturate at `d1 = 4`** while
+///   factoring through a bipartition of cell sizes `(2, 1)` (patterns `{000, 010, 101, 111}` for the
+///   `{0,2} | {1}` split) — the unique exception, because `{0, 1, 2, 3}` is the whole count range. So the
+///   naive "bipartition implies unsaturated" law is false at `q = 3`, by the `1 + 2` split.
+/// * `q = 2` (2 classes): `c0` (`tier 4`) saturates at `d1 = 3 = q + 1`; `c1` (`tier 2`) has `d1 = 2`; both
+///   factor through the discrete `(1, 1)` split.
+///
+/// The companion const claim `TheBipartitionBlockHasAtMostFourCounts` proves the one direction for every
+/// `q >= 4`: a bipartition realizes at most four block counts, strictly fewer than `q + 1`, so saturation
+/// forces a non-bipartition class.
+///
+/// **Pre-registered prediction (for the next balanced rung, `q = 5`, scenario `(2,5,2,5)`, 625 vertices, and
+/// every balanced `q >= 4`):** `d1 = q + 1` iff the class's `b0`-block patterns factor through no bipartition
+/// of `Z/q` — the `q = 4` converse (every non-bipartition class saturates) persists, and no bipartition class
+/// saturates. `q = 3` is the last rung where a bipartition can saturate. The `marginal_ladder.rs` example is
+/// the falsifier: it prints the saturation/bipartition table for any supplied checkpoint.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheMarginalProfileSaturatesOffTheBipartitions::witness();
+/// ```
+#[maph(subject = crate::subject::NumberTheory, const_check = false)]
+pub struct TheMarginalProfileSaturatesOffTheBipartitions;
+
+#[cfg(feature = "std")]
+struct MpProfile {
+    d1: usize,
+    d2: usize,
+    d3: usize,
+    tier: usize,
+    patterns: Vec<u32>,
+}
+
+#[cfg(feature = "std")]
+fn mp_bit(m: &[u64], v: usize) -> bool {
+    m.get(v / 64)
+        .map(|w| (w >> (v % 64)) & 1 == 1)
+        .unwrap_or(false)
+}
+
+#[cfg(feature = "std")]
+fn mp_patterns<const Q: usize>(m: &[u64]) -> Vec<u32> {
+    let vcount = Q * Q * Q * Q;
+    let mut out: Vec<u32> = Vec::new();
+    for ctx in 0..vcount / Q {
+        let mut p = 0u32;
+        for b0 in 0..Q {
+            if mp_bit(m, ctx * Q + b0) {
+                p |= 1 << b0;
+            }
+        }
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+#[cfg(feature = "std")]
+fn mp_factors<const Q: usize>(patterns: &[u32], part: u32) -> bool {
+    let mask = (1u32 << Q) - 1;
+    patterns.iter().all(|&p| {
+        let a = p & part;
+        let b = p & !part & mask;
+        (a == 0 || a == part) && (b == 0 || b == (!part & mask))
+    })
+}
+
+#[cfg(feature = "std")]
+fn mp_profile<const Q: usize>(m: &[u64]) -> MpProfile {
+    let vcount = Q * Q * Q * Q;
+    let f: Vec<u32> = (0..vcount).map(|w| mp_bit(m, w) as u32).collect();
+    let mut out = [0u32; crate::number::de_bruijn::MAX_VERTICES];
+    let mut ds = Vec::new();
+    for step in 0..4usize {
+        crate::number::de_bruijn::read_iterated::<Q, 4>(&f, step, &mut out[..vcount]);
+        let mut s = out[..vcount].to_vec();
+        s.sort_unstable();
+        s.dedup();
+        ds.push(s.len());
+    }
+    let q2 = Q * Q;
+    let mut rows: Vec<Vec<bool>> = Vec::new();
+    for fa in 0..q2 {
+        let r: Vec<bool> = (0..q2).map(|fb| mp_bit(m, fa * q2 + fb)).collect();
+        if !rows.contains(&r) {
+            rows.push(r);
+        }
+    }
+    MpProfile {
+        d1: ds[1],
+        d2: ds[2],
+        d3: ds[3],
+        tier: rows.len(),
+        patterns: mp_patterns::<Q>(m),
+    }
+}
+
+#[cfg(feature = "std")]
+impl TheMarginalProfileSaturatesOffTheBipartitions {
+    /// Hand over the claim, or refuse. Reads the three certified balanced checkpoints and checks the law
+    /// class by class (skips by name when a checkpoint is not on this machine).
+    pub fn witness() -> Self {
+        let ckpt2 = banked_ckpt("bell_2222_classes.masks");
+        let ckpt3 = banked_ckpt("bell_2333_classes.masks");
+        let ckpt4 = banked_ckpt("bell_2244_34classes.masks");
+        for c in [&ckpt2, &ckpt3, &ckpt4] {
+            if !c.exists() {
+                skip_no_ckpt(c);
+            }
+        }
+
+        // ---- q = 2: two classes ----
+        let (s2, _r, masks2) = maph::search::gale_dd::parse_checkpoint_file(&ckpt2)
+            .expect("the 2222 checkpoint parses");
+        assert_eq!(s2, (2, 2, 2, 2));
+        let p2: Vec<MpProfile> = masks2.iter().map(|m| mp_profile::<2>(m)).collect();
+        assert_eq!(p2.len(), 2, "q = 2 census expects 2 classes");
+        assert!(p2.iter().all(|p| p.d1 <= 3));
+        assert_eq!((p2[0].d1, p2[0].tier), (3, 4), "q = 2 c0");
+        assert_eq!((p2[1].d1, p2[1].tier), (2, 2), "q = 2 c1");
+        assert!(
+            p2.iter().all(|p| mp_factors::<2>(&p.patterns, 0b01)),
+            "q = 2: every block factors through the discrete split"
+        );
+
+        // ---- q = 3: four classes; the (1, 2) bipartition exception ----
+        let (s3, _r, masks3) = maph::search::gale_dd::parse_checkpoint_file(&ckpt3)
+            .expect("the 2333 checkpoint parses");
+        assert_eq!(s3, (2, 3, 2, 3));
+        let p3: Vec<MpProfile> = masks3.iter().map(|m| mp_profile::<3>(m)).collect();
+        assert_eq!(p3.len(), 4, "q = 3 census expects 4 classes");
+        assert!(p3.iter().all(|p| p.d1 <= 4));
+        assert_eq!((p3[0].d1, p3[0].tier), (2, 2), "q = 3 c0");
+        assert_eq!(p3[0].patterns, vec![0b101, 0b111]);
+        assert!(mp_factors::<3>(&p3[0].patterns, 0b101));
+        assert_eq!((p3[1].d1, p3[1].tier), (4, 9), "q = 3 c1");
+        assert!(
+            ![0b001u32, 0b011, 0b101, 0b111]
+                .iter()
+                .any(|&part| mp_factors::<3>(&p3[1].patterns, part)),
+            "q = 3 c1 should factor through no bipartition"
+        );
+        assert_eq!((p3[2].d1, p3[2].tier), (4, 4), "q = 3 c2");
+        assert_eq!(p3[2].patterns, vec![0b000, 0b010, 0b101, 0b111]);
+        assert!(mp_factors::<3>(&p3[2].patterns, 0b101));
+        let counts3: Vec<u32> = p3[2].patterns.iter().map(|p| p.count_ones()).collect();
+        assert_eq!(
+            counts3,
+            vec![0, 1, 2, 3],
+            "q = 3 c2: the (2,1) split must realize every count 0..=3"
+        );
+        assert_eq!((p3[3].d1, p3[3].tier), (4, 4), "q = 3 c3");
+        assert!(mp_factors::<3>(&p3[3].patterns, 0b001));
+
+        // ---- q = 4: thirty-four classes; the law ----
+        let (s4, _r, masks4) = maph::search::gale_dd::parse_checkpoint_file(&ckpt4)
+            .expect("the 2244 checkpoint parses");
+        assert_eq!(s4, (2, 4, 2, 4));
+        let p4: Vec<MpProfile> = masks4.iter().map(|m| mp_profile::<4>(m)).collect();
+        assert_eq!(p4.len(), 34, "q = 4 census expects 34 classes");
+        let parts4 = [0b0001u32, 0b0011, 0b0101, 0b0111, 0b1001, 0b1011, 0b1101];
+        for (ci, p) in p4.iter().enumerate() {
+            assert!(p.d1 <= 5, "c{ci}: d1 above q + 1");
+            let factors_any = parts4
+                .iter()
+                .any(|&part| mp_factors::<4>(&p.patterns, part));
+            assert_eq!(
+                p.d1 == 5,
+                !factors_any,
+                "c{ci}: d1 saturation and bipartition factoring disagree"
+            );
+            assert_eq!(
+                p.d1 == 5,
+                p.tier >= 9,
+                "c{ci}: d1 saturation and tier >= 9 disagree"
+            );
+        }
+        let low: Vec<usize> = (0..34).filter(|&ci| p4[ci].d1 < 5).collect();
+        assert_eq!(low, vec![2, 5, 6, 7, 15, 16, 17, 18, 22, 23, 33]);
+        let classes_for = |part: u32| -> Vec<usize> {
+            (0..34)
+                .filter(|&ci| mp_factors::<4>(&p4[ci].patterns, part))
+                .collect()
+        };
+        assert_eq!(classes_for(0b0001), vec![2, 7, 15, 16, 18, 22]);
+        assert_eq!(classes_for(0b0011), vec![5, 6, 15, 17, 23, 33]);
+        for &part in &[0b0101u32, 0b0111, 0b1001, 0b1011, 0b1101] {
+            assert_eq!(
+                classes_for(part),
+                vec![15],
+                "unexpected class on the bipartition {part:04b}"
+            );
+        }
+        assert_eq!(p4[15].tier, 2, "c15 is the unique tier-2 class");
+        let tier4: Vec<usize> = (0..34).filter(|&ci| p4[ci].tier == 4).collect();
+        assert_eq!(tier4, vec![2, 5, 6, 7, 16, 17, 18, 22, 23, 33]);
+        for &ci in &[2usize, 7, 16, 18, 22] {
+            assert_eq!(
+                (p4[ci].d1, p4[ci].d2, p4[ci].d3),
+                (4, 2, 2),
+                "c{ci} profile"
+            );
+        }
+        assert_eq!((p4[5].d1, p4[5].d2, p4[5].d3), (3, 1, 1), "c5 profile");
+        for &ci in &[6usize, 17, 23, 33] {
+            assert_eq!(
+                (p4[ci].d1, p4[ci].d2, p4[ci].d3),
+                (3, 3, 2),
+                "c{ci} profile"
+            );
+        }
+        assert_eq!((p4[15].d1, p4[15].d2, p4[15].d3), (2, 2, 2), "c15 profile");
+        Self
+    }
+}

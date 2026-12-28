@@ -340,3 +340,81 @@ impl TheDeBruijnReadForgetsTheWindow {
         Self
     }
 }
+
+/// The number of distinct block counts a bipartition of the output alphabet with cell sizes `a` and `q - a` can
+/// produce: the possible lit counts of a `q`-bit block constant on the two cells are the subset sums
+/// `{0, a, q - a, q}`.
+///
+/// ```
+/// use maph::de_bruijn::bipartition_count_values;
+///
+/// assert_eq!(bipartition_count_values(4, 1), 4); // {0, 1, 3, 4}
+/// assert_eq!(bipartition_count_values(4, 2), 3); // {0, 2, 4}
+/// assert_eq!(bipartition_count_values(3, 1), 4); // {0, 1, 2, 3} = all q + 1 counts: the q = 3 exception
+/// ```
+pub const fn bipartition_count_values(q: usize, a: usize) -> usize {
+    let vals = [0usize, a, q - a, q];
+    let mut distinct = 0usize;
+    let mut i = 0usize;
+    while i < 4 {
+        let mut j = 0usize;
+        let mut seen = false;
+        while j < i {
+            if vals[j] == vals[i] {
+                seen = true;
+            }
+            j += 1;
+        }
+        if !seen {
+            distinct += 1;
+        }
+        i += 1;
+    }
+    distinct
+}
+
+/// **A block that factors through a bipartition takes at most four counts.**
+///
+/// If every block pattern of a mask on `B(q, N)` (its `q`-bit blocks over the newest digit) is constant on the
+/// two cells of a bipartition of `Z/q` with cell sizes `a` and `q - a`, then each block's lit count lies in the
+/// subset-sum set `{0, a, q - a, q}` — at most four values. So the one-letter read's distinct-value count `d1`
+/// is at most 4 when such a bipartition exists — strictly below `q + 1` for every `q >= 4`, hence a class with
+/// `d1 = q + 1` (every count `0..q` present) can factor through no bipartition. `q = 3` is the exception: the
+/// `(1, 2)` split realizes all four counts `{0, 1, 2, 3}` (`= 4 = q + 1`), and `q = 2`'s discrete split
+/// `(1, 1)` has `{0, 1, 2}` but a class need not realize all three.
+///
+/// The check is exhaustive in `q = 2..=16` over every unordered bipartition `a = 1..q-1`.
+#[maph(subject = crate::subject::Numbers, const_check = true)]
+pub struct TheBipartitionBlockHasAtMostFourCounts;
+
+impl TheBipartitionBlockHasAtMostFourCounts {
+    /// Does every bipartition have at most four block counts, and strictly fewer than `q + 1` for `q >= 4`?
+    pub const fn holds() -> bool {
+        let mut q = 2usize;
+        while q <= 16 {
+            let mut a = 1usize;
+            while a < q {
+                let dv = bipartition_count_values(q, a);
+                if dv > 4 {
+                    return false;
+                }
+                if q >= 4 && dv >= q + 1 {
+                    return false;
+                }
+                a += 1;
+            }
+            q += 1;
+        }
+        // the q = 3 exception is real: the (1, 2) split realizes all q + 1 = 4 counts
+        bipartition_count_values(3, 1) == 4 && bipartition_count_values(3, 2) == 4
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::holds(),
+            "a bipartition realized more than four block counts, or reached q + 1 for q >= 4"
+        );
+        Self
+    }
+}
