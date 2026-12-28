@@ -11,6 +11,7 @@ pub mod character;
 pub mod clifford;
 pub mod complex;
 pub mod contextuality;
+pub mod cord;
 pub mod couplings;
 pub mod family;
 pub mod flow;
