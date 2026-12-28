@@ -1742,3 +1742,22 @@ Yes-with-precision:
    generation theory the resurrection strikes grope toward. The
    torii show the walls are there; the screens find them; the theory
    would predict them.
+
+## The slow path, re-checked (2026-12-28, Patrick's 100%)
+
+"we don't need this slow path — check the recent conversation" — the
+honest re-read: the night's kills (the dedup 0%, the orbit <=2x, the
+list-DD's degenerate-pool wall) killed the COMBINATORIAL shortcuts.
+None tested Patrick's claim: the functionals are ARITHMETIC objects —
+cyclotomic-coordinate vectors, generable from the ring structure —
+and the pairwise discovery is redundant because the walls' equations
+can be WRITTEN from the arithmetic. The 0/48 strikes that seemingly
+killed arithmetic generation ran scalar rationals with no zeta — the
+lane that could not hold the answer even if it lived there.
+
+**The claim is untested, not contradicted.** The fork test (the
+strikes in the Cyclotomic layer vs the certified functionals) is the
+trial: hits = the walk becomes the confirmation and the slow path
+dies obsolete; misses = the checkpoint names what the arithmetic
+lacks. The kernels grade it either way — the honesty lives in the
+machines, and the ceremony is retired.
