@@ -190,6 +190,98 @@ fn the_closures_obey_the_rotation_law() {
     }
 }
 
+/// Roll the rule from an arbitrary bit mask, through [`Evaluator`].
+fn run_mask(step: &Step, width: usize, seed: u128, generations: usize) -> Vec<u128> {
+    let keep = (1u128 << width) - 1;
+    let mut state = seed & keep;
+    let mut out = Vec::with_capacity(generations);
+    let mut evaluator = Evaluator::new(step);
+    for _ in 0..generations {
+        out.push(state);
+        let bit = |i: usize| {
+            if (state >> (i % width)) & 1 == 1 {
+                1.0f32
+            } else {
+                0.0f32
+            }
+        };
+        let mut next = 0u128;
+        for cell in 0..width {
+            let value = evaluator
+                .value(&[bit(cell + width - 1), bit(cell), bit(cell + 1)])
+                .expect("a step");
+            if value == 1.0 {
+                next |= 1u128 << cell;
+            } else {
+                assert_eq!(value, 0.0, "width {width}, cell {cell}");
+            }
+        }
+        state = next;
+    }
+    out
+}
+
+/// The law is what travels: closures from two-bit and pseudo-random seeds at several widths
+/// all satisfy `period = p * sigma / gcd(d, sigma)` as rigid rotations of their cycle start.
+/// No width-level period is asserted here — the attractor is the seed's choice.
+#[test]
+fn every_closure_from_many_seeds_obeys_the_law() {
+    let step = <Rule110 as ToStep>::STEP;
+    let mut closures = 0usize;
+    for width in [28usize, 56, 63] {
+        let keep = (1u128 << width) - 1;
+        let mut seeds: Vec<u128> = [1usize, width / 4, width / 2]
+            .into_iter()
+            .map(|space| 1u128 | (1u128 << space))
+            .collect();
+        let mut lcg = 0x9e3779b97f4a7c15u128 ^ width as u128;
+        for _ in 0..4 {
+            lcg = lcg
+                .wrapping_mul(0x5851f42d4c957f2d_14057b7ef767814f)
+                .wrapping_add(0x14057b7ef767814f);
+            seeds.push((lcg as u128) & keep);
+        }
+        for seed in seeds {
+            let states = run_mask(&step, width, seed, 2600);
+            let mut first_seen = std::collections::HashMap::new();
+            let mut closure = None;
+            for (g, state) in states.iter().enumerate() {
+                if let Some(&earlier) = first_seen.get(state) {
+                    closure = Some((earlier, g - earlier));
+                    break;
+                }
+                first_seen.insert(*state, g);
+            }
+            let Some((transient, period)) = closure else {
+                continue;
+            };
+            closures += 1;
+            let start = states[transient];
+            let sigma = spatial_period(start, width);
+            let mut rotation = None;
+            'search: for pp in 1..=period {
+                let target = states[transient + (pp % period)];
+                for dd in 0..width {
+                    if left_rotation(start, dd, width) == target {
+                        rotation = Some((pp, dd));
+                        break 'search;
+                    }
+                }
+            }
+            let (p, d) = rotation.expect("a cycle is a rotation");
+            assert_eq!(
+                period,
+                p * sigma / gcd(d, sigma),
+                "width {width}, seed {seed:x}"
+            );
+        }
+    }
+    assert!(
+        closures >= 14,
+        "only {closures} closures found in the seed sweep"
+    );
+}
+
 /// On a 63-cell ring the ether background is 7-periodic; generations 700 and 707 differ in
 /// exactly four cells at the seam (a small defect, not a clean period-7 orbit).
 #[test]
