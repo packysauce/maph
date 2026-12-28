@@ -813,3 +813,35 @@ where the explosion actually lives. The q12 implication: the
 collapse factor grows with the rung, so the stack's leverage is
 highest exactly where the wall is thickest — the hours-long q12 walk
 is the tail call the stack shortens.
+
+## The OEIS verdict (2026-12-27, Patrick's question)
+
+"Are any of our strings in the OEIS?" — searched: the class ladder,
+the facet ladder, and the distinctive singletons:
+
+- **The facet ladder 24, 96, 424, 1840, 7736, 31808, 129096: NO
+  RESULTS** — new territory. **11665992 (the (2,2,4,4) facets): NO
+  RESULTS.** The census's facet sequences are not in the
+  encyclopedia.
+- **The class ladder 2, 2, 4, 4, 7, 7, 11: 16 substring hits, all
+  partition-theory near-misses** (the mex sequence A064410, the
+  restricted-partition families A099383, A197122, A3419xx) — none
+  matches our continuation (A064410 goes 11, 12, 17 where ours goes
+  11, 11, 17 — the prime-pulse birth law is not the partition
+  recurrences). Our neighborhood in the encyclopedia is the
+  partition/mex families: the slow-accumulation shape, not the law.
+- **129096**: appears once, as a single cell of A283613's triangle
+  (the linear-arrays table) — coincidental.
+- **2654208** (= 16(7!)^2, the stabiliser order): 29 substring hits —
+  the cutest: A340562's 4th term, a(n) = the product of
+  (4 sin^2(j pi/n) + 4 sin^2(k pi/n)) over the (n-1)^2 pairs — the
+  LAPLACIAN eigenvalue product on the n x n torus grid. The numeric
+  coincidence with a structural wink (the torus), flagged as
+  exactly that.
+
+**The verdict**: our sequences are new — the facet ladders and the
+class ladder are OEIS-blank. The submission candidate: the class
+ladder (2, 2, 4, 4, 7, 7, 11, 11, 11, 11, 17 at the prime pulses)
+with the birth law as the formula — the prime-pulse accumulation is
+the sequence's distinguishing feature against the partition
+near-misses.
