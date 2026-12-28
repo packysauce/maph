@@ -346,6 +346,90 @@ impl Nca {
             field
         }
     }
+
+    /// Emit a WGSL compute module for a `size x size` torus, for a GPU host (Bevy/wgpu).
+    ///
+    /// Bindings: 0 = read-only storage array `f32`, 1 = read-write storage array `f32`,
+    /// 2 = `rgba16float` write-only storage texture plot. Entry point: `step`.
+    /// The kernel is the same 3x3 convolution + activation on the torus, in full `f32`.
+    pub fn wgsl_module(&self, size: usize) -> String {
+        let k = self.kernel.0;
+        let terms: Vec<String> = (0..9)
+            .map(|i| {
+                let (dx, dy) = OFFSETS[i];
+                format!("    {:.9} * at(xi + {dx}, yi + {dy})", k[i])
+            })
+            .collect();
+        let activation = match self.activation {
+            Activation::Identity => "return x;".to_string(),
+            Activation::Sin => "return sin(x);".to_string(),
+            Activation::Square => "return x * x;".to_string(),
+            Activation::Abs => "return abs(x);".to_string(),
+            Activation::AbsScaled(s) => format!("return abs({s:.9} * x);"),
+            Activation::Tanh => "return tanh(x);".to_string(),
+            Activation::InverseGaussianExp2(s) => {
+                format!("return 1.0 - exp(-{:.9} * x * x * 0.6931471805599453);", s)
+            }
+            Activation::InverseGaussianQuadratic(s) => {
+                format!("return 1.0 - 1.0 / ({:.9} * x * x + 1.0);", s)
+            }
+            Activation::GaussianShifted(c) => format!(
+                "let d = x - {:.9}; return exp(-(d * d) * 0.6931471805599453);",
+                c
+            ),
+            Activation::Indicator(values) => {
+                let checks: Vec<String> = values
+                    .iter()
+                    .map(|v| format!("abs(x - {v:.6}) < 1e-4"))
+                    .collect();
+                format!("if ({}) {{ return 1.0; }} return 0.0;", checks.join(" || "))
+            }
+        };
+        let carry = if self.persistent {
+            "    if (current != 0.0) { value = current; }\n"
+        } else {
+            ""
+        };
+        format!(
+            r#"// neuralpatterns-style 3x3 scalar NCA on a {size}x{size} torus (WGSL, full f32)
+const SIZE: u32 = {size}u;
+const PERSISTENT: bool = {persistent};
+@group(0) @binding(0) var<storage, read> src: array<f32>;
+@group(0) @binding(1) var<storage, read_write> dst: array<f32>;
+@group(0) @binding(2) var plot: texture_storage_2d<rgba16float, write>;
+
+fn at(xi: i32, yi: i32) -> f32 {{
+    let s = i32(SIZE);
+    let xx = u32(((xi % s) + s) % s);
+    let yy = u32(((yi % s) + s) % s);
+    return src[yy * SIZE + xx];
+}}
+
+fn activate(x: f32) -> f32 {{
+    {activation}
+}}
+
+@compute @workgroup_size(8, 8)
+fn step(@builtin(global_invocation_id) id: vec3<u32>) {{
+    if (id.x >= SIZE || id.y >= SIZE) {{
+        return;
+    }}
+    let xi = i32(id.x);
+    let yi = i32(id.y);
+    let sum =
+{sum};
+    var value = activate(sum);
+    let current = src[id.y * SIZE + id.x];
+{carry}    dst[id.y * SIZE + id.x] = value;
+    let shade = clamp(value, 0.0, 1.0);
+    textureStore(plot, vec2<u32>(id.x, id.y), vec4<f32>(shade, shade, shade, 1.0));
+}}
+"#,
+            sum = terms.join(" +\n"),
+            persistent = self.persistent,
+            carry = carry
+        )
+    }
 }
 
 /// The nine neuralpatterns.io presets: (name, config, initial mode).

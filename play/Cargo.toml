@@ -82,3 +82,8 @@ required-features = ["bevy"]
 name = "bevy-em3"
 path = "src/bevy_em3.rs"
 required-features = ["bevy"]
+
+[[bin]]
+name = "bevy-nca"
+path = "src/bevy_nca.rs"
+required-features = ["bevy"]

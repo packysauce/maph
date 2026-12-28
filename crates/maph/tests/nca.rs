@@ -160,3 +160,14 @@ fn rule30_uses_the_persistent_latch() {
     // persistent: the centre_top cell stays live forever
     assert!(approx(after.get(8, 0), 1.0));
 }
+
+#[test]
+fn the_gpu_module_carries_the_bindings_and_activation() {
+    let (nca, _) = preset("worms").expect("worms");
+    let wgsl = nca.wgsl_module(256);
+    assert!(wgsl.contains("@group(0) @binding(0) var<storage, read> src: array<f32>"));
+    assert!(wgsl.contains("texture_storage_2d<rgba16float, write>"));
+    assert!(wgsl.contains("@compute @workgroup_size(8, 8)"));
+    assert!(wgsl.contains("const SIZE: u32 = 256u;"));
+    assert!(wgsl.contains("exp("));
+}
