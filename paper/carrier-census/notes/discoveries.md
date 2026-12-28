@@ -1207,3 +1207,23 @@ cross-terms (the J-block the 0/48 strikes kept missing) — the
 structure that exists only as a relationship between parties. The
 hunt is for the 63% that refuses to factor — the walls that don't
 factor are the ones separating quantum mechanics from classical.
+
+## The Minkowski-Weyl port, located (2026-12-27, Patrick's memory)
+
+"we already did a minkowski type thing — is that still in haskell?"
+— CONFIRMED: the outer-box proof in the Haskell playground's paper
+(paper/sections/04-outer-box.typ) runs on Minkowski-Weyl — the
+contradiction argument: the too-small known polytope forces a vertex
+whose every tight wall is non-local, impossible for L. Formalized in
+pure Lean (zero Mathlib, the kernel-checked deduction, zero
+sorryAx), with the Minkowski-Weyl vertex-existence + the tight-face
+characterization as honest STRUCTURE FIELDS (assumed, the deduction
+proven).
+
+**NOT in maph** (zero hits in the crates). The port = the
+maph-lowering move: the deduction as a registry claim carrying the
+Minkowski-Weyl field as the honest assumption, the Lean mirror in
+Generated.lean, the zero-drift discipline. QUEUED. The poetry: the
+outer-box deduction and the DD walk = the same fact in two languages
+— the theory says "a vertex we can't account for exists"; the walk
+finds which ones exist.
