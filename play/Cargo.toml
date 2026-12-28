@@ -12,7 +12,9 @@ maph = { path = "../crates/maph", default-features = false, features = ["std", "
 maph-macros = { path = "../crates/maph-macros" }
 naga = { version = "30", features = ["wgsl-in"] }
 png = "0.18"
+pollster = "0.4"
 serde_json = "1"
+wgpu = "30"
 
 [dependencies.bevy]
 version = "0.20"
@@ -87,3 +89,7 @@ required-features = ["bevy"]
 name = "bevy-nca"
 path = "src/bevy_nca.rs"
 required-features = ["bevy"]
+
+[[bin]]
+name = "nca-verify"
+path = "src/nca_verify.rs"

@@ -488,15 +488,18 @@ fn dispatch(
     let Some(step) = pipeline_cache.get_compute_pipeline(pipeline.step) else {
         return;
     };
-    let group = if flip.0 { &groups.b_to_a } else { &groups.a_to_b };
     let side = PIXELS.div_ceil(WORKGROUP);
-    let mut pass = context
-        .command_encoder()
-        .begin_compute_pass(&ComputePassDescriptor::default());
-    pass.set_bind_group(0, group, &[]);
-    pass.set_pipeline(step);
-    pass.dispatch_workgroups(side, side, 1);
-    flip.0 = !flip.0;
+    let passes = if config.kernel.skip_frames { 4 } else { 1 };
+    for _ in 0..passes {
+        let group = if flip.0 { &groups.b_to_a } else { &groups.a_to_b };
+        let mut pass = context
+            .command_encoder()
+            .begin_compute_pass(&ComputePassDescriptor::default());
+        pass.set_bind_group(0, group, &[]);
+        pass.set_pipeline(step);
+        pass.dispatch_workgroups(side, side, 1);
+        flip.0 = !flip.0;
+    }
 }
 
 fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {

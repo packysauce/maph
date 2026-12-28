@@ -125,10 +125,7 @@ impl Activation {
             Activation::Square => x * x,
             Activation::Abs => x.abs(),
             Activation::AbsScaled(scale) => (scale * x).abs(),
-            Activation::Tanh => {
-                let e = (2.0 * x).exp();
-                (e - 1.0) / (e + 1.0)
-            }
+            Activation::Tanh => x.tanh(),
             Activation::InverseGaussianExp2(scale) => {
                 1.0 - (-scale * x * x * core::f32::consts::LN_2).exp()
             }

@@ -240,3 +240,13 @@ fn random_radius_two_multi_nca_stays_finite() {
     let after = field.run(&nca, 3);
     assert!(after.cells.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn tanh_does_not_overflow_for_large_inputs() {
+    for x in [50.0f32, -50.0, 1.0e6, -1.0e6] {
+        let y = Activation::Tanh.apply(x);
+        assert!(y.is_finite(), "tanh({x}) = {y}");
+        assert!((y.abs() - 1.0).abs() < 1e-6);
+    }
+    assert_eq!(Activation::Tanh.apply(0.0), 0.0);
+}
