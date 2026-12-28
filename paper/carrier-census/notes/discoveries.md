@@ -976,3 +976,19 @@ states. The honest reading:
   small-cut verdict the CPU; the giant-cut crossover OPEN for the
   DD-walk's cuts specifically. The probe's grind = the CPU baseline
   accumulating.
+
+## The batching memory, confirmed (2026-12-27, Patrick's)
+
+"we found the gpu transfer overhead bottleneck and implemented
+batching" — verified: Pebble/Metal.hs carries the batch kernels
+("Batch exact Z[i] 4D Torus DFT over batch_count signals", "Batch
+Fourier Mace Screener") — the amortized-dispatch design. The maph-gpu
+port inherits it at the cut grain: one dispatch = the whole cut's
+candidate pairs. The q12 A/B's numbers show the amortization working:
+the cut-1's 174ms = the cold pipeline compile, the warm dispatches
+0.25-1.29ms — the transfer overhead is not the blocker; the
+small-pool regime is. The giant DD cut = one dispatch carrying
+~10^11 pair-threads — the batching's natural expression. The
+remaining open question stays the DD-side giant-cut crossover (the
+regen_sweep measured the NS-solve's cuts; the walk-side dump A/B is
+the next harness rung).
