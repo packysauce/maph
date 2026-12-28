@@ -931,3 +931,25 @@ already metalized, why are we only on 12 cores?" — the audit:
 - **Why 12 cores is the right baseline**: the grinding q12 probe IS
   the A/B's data producer — its per-cut states are the genuine
   intermediate inputs both engines need.
+
+## The correction: the const pass already exists (2026-12-27, Patrick's)
+
+"we already did a const pass, double check your assumptions" — the
+check, and the correction:
+
+- The Metal kernels ARE width-parameterized already: the #ifndef
+  defines (GALE_MASK_U4, GALE_MASK_U32, GALE_MASK_BITS) are
+  externally supplyable compile-time parameters — the same source
+  compiles for any scenario's width via the defines (q12's 10-word
+  masks = GALE_MASK_U4 5u, GALE_MASK_BITS 1280u, no source change).
+  The w4 fn is the reference specialization, not the limit. The
+  port's commit: 46c6bc1a (the six rungs + the objc2-metal
+  quarantine, PR #230).
+- My redundant gale_screen_metal_source_w was reverted before
+  landing. The check-before-write rule takes another scalp: the
+  const-genericity question was answered by the defines design.
+- **The actually-remaining work**: the DISPATCH passing the right
+  defines per scenario (the parameters flowing from
+  words_for_bits(scenario) into the runtime compile's options), and
+  the per-cut A/B (spike 010) — the wiring rung, not a source
+  rewrite.
