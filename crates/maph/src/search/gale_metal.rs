@@ -70,11 +70,7 @@ pub const fn pair_union_popcount_w4(
 /// literal body it tags, and a delegated body would render an MSL call
 /// to a function the shader module never defines — `w4` keeps its own
 /// popcount-bearing body so the lowering stays complete.
-pub const fn pair_union_popcount<const W: usize>(
-    p: &[u64; W],
-    n: &[u64; W],
-    has_holo: u64,
-) -> u64 {
+pub const fn pair_union_popcount<const W: usize>(p: &[u64; W], n: &[u64; W], has_holo: u64) -> u64 {
     let mut acc: u64 = 0;
     let mut i: usize = 0;
     while i < W {
