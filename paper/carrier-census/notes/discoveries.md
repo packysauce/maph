@@ -992,3 +992,32 @@ small-pool regime is. The giant DD cut = one dispatch carrying
 remaining open question stays the DD-side giant-cut crossover (the
 regen_sweep measured the NS-solve's cuts; the walk-side dump A/B is
 the next harness rung).
+
+## The GPU restart decision + the const-W wall (2026-12-27, Patrick's call)
+
+"use the fast one" — the audit's conclusion and the two-track:
+
+- **The wall named precisely**: the CPU cut loop is const-generic
+  (Pow2Mask<W> — q12's masks = W=16 words) but the GPU API is
+  hardwalled at W=4: screen_pairs_gpu takes [[u64; 4]] and the
+  pipeline cache holds ONE compiled screen built for W=4. The MSL
+  defines design supports any width (#ifndef GALE_MASK_U4 — for
+  W=16: GALE_MASK_U4 8u, GALE_MASK_BITS 1024u) — the pass needs the
+  signature, the marshalling loop, the per-W pipeline cache (the
+  HashMap<W, Pipeline>), and the parity per width.
+- **The scope, honest**: the session-shaped work (the signature, the
+  marshalling, the per-W pipelines, the parity at W=16 against the
+  CPU reference, the walk-side bridge through the quarantine
+  architecture). Not a flag flip; rushed edits invite the
+  self-consistency trap (the parity gate only as independent as its
+  oracle).
+- **Track 1 launched**: the CPU walk (the materializing, the 12-core
+  rayon screen — not the count-only probe) with the cap 12M and the
+  checkpoint output bell_2212_17classes.masks. The insurance: it
+  grinds at whatever speed; the user's call was to not wait for it.
+- **Track 2 scoped**: the const-W pass + the walk-side bridge = the
+  fast path's build, the fresh focused session, the parity gates per
+  the skill's ladder. The crossover arithmetic (the giant cuts
+  ~10^11 pairs vs the 10^9 line) says the verdict will be the GPU's;
+  the A/B's parity (the sets EQUAL on the q12 states) means the
+  kernels are ready — only the width bridge is missing.
