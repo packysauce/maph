@@ -15,11 +15,19 @@ const FRAMES: usize = 40;
 const BG: [u8; 3] = [5, 8, 15];
 
 fn main() {
-    let out: PathBuf = std::env::args()
-        .nth(1)
+    let args: Vec<String> = std::env::args().collect();
+    let float = args.iter().any(|a| a == "--float");
+    let out: PathBuf = args
+        .iter()
+        .skip(1)
+        .find(|a| !a.starts_with("--"))
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from("/Users/packy/.hermes/profiles/maph/cache/scratch/nca_patterns.png")
+            PathBuf::from(if float {
+                "/Users/packy/.hermes/profiles/maph/cache/scratch/nca_patterns_float.png"
+            } else {
+                "/Users/packy/.hermes/profiles/maph/cache/scratch/nca_patterns.png"
+            })
         });
     let list = presets();
     let cols = 3usize;
@@ -35,8 +43,12 @@ fn main() {
     }
     let palette: [[u8; 3]; 3] = [[255, 210, 122], [108, 240, 181], [127, 179, 255]];
     for (index, (name, nca, init)) in list.iter().enumerate() {
+        let mut nca = *nca;
+        if float {
+            nca.quantize = false;
+        }
         let start = nca.init(*init, TILE, TILE, 0x5eed + index as u64);
-        let field = start.run(nca, FRAMES);
+        let field = start.run(&nca, FRAMES);
         let nonzero = field.cells.iter().filter(|v| **v != 0.0).count();
         let min = field.cells.iter().cloned().fold(f32::INFINITY, f32::min);
         let max = field
