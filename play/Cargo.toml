@@ -86,6 +86,11 @@ path = "src/bevy_em3.rs"
 required-features = ["bevy"]
 
 [[bin]]
+name = "bevy-donut"
+path = "src/bevy_donut.rs"
+required-features = ["bevy"]
+
+[[bin]]
 name = "bevy-nca"
 path = "src/bevy_nca.rs"
 required-features = ["bevy"]
