@@ -1442,3 +1442,30 @@ measure — the honest question: is the census's depth ladder a
 complexity functional?
 The honest epistemic note: these are the structural rhymes, not
 derivations — the program's value = the instruments' portability.
+
+## The universality probe — the GF(2)-rank of the machine (2026-12-27)
+
+"oh you mean like the donut pc is a cellular automaton?" — THE
+PROBE RUN, the number banked:
+
+- The 34 certified masks (the donut PC data, the clean parse): the
+  class-mask span = GF(2)-rank 33 of 256 (the census's own
+  dimensionality); the delta span (the pairwise XORs, the machine's
+  linear reach) = rank **32 of 256 = 12%**.
+- **The linear (XOR) layer covers 12% of the state space's
+  directions** — the Clifford-class reading is bounded; the deltas
+  can never reach 88% of the masks by composition. The non-linear
+  territory: 224 dimensions — the mode radii, the selection
+  functions, the antipode collapse.
+- **The architecture rhyme with quantum universality**: universality
+  = the Clifford gates (the linear, simulable) + one non-Clifford
+  ingredient; our machine = the linear core (12%) + the non-linear
+  bulk (88%) — THE SAME ARCHITECTURE SHAPE. The 0/48 exact-strike
+  failures, the J-block, the 63% that refuses to factor = the same
+  88% seen from different sides.
+- The Aaronson-Susskind assumption (1) (the computationally
+  universal cellular automaton) lands on our machine's face: the
+  honest verdict = the linear core is far from universal; the
+  universality question lives in the non-linear layers' composition
+  reach — the delta-monoid closure census = the named next probe
+  (the bigger instrument, the same spirit).
