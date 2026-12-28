@@ -798,7 +798,9 @@ where
                 s.list_pair_touches += cands;
                 s.hits += hits.len() as u128;
                 s.candidate_rejects += rejects;
-                s.graph_edge_max = s.graph_edge_max.max(adj.iter().map(|l| l.len() as u64).sum::<u64>());
+                s.graph_edge_max = s
+                    .graph_edge_max
+                    .max(adj.iter().map(|l| l.len() as u64).sum::<u64>());
             }
             eprintln!(
                 "dd: list step {}/{} rays={} pos={} neg={} cands={} hits={} rejects={} edges={}",
@@ -815,121 +817,123 @@ where
             hits
         } else {
             match delegate {
-            Some(delegate) if (pos.len() as u128) * (neg.len() as u128) >= delegate.min_pairs() => {
-                let pos_refs: Vec<&[u64]> = pos_masks.iter().map(|m| &m.w[..]).collect();
-                let neg_refs: Vec<&[u64]> = neg_masks.iter().map(|m| &m.w[..]).collect();
-                let pos_idx: Vec<usize> = pos.iter().map(|&(i, _)| i).collect();
-                let neg_idx: Vec<usize> = neg.iter().map(|&(i, _)| i).collect();
-                let gpu_t0 = std::time::Instant::now();
-                let gpu_pairs: Vec<(u32, u32)> = delegate
-                    .screen_adj(
-                        W,
-                        &pos_refs,
-                        &neg_refs,
-                        &pos_idx,
-                        &neg_idx,
-                        has_holo,
-                        max_u as u32,
-                        &pop_end,
-                        &zero_bit32,
-                        rw_stride,
-                        m_base,
-                    )
-                    .map_err(|e| format!("the GPU delegate, step {}/{}: {e}", step + 1, k))?;
-                eprintln!(
-                    "dd: gpu step {}/{} pairs={} adjacent={} gpu={:.1}s",
-                    step + 1,
-                    k,
-                    (pos.len() as u128) * (neg.len() as u128),
-                    gpu_pairs.len(),
-                    gpu_t0.elapsed().as_secs_f64()
-                );
-                gpu_pairs
-                    .into_iter()
-                    .map(|(a, b)| (a as usize, b as usize))
-                    .collect()
-            }
-            _ => (0..pos.len())
-                .into_par_iter()
-                .flat_map_iter(|pi| {
-                    let pm = pos_masks[pi];
-                    let rp = pos[pi].0;
-                    let wp = rp >> 5;
-                    let bp = 1u32 << (rp & 31);
-                    let mut local = Vec::new();
-                    let mut z_bits = Vec::with_capacity(mask_bits);
+                Some(delegate)
+                    if (pos.len() as u128) * (neg.len() as u128) >= delegate.min_pairs() =>
+                {
+                    let pos_refs: Vec<&[u64]> = pos_masks.iter().map(|m| &m.w[..]).collect();
+                    let neg_refs: Vec<&[u64]> = neg_masks.iter().map(|m| &m.w[..]).collect();
+                    let pos_idx: Vec<usize> = pos.iter().map(|&(i, _)| i).collect();
+                    let neg_idx: Vec<usize> = neg.iter().map(|&(i, _)| i).collect();
+                    let gpu_t0 = std::time::Instant::now();
+                    let gpu_pairs: Vec<(u32, u32)> = delegate
+                        .screen_adj(
+                            W,
+                            &pos_refs,
+                            &neg_refs,
+                            &pos_idx,
+                            &neg_idx,
+                            has_holo,
+                            max_u as u32,
+                            &pop_end,
+                            &zero_bit32,
+                            rw_stride,
+                            m_base,
+                        )
+                        .map_err(|e| format!("the GPU delegate, step {}/{}: {e}", step + 1, k))?;
+                    eprintln!(
+                        "dd: gpu step {}/{} pairs={} adjacent={} gpu={:.1}s",
+                        step + 1,
+                        k,
+                        (pos.len() as u128) * (neg.len() as u128),
+                        gpu_pairs.len(),
+                        gpu_t0.elapsed().as_secs_f64()
+                    );
+                    gpu_pairs
+                        .into_iter()
+                        .map(|(a, b)| (a as usize, b as usize))
+                        .collect()
+                }
+                _ => (0..pos.len())
+                    .into_par_iter()
+                    .flat_map_iter(|pi| {
+                        let pm = pos_masks[pi];
+                        let rp = pos[pi].0;
+                        let wp = rp >> 5;
+                        let bp = 1u32 << (rp & 31);
+                        let mut local = Vec::new();
+                        let mut z_bits = Vec::with_capacity(mask_bits);
 
-                    for (ni, &nm) in neg_masks.iter().enumerate() {
-                        let u = pm.union(&nm);
-                        let u_pop = u.popcount_real(has_holo) as usize;
-                        if u_pop > max_u {
-                            continue;
-                        }
-                        let lim = pop_end[u_pop];
-                        if lim == 0 {
-                            local.push((pi, ni));
-                            continue;
-                        }
-                        z_bits.clear();
-                        // Check hologram zero-bits first (each kills witnesses across multiple coordinates!)
-                        if has_holo {
-                            let mut inv = !u.w[W - 1];
-                            let base = (W - 1) * 64;
-                            while inv != 0 {
-                                z_bits.push(base + inv.trailing_zeros() as usize);
-                                inv &= inv - 1;
+                        for (ni, &nm) in neg_masks.iter().enumerate() {
+                            let u = pm.union(&nm);
+                            let u_pop = u.popcount_real(has_holo) as usize;
+                            if u_pop > max_u {
+                                continue;
                             }
-                        }
-                        for wi in 0..n_real_words {
-                            let mut inv = !u.w[wi];
-                            if wi + 1 == n_real_words {
-                                inv &= last_word_mask;
+                            let lim = pop_end[u_pop];
+                            if lim == 0 {
+                                local.push((pi, ni));
+                                continue;
                             }
-                            let base = wi * 64;
-                            while inv != 0 {
-                                z_bits.push(base + inv.trailing_zeros() as usize);
-                                inv &= inv - 1;
+                            z_bits.clear();
+                            // Check hologram zero-bits first (each kills witnesses across multiple coordinates!)
+                            if has_holo {
+                                let mut inv = !u.w[W - 1];
+                                let base = (W - 1) * 64;
+                                while inv != 0 {
+                                    z_bits.push(base + inv.trailing_zeros() as usize);
+                                    inv &= inv - 1;
+                                }
                             }
-                        }
+                            for wi in 0..n_real_words {
+                                let mut inv = !u.w[wi];
+                                if wi + 1 == n_real_words {
+                                    inv &= last_word_mask;
+                                }
+                                let base = wi * 64;
+                                while inv != 0 {
+                                    z_bits.push(base + inv.trailing_zeros() as usize);
+                                    inv &= inv - 1;
+                                }
+                            }
 
-                        let rn = neg[ni].0;
-                        let wn = rn >> 5;
-                        let bn = 1u32 << (rn & 31);
-                        let n_rw = lim.div_ceil(32);
-                        let last_bits = lim & 31;
-                        let last_mask = if last_bits == 0 {
-                            u32::MAX
-                        } else {
-                            (1u32 << last_bits) - 1
-                        };
+                            let rn = neg[ni].0;
+                            let wn = rn >> 5;
+                            let bn = 1u32 << (rn & 31);
+                            let n_rw = lim.div_ceil(32);
+                            let last_bits = lim & 31;
+                            let last_mask = if last_bits == 0 {
+                                u32::MAX
+                            } else {
+                                (1u32 << last_bits) - 1
+                            };
 
-                        let mut adj = true;
-                        for w in 0..n_rw {
-                            let mut cand = if w + 1 == n_rw { last_mask } else { u32::MAX };
-                            if w == wp {
-                                cand &= !bp;
-                            }
-                            if w == wn {
-                                cand &= !bn;
-                            }
-                            for &zb in &z_bits {
-                                cand &= zero_bit32[zb * rw_stride + w];
-                                if cand == 0 {
+                            let mut adj = true;
+                            for w in 0..n_rw {
+                                let mut cand = if w + 1 == n_rw { last_mask } else { u32::MAX };
+                                if w == wp {
+                                    cand &= !bp;
+                                }
+                                if w == wn {
+                                    cand &= !bn;
+                                }
+                                for &zb in &z_bits {
+                                    cand &= zero_bit32[zb * rw_stride + w];
+                                    if cand == 0 {
+                                        break;
+                                    }
+                                }
+                                if cand != 0 {
+                                    adj = false;
                                     break;
                                 }
                             }
-                            if cand != 0 {
-                                adj = false;
-                                break;
+                            if adj {
+                                local.push((pi, ni));
                             }
                         }
-                        if adj {
-                            local.push((pi, ni));
-                        }
-                    }
-                    local
-                })
-                .collect(),
+                        local
+                    })
+                    .collect(),
             }
         };
 
