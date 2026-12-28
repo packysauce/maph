@@ -679,3 +679,91 @@ fn the_two_adic_tower_doubles_through_thirty_two() {
         );
     }
 }
+
+/// The 3-adic lift keeps the period but decorates every state. At N=9, w=9 the closure
+/// has the same period as its mod-3 base (576 -- no winding), yet the rotation survives
+/// only in projection. With `(p, d)` the mod-3 signature, the offset
+/// `E(t) = S(t+p) - rot_d(S(t))` is kernel-valued -- every coordinate divisible by 3,
+/// because both sides project to the same mod-3 state -- and it is nonzero at ALL 576
+/// cycle states and non-constant over the cycle: the rotation is broken everywhere by an
+/// asymmetric decoration, not by a fixed winding step. The 2-adic tower is the contrast:
+/// base-periodic support with 2-torsion closes in exactly two laps (the doubling test).
+#[test]
+fn the_three_adic_lift_decorates_every_state() {
+    let (base_states, base_t0, base_q) = quotient_closure(3, 9, 4000);
+    let (p, d) =
+        quotient_signature(&base_states, base_t0, base_q, 9).expect("the mod-3 base is rigid");
+    assert_eq!(
+        (base_t0, base_q, p, d),
+        (1411, 576, 64, 8),
+        "the mod-3 row, as pinned by the census test"
+    );
+
+    let (states, t0, q) = quotient_closure(9, 9, 4000);
+    assert_eq!(
+        (t0, q),
+        (1433, 576),
+        "the lift keeps the period: no winding"
+    );
+
+    let zero = [0i64, 0, 0, 0];
+    let mut nonzero_states = 0usize;
+    let mut first: Option<Vec<[i64; 4]>> = None;
+    let mut constant = true;
+    for g in 0..q {
+        let mut offset = vec![[0i64; 4]; 9];
+        for i in 0..9 {
+            for k in 0..4 {
+                offset[i][k] = states[t0 + ((g + p) % q)][i][k] - states[t0 + g][(i + d) % 9][k];
+                assert_eq!(
+                    offset[i][k] % 3,
+                    0,
+                    "offset is kernel-valued, state {g}, cell {i}, coordinate {k}"
+                );
+            }
+        }
+        if offset.iter().any(|cell| *cell != zero) {
+            nonzero_states += 1;
+        }
+        match &first {
+            None => first = Some(offset),
+            Some(earlier) => constant = constant && *earlier == offset,
+        }
+    }
+    assert_eq!(
+        nonzero_states, q,
+        "the decoration is nonzero at every cycle state"
+    );
+    assert!(!constant, "the decoration is not a fixed winding step");
+}
+
+/// Split-prime towers: after the irregular first lift, every further lift stretches the period
+/// by exactly the prime. Predictions (stated before running) hit 5/5:
+/// N=27 w=10 -> 360 rigid (72, 8); w=11 -> 792 rigid (72, 5); w=12 -> 216 flat;
+/// w=13 -> 52416 flat; N=343 w=5 -> 188160 rigid (37632, 3), transient 3010 (same as
+/// N=49 and N=7). The stretch is asserted live against the previous level (x3 and x7).
+#[test]
+fn split_towers_settle_into_p_stretch_after_the_first_lift() {
+    for &(w, expected_q, expected_signature) in &[
+        (10usize, 360usize, Some((72usize, 8usize))),
+        (11, 792, Some((72, 5))),
+        (12, 216, None),
+        (13, 52_416, None),
+    ] {
+        let (_, _, q9) = quotient_closure(9, w, 70_000);
+        let (states27, t27, q27) = quotient_closure(27, w, 70_000);
+        let signature27 = quotient_signature(&states27, t27, q27, w);
+        assert_eq!(q27, 3 * q9, "N=27, w={w}: period stretches by 3");
+        assert_eq!(q27, expected_q, "N=27, w={w}: predicted period");
+        assert_eq!(signature27, expected_signature, "N=27, w={w}: signature");
+    }
+
+    let (_, t7, _) = quotient_closure(7, 5, 10_000);
+    let (_, t49, q49) = quotient_closure(49, 5, 50_000);
+    let (states343, t343, q343) = quotient_closure(343, 5, 220_000);
+    let signature343 = quotient_signature(&states343, t343, q343, 5);
+    assert_eq!(q343, 7 * q49, "N=343, w=5: period stretches by 7");
+    assert_eq!(q343, 188_160, "N=343, w=5: predicted period");
+    assert_eq!(signature343, Some((37_632, 3)), "N=343, w=5: signature");
+    assert_eq!((t7, t49, t343), (3010, 3010, 3010), "N=343 transient");
+}
