@@ -10,6 +10,7 @@
 //! sandwich [`Act`], not a `Mul`; `Quaternion::rotate` is the exact sandwich. The exact [`Rotor<K, N>`]
 //! is a **turn** (`K/(2N)`), not a quaternion.
 
+use crate::gl::cyclotomic::{Cyclotomic8Conjugate, Cyclotomic8Phase};
 use crate::gl::quaternion::{QuaternionAct, QuaternionMul, QuaternionReverse, qconj, qmul, qrot};
 use crate::gl::zeta::{
     ComplexExp, ComplexLog, ComplexMul, ComplexPowr, ComplexSin, GammaValue, ZetaChi, ZetaPrime,
@@ -581,6 +582,11 @@ pub const ALGEBRAS: &[AlgebraSpec] = &[
         dimension: Some(4),
         representations: &["Pga"],
     },
+    AlgebraSpec {
+        name: "Cyclotomic8",
+        dimension: Some(4),
+        representations: &["Elem<Root<8>>", "V4"],
+    },
 ];
 
 fn v2_compose() {
@@ -773,6 +779,20 @@ fn matrix_vector() {
     let left = Matrix::<2, 3>::new([[1, 2, 3], [4, 5, 6]]);
     let vector = Vector::<3>::new([1, 2, 3]);
     let _ = left * vector;
+}
+
+fn cyclotomic8_phase() {
+    use crate::gauss::{Elem, Root};
+    let x = Elem::<Root<8>>::root(1);
+    let squared = x.multiply(&x);
+    assert_eq!(squared.coefficient(2), 1, "zeta * zeta = zeta^2");
+}
+
+fn cyclotomic8_conjugate() {
+    use crate::gauss::{Elem, Root};
+    let x = Elem::<Root<8>>::root(1);
+    let conjugated = x.galois(7);
+    assert_eq!(conjugated.coefficient(3), -1, "conj(zeta_8) = -zeta_8^3");
 }
 
 fn matrix_scale() {
@@ -988,6 +1008,8 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
                 .with_cuda(Some("-"))
                 .with_metal(Some("-")),
         ),
+        ("Cyclotomic8", "phase") => Some(OperationTargets::of::<Cyclotomic8Phase>()),
+        ("Cyclotomic8", "conjugate") => Some(OperationTargets::of::<Cyclotomic8Conjugate>()),
         ("Complex2", "compose") => Some(OperationTargets::of::<ComplexMul>()),
         ("Complex2", "act") => Some(OperationTargets::spelling(
             Some("cmul"),
@@ -1410,6 +1432,22 @@ pub const OPS: &[OpSpec] = &[
         inputs: &["PGA3:b"],
         output: "PGA3:b",
         witness: pga_dual_line,
+    },
+    // Q(zeta_8): four coordinates in the basis 1, z, z^2, z^3. `phase` is multiplication by zeta_8 --
+    // the Clifford+T ring's move, and the first lowering carrier that is not `f32`.
+    OpSpec {
+        algebra: "Cyclotomic8",
+        name: "phase",
+        inputs: &["Cyclotomic8"],
+        output: "Cyclotomic8",
+        witness: cyclotomic8_phase,
+    },
+    OpSpec {
+        algebra: "Cyclotomic8",
+        name: "conjugate",
+        inputs: &["Cyclotomic8"],
+        output: "Cyclotomic8",
+        witness: cyclotomic8_conjugate,
     },
 ];
 

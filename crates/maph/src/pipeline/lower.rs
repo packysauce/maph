@@ -412,6 +412,7 @@ mod emit {
         match algebra {
             "Real" | "Turn" => Some(spellings.scalar),
             "Complex2" | "Complex" => Some(spellings.vec2),
+            "Cyclotomic8" => Some(spellings.vec4),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => Some(spellings.vec4),
             // PGA3: a plane `(a,b,c,d)` and a point `(x,y,z,w)` are four floats; the side and the inner product
             // are scalars. Lines have six coefficients and have no spelling yet.
@@ -442,6 +443,7 @@ mod emit {
             "Real" | "Turn" | "PGA3:s" | "PGA3:ss" => Some(real),
             // A boundary integer in a complex socket is on the real axis; in a quaternion socket it is the scalar.
             "Complex2" | "Complex" => Some(format!("{}({real}, 0.0)", spellings.vec2)),
+            "Cyclotomic8" => Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4)),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
                 Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4))
             }
