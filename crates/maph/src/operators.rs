@@ -1841,7 +1841,6 @@ pub const OPS: &[OpSpec] = &[
         output: "PGA3:b",
         witness: pga_dual_line,
     },
-<<<<<<< HEAD
     OpSpec {
         algebra: "Pow2Mask",
         name: "coprime_holo",
