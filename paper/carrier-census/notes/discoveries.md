@@ -1035,3 +1035,44 @@ The elapsed-backward tell (63.4s at 409, then 55.5s at 424) was the
 two clocks, missed. The CPU walk is killed for good per Patrick's
 order; the q12 delivery = the GPU lane's job entirely. The lesson:
 read the log's pass structure before reading its pace.
+
+## The quantum-mechanics rummage (2026-12-27, Patrick's)
+
+"we've basically got the mechanics part of quantum mechanics" — the
+honest inventory: the kinematics certified (the convex state space,
+the rays as the observables, G with the kernel-checked stabilizers,
+the vocabulary tiers as the degeneracies, the certified Bell
+separation as the program's root); the dynamics = our own discrete
+machine, not Schrodinger's — the mechanics without the physics, the
+identity Bell's inequalities forced.
+
+The helpful math, honestly applicable: (1) the representation
+theory of G — the orbit method: G's irreps (the wreath product, the
+computable character tables) should classify the classes; the test =
+the irrep count vs the census. (2) the MacWilliams identity — the
+census numbers are weight enumerators of the tight-set codes; the
+duality gives free q12 predictions. (3) the discrete Wigner
+function — the donut PC's torus IS a discrete phase space ((Z/q)^2
+= position/momentum, fa/b the conjugate pair, the sweep plane a
+Wigner slice); the reading worth testing: the class masks = the
+negativity regions.
+
+THE SPOOKY COINCIDENCE: q12 is not a prime power (12 = 4x3 — no
+GF(12)). The walked ladder 2, 4, 8 = the powers of 2 where the
+finite-field shortcuts live; q12 = the first non-prime-power rung
+past 8 — the exact home of the MUB open problem (the mutually
+unbiased bases in the non-prime-power dimensions, open for decades,
+6 and 12 the hardest small cases). The donut PC's torus = the Weyl
+phase space = the MUB machinery's home court. The q12 census = a
+geometry probe of the case where the standard algebra dies — and
+the FFFT ceiling (37%) is the architectural shadow: the field lane
+narrows exactly where the interesting questions live.
+
+The open problems shaped like the donut PC: (1) the MUB(12)
+geometry question — does the 17-class census constrain the
+MUB-existence structure? (2) the two-phylogeny agreement
+(registered); (3) the orbit-method classification (G's irreps vs
+the 34 classes — one table away); (4) the Wigner reading (the
+masks as the negativity regions — testable on the existing masks);
+(5) the stabilizer-formalism rhyme (the row-words fff0/ffff have
+Pauli-X-string shapes — a theorem or a coincidence).

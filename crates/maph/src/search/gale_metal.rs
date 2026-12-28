@@ -63,26 +63,74 @@ pub const fn pair_union_popcount_w4(
     acc
 }
 
-/// The screen kernel's MSL source, in the reference shader's shape.
+/// The width-generic CPU oracle of the screen core: the same union
+/// popcount with the hologram's word excised, over any pow2 mask width
+/// `W` — the reference the wider widths' parity tests run against. It
+/// stands beside `w4` rather than under it: `#[metal]` renders the
+/// literal body it tags, and a delegated body would render an MSL call
+/// to a function the shader module never defines — `w4` keeps its own
+/// popcount-bearing body so the lowering stays complete.
+pub const fn pair_union_popcount<const W: usize>(
+    p: &[u64; W],
+    n: &[u64; W],
+    has_holo: u64,
+) -> u64 {
+    let mut acc: u64 = 0;
+    let mut i: usize = 0;
+    while i < W {
+        let mut word: u64 = p[i] | n[i];
+        if i == W - 1 && has_holo != 0 {
+            word = 0;
+        }
+        acc = acc + popcount(word) as u64;
+        i += 1;
+    }
+    acc
+}
+
+/// The screen kernel's MSL source, in the reference shader's shape —
+/// the W=4 default (the walked range).
 ///
 /// The buffer layout is the contract (posMasks/negMasks as `GALE_MASK_U4`
 /// `uint4` per ray, the candidate counter, the `(pi, ni, uPop, 0)`
 /// output stream, and `GaleParams`); the Pebble shader can drive an A/B
 /// against this source before maph's own dispatch (rung 4) exists.
 pub fn gale_screen_metal_source() -> String {
+    gale_screen_metal_source_w(4)
+}
+
+/// The parameterized emit: the SAME source shape compiled at any pow2
+/// mask width `words` — the u64 words per ray (4 = the walked range,
+/// 16 = the q12 width). The width defines the kernels read are computed
+/// from it and baked in, so the runtime compile still needs no options
+/// dictionary; `#ifndef` keeps an outer driver's overrides winning.
+/// Every other line is width-agnostic (the loops read the defines).
+pub fn gale_screen_metal_source_w(words: usize) -> String {
     let mut s = String::new();
     s.push_str("// maph: the gale screen kernel, rung 1 of the Metal port.\n");
     s.push_str("// The reference: the playground's pebble_torus.metal, validated on\n");
     s.push_str("// Classes #6 and #8. The buffer layout is the contract.\n\n");
     // the width defines, baked in (the runtime compile then needs no
-    // options dictionary): 4 x 64 data bits per ray, the hologram riding
-    // the spare top word. The preamble rides with the first source so the
-    // runtime compiler (newLibraryWithSource) sees a complete module —
+    // options dictionary), computed from `words`: `words/2` uint4s per
+    // ray, `words*2` u32 lanes, `words*64` bits — the hologram riding
+    // the spare top word. The preamble rides with the first source so
+    // the runtime compiler (newLibraryWithSource) sees a complete
+    // module — and so the adj kernel, which reads the same defines, is
+    // covered by the concatenation order (screen first) —
     // the xcrun receipts used to supply it from the driver script
     s.push_str("#include <metal_stdlib>\nusing namespace metal;\n\n");
-    s.push_str("#ifndef GALE_MASK_U4\n#define GALE_MASK_U4 2u\n#endif\n");
-    s.push_str("#ifndef GALE_MASK_U32\n#define GALE_MASK_U32 8u\n#endif\n");
-    s.push_str("#ifndef GALE_MASK_BITS\n#define GALE_MASK_BITS 512u\n#endif\n\n");
+    s.push_str(&format!(
+        "#ifndef GALE_MASK_U4\n#define GALE_MASK_U4 {}u\n#endif\n",
+        words / 2
+    ));
+    s.push_str(&format!(
+        "#ifndef GALE_MASK_U32\n#define GALE_MASK_U32 {}u\n#endif\n",
+        words * 2
+    ));
+    s.push_str(&format!(
+        "#ifndef GALE_MASK_BITS\n#define GALE_MASK_BITS {}u\n#endif\n\n",
+        words * 64
+    ));
     s.push_str("struct GaleParams {\n");
     s.push_str("    uint nPos;\n");
     s.push_str("    uint nNeg;\n");
@@ -174,6 +222,14 @@ pub const fn adj_window_init(
 /// set — via the transposed `zeroBit32` table (the same table the DD
 /// builds), with the `popEnd` budget short-circuit and the hologram's zero
 /// bits counted among the free ones.
+///
+/// Width scope: already width-agnostic — every width-dependent size reads
+/// the `GALE_MASK_*` defines (the `uw`/`zBits` arrays, the ray loop), and
+/// the hologram scan's `GALE_MASK_U32 - 2` start is exactly the hologram's
+/// own u64 word (its two u32 lanes) at any width. The defines ride the
+/// screen source's preamble: the per-width library concatenates the
+/// screen first, so this source needs no parameterization of its own —
+/// the per-width dispatch cache compiles it fresh per width.
 pub fn gale_test_adj_metal_source() -> String {
     let mut s = String::new();
     s.push_str("// maph: the gale adjacency kernel, rung 2 of the Metal port.\n");
@@ -356,6 +412,12 @@ pub const fn breed_filter(hits: u64, max_s: u64) -> u64 {
 /// seconds per candidate) disposes. It is not the DD's deterministic
 /// synthesis — that rung the reference never built on GPU, and the plan
 /// lists it separately.
+///
+/// Width scope: scenario-specific and width-irrelevant — the z4 breeder
+/// works in 256-vertex i32 wave space, with no mask streams and no
+/// `GALE_MASK_*` defines, so the same text compiles unchanged into every
+/// per-width library; the dispatch cache keeps its pipeline on the W=4
+/// entry and this source never varies with the mask width.
 pub fn gale_breed_metal_source() -> String {
     let mut s = String::new();
     s.push_str("// maph: the gale breeder kernel, rung 3 of the Metal port.\n");
@@ -618,5 +680,42 @@ mod tests {
         assert!(src.contains("constant GaleParams& cfg"));
         assert!(src.contains("popcount(u)"));
         assert!(src.contains("atomic_fetch_add_explicit"));
+    }
+
+    #[test]
+    fn the_screen_source_parameterizes_by_width_and_the_oracle_is_generic() {
+        // the W=4 default emits exactly the defines the source used to
+        // bake by hand; the q12 width (W=16) emits its own; the kernel
+        // name is the same at both widths
+        for (src, u4, u32, bits) in [
+            (gale_screen_metal_source(), "2u", "8u", "512u"),
+            (gale_screen_metal_source_w(16), "8u", "32u", "1024u"),
+            (gale_screen_metal_source_w(8), "4u", "16u", "512u"),
+        ] {
+            assert!(src.contains(&format!("#define GALE_MASK_U4 {u4}\n")));
+            assert!(src.contains(&format!("#define GALE_MASK_U32 {u32}\n")));
+            assert!(src.contains(&format!("#define GALE_MASK_BITS {bits}\n")));
+            assert!(src.contains("kernel void gale_screen_pairs"));
+        }
+
+        // the generic oracle agrees with the w4 core, word for word
+        let (p, n) = ([0b1011u64, 7, 0, !0u64], [0b0110u64, 3, 5, !0u64]);
+        assert_eq!(
+            pair_union_popcount::<4>(&p, &n, 0),
+            pair_union_popcount_w4(p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], 0)
+        );
+        // the hologram excision is width-generic: the last word never
+        // counts when the hologram rides it, and counts when it doesn't
+        let p = [0u64, 0, 0, !0u64];
+        let n = [0u64, 0, 0, !0u64];
+        assert_eq!(pair_union_popcount::<4>(&p, &n, 1), 0);
+        assert_eq!(pair_union_popcount::<4>(&p, &n, 0), 64);
+        // and at a wider width the excised word is the LAST word only
+        let p = [0u64; 16];
+        let mut n = [0u64; 16];
+        n[14] = 1;
+        n[15] = !0u64;
+        assert_eq!(pair_union_popcount::<16>(&p, &n, 1), 0);
+        assert_eq!(pair_union_popcount::<16>(&p, &n, 0), 65);
     }
 }

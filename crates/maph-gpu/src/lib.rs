@@ -21,8 +21,10 @@ use objc2_metal::{
     MTLComputePipelineState, MTLCreateSystemDefaultDevice, MTLDevice, MTLFunction, MTLLibrary,
     MTLResourceOptions, MTLSize,
 };
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::sync::{Mutex, MutexGuard};
 
 mod ab;
 pub use ab::{
@@ -32,23 +34,35 @@ pub use ab::{
 type DeviceObj = Retained<ProtocolObject<dyn MTLDevice>>;
 type BufferObj = Retained<ProtocolObject<dyn MTLBuffer>>;
 
-/// The process-lifetime Metal context: the device, the queue, the
-/// runtime-compiled library, and the three pipelines — built once, then
-/// reused by every dispatch. The per-call library compile (~4ms) and
-/// pipeline build (~0.4ms) were the A/B's dominant dispatch cost; the
-/// cache removes them from the steady state.
-struct MetalCtx {
-    device: DeviceObj,
-    queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+/// One mask width's compiled kernels: the screen (parameterized by the
+/// width via `gale_screen_metal_source_w`), the adj (width-agnostic given
+/// the screen preamble's defines), and the breed (width-irrelevant — it
+/// rides in every per-width library so the z4 kernel stays reachable).
+struct PerWidthPipelines {
     pipeline_screen: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pipeline_adj: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pipeline_breed: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
 }
 
+/// The process-lifetime Metal context: the device, the queue, and the
+/// per-width pipeline cache — one library + three pipelines compiled per
+/// mask width, once, then reused by every dispatch at that width. The
+/// per-call library compile (~4ms) and pipeline build (~0.4ms) were the
+/// A/B's dominant dispatch cost; the cache removes them from the steady
+/// state, and the per-width key lets the wider scenarios (W=8, W=16, ...)
+/// compile their own library from the same source shape.
+struct MetalCtx {
+    device: DeviceObj,
+    queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+    pipelines: Mutex<HashMap<usize, PerWidthPipelines>>,
+}
+
 // SAFETY: the objects are Apple-documented thread-safe — MTLDevice and
 // MTLCommandQueue are thread-safe by contract, and the pipeline states
 // are immutable after construction. The objc2 types don't carry the
-// marker because they can't prove it; this crate is the quarantine.
+// marker because they can't prove it; this crate is the quarantine. The
+// Mutex serialises the cache's insertions; the values it guards are the
+// same immutable pipeline states.
 unsafe impl Send for MetalCtx {}
 unsafe impl Sync for MetalCtx {}
 
@@ -63,38 +77,64 @@ fn metal_context() -> Result<&'static MetalCtx, String> {
     let queue = device
         .newCommandQueue()
         .ok_or_else(|| "the command queue refused to be created".to_string())?;
-    let source = format!(
-        "{}{}{}",
-        maph::search::gale_metal::gale_screen_metal_source(),
-        maph::search::gale_metal::gale_test_adj_metal_source(),
-        maph::search::gale_metal::gale_breed_metal_source(),
-    );
-    let src_ns = NSString::from_str(&source);
-    let library = unsafe {
-        device
-            .newLibraryWithSource_options_error(&src_ns, None)
-            .map_err(|e| format!("the runtime compile failed: {e:?}"))?
-    };
-    let pipeline = |name: &str| -> Result<Retained<ProtocolObject<dyn MTLComputePipelineState>>, String> {
-        let ns = NSString::from_str(name);
-        let f = unsafe { library.newFunctionWithName(&ns) }
-            .ok_or_else(|| format!("{name} was not in the compiled library"))?;
-        Ok(unsafe {
-            device
-                .newComputePipelineStateWithFunction_error(&f)
-                .map_err(|e| format!("the {name} pipeline refused to build: {e:?}"))?
-        })
-    };
     let ctx = MetalCtx {
         queue,
-        pipeline_screen: pipeline("gale_screen_pairs")?,
-        pipeline_adj: pipeline("gale_test_adj")?,
-        pipeline_breed: pipeline("breed_facets_z4")?,
+        pipelines: Mutex::new(HashMap::new()),
         device,
     };
     // a racing thread may have won the init; either ctx is correct
     let _ = CTX.set(ctx);
     Ok(CTX.get().expect("the context was just initialised"))
+}
+
+/// The per-width pipeline cache: compiled once per mask width, then
+/// reused. The lock is held across the ~5ms compile, which serialises
+/// racing first-touches of the same width (correct either way — both
+/// compiles produce equivalent pipelines) and briefly queues other
+/// widths behind it; dispatches are per-cut one-shots, so the queueing
+/// is bounded by the number of widths in play.
+fn pipelines_for(
+    words: usize,
+) -> Result<MutexGuard<'static, HashMap<usize, PerWidthPipelines>>, String> {
+    let ctx = metal_context()?;
+    let mut map = ctx
+        .pipelines
+        .lock()
+        .map_err(|_| "the per-width pipeline cache was poisoned".to_string())?;
+    if !map.contains_key(&words) {
+        let device = &ctx.device;
+        let source = format!(
+            "{}{}{}",
+            maph::search::gale_metal::gale_screen_metal_source_w(words),
+            maph::search::gale_metal::gale_test_adj_metal_source(),
+            maph::search::gale_metal::gale_breed_metal_source(),
+        );
+        let src_ns = NSString::from_str(&source);
+        let library = unsafe {
+            device
+                .newLibraryWithSource_options_error(&src_ns, None)
+                .map_err(|e| format!("the runtime compile failed: {e:?}"))?
+        };
+        let pipeline = |name: &str| -> Result<Retained<ProtocolObject<dyn MTLComputePipelineState>>, String> {
+            let ns = NSString::from_str(name);
+            let f = unsafe { library.newFunctionWithName(&ns) }
+                .ok_or_else(|| format!("{name} was not in the compiled library"))?;
+            Ok(unsafe {
+                device
+                    .newComputePipelineStateWithFunction_error(&f)
+                    .map_err(|e| format!("the {name} pipeline refused to build: {e:?}"))?
+            })
+        };
+        map.insert(
+            words,
+            PerWidthPipelines {
+                pipeline_screen: pipeline("gale_screen_pairs")?,
+                pipeline_adj: pipeline("gale_test_adj")?,
+                pipeline_breed: pipeline("breed_facets_z4")?,
+            },
+        );
+    }
+    Ok(map)
 }
 
 /// The GPU screen: dispatch `gale_screen_pairs` over the pos/neg support
@@ -103,17 +143,24 @@ fn metal_context() -> Result<&'static MetalCtx, String> {
 /// the TOTAL passing-pair count — exact even when the emitted set is
 /// capped at the 300M-slot buffer.
 ///
-/// The masks are the DD's `[u64; 4]` supports, marshalled little-endian
-/// into the contract's `uint4` streams (`GALE_MASK_U4 = 2`: 256 data bits
-/// per ray). `max_union` is the dimension-2 filter; `has_holo` excises
-/// the hologram word from the popcount.
-pub fn screen_pairs_gpu(
-    pos: &[[u64; 4]],
-    neg: &[[u64; 4]],
+/// The masks are the DD's `[u64; W]` supports at any pow2 width `W` (4 =
+/// the walked range, 16 = the q12 width), marshalled little-endian into
+/// the contract's `uint4` streams (`GALE_MASK_U4 = W/2` uint4s per ray,
+/// `2W` u32 lanes). `max_union` is the dimension-2 filter; `has_holo`
+/// excises the hologram word from the popcount. The first call at a
+/// width compiles that width's library and pipelines (the per-width
+/// cache); the W=4 path is unchanged from the pre-generic dispatch.
+pub fn screen_pairs_gpu<const W: usize>(
+    pos: &[[u64; W]],
+    neg: &[[u64; W]],
     has_holo: bool,
     max_union: u32,
 ) -> Result<(Vec<(u32, u32, u32)>, u32), String> {
-    let ray_u32 = 8usize; // GALE_MASK_U4(2) x 4 lanes
+    // the kernel shape needs a pow2 width wide enough to fill one uint4
+    if W < 2 || !W.is_power_of_two() {
+        return Err(format!("the mask width {W} must be a pow2 >= 2"));
+    }
+    let ray_u32 = W * 2; // GALE_MASK_U4(W/2) x 4 lanes
     // the emit cap: pos x neg can exceed u32 (the giant cuts), so clamp —
     // the kernel's atomic COUNT stays exact regardless; only the emitted
     // tail is cut at the cap
@@ -144,24 +191,27 @@ pub fn screen_pairs_gpu(
     }
 
     // GaleParams: nPos, nNeg, nStart, nEnd, mBase, maxUnion, rwStride,
-    // maxOut, hasHolo — 9 u32s
+    // maxOut, hasHolo — 9 u32s (mBase = the mask's data-bit capacity,
+    // W x 64; the screen kernel doesn't read it, the adj does)
     let cfg: [u32; 9] = [
         pos.len() as u32,
         neg.len() as u32,
         0,
         neg.len() as u32,
-        256,
+        (W * 64) as u32,
         max_union,
         0,
         max_out,
         has_holo as u32,
     ];
 
-    // the cached context: device, queue, and this kernel's pipeline
-    // (built once per process; the buffers stay per-call)
+    // the cached context: device, queue, and this width's pipelines
+    // (compiled once per width; the buffers stay per-call)
     let ctx = metal_context()?;
+    let map = pipelines_for(W)?;
+    let pipes = map.get(&W).expect("the width was just inserted");
     let queue = &ctx.queue;
-    let pipeline = &ctx.pipeline_screen;
+    let pipeline = &pipes.pipeline_screen;
     let device = &ctx.device;
 
     // the buffers (shared storage on unified memory)
@@ -242,9 +292,13 @@ pub fn screen_pairs_gpu(
 /// (`[bit * rw_stride + w]`, one ray-word per row), and the candidates as
 /// `uint4(pi, ni, uPop, 0)`. `m_base` bounds the data bits (the free-bit
 /// enumeration masks to it); `has_holo` is false in this rung's fixtures.
-pub fn test_adj_gpu(
-    pos: &[[u64; 4]],
-    neg: &[[u64; 4]],
+/// The masks are `[u64; W]` at any pow2 width — the adj kernel source is
+/// already width-agnostic (it reads the `GALE_MASK_*` defines the
+/// per-width library's screen preamble emits), so only the marshalling
+/// and the pipeline lookup vary with W here.
+pub fn test_adj_gpu<const W: usize>(
+    pos: &[[u64; W]],
+    neg: &[[u64; W]],
     pos_ray_idx: &[i32],
     neg_ray_idx: &[i32],
     pop_end: &[i32],
@@ -254,7 +308,10 @@ pub fn test_adj_gpu(
     m_base: u32,
     max_out: u32,
 ) -> Result<Vec<(u32, u32)>, String> {
-    let ray_u32 = 8usize;
+    if W < 2 || !W.is_power_of_two() {
+        return Err(format!("the mask width {W} must be a pow2 >= 2"));
+    }
+    let ray_u32 = W * 2;
     let mut pos_bytes: Vec<u32> = Vec::with_capacity(pos.len() * ray_u32);
     let mut neg_bytes: Vec<u32> = Vec::with_capacity(neg.len() * ray_u32);
     for m in pos {
@@ -284,10 +341,12 @@ pub fn test_adj_gpu(
         0,
     ];
 
-    // the cached context and this kernel's pipeline
+    // the cached context and this width's pipelines
     let ctx = metal_context()?;
+    let map = pipelines_for(W)?;
+    let pipes = map.get(&W).expect("the width was just inserted");
     let queue = &ctx.queue;
-    let pipeline = &ctx.pipeline_adj;
+    let pipeline = &pipes.pipeline_adj;
     let device = &ctx.device;
 
     let shared = MTLResourceOptions::from_bits_retain(0);
@@ -404,10 +463,15 @@ pub fn breed_gpu(
     let cfg: [u32; 4] = [num_parents, num_known, max_out, seed as u32];
     let seed_hi = [(seed >> 32) as u32];
 
-    // the cached context and this kernel's pipeline
+    // the cached context and the breeder's pipeline: the breed source is
+    // the z4 scenario — no mask streams, no GALE defines, so it is
+    // width-irrelevant and its pipeline rides the W=4 entry, compiled
+    // once (it is byte-identical in every per-width library)
     let ctx = metal_context()?;
+    let map = pipelines_for(4)?;
+    let pipes = map.get(&4).expect("the width was just inserted");
     let queue = &ctx.queue;
-    let pipeline = &ctx.pipeline_breed;
+    let pipeline = &pipes.pipeline_breed;
     let device = &ctx.device;
 
     let shared = MTLResourceOptions::from_bits_retain(0);
@@ -511,7 +575,7 @@ pub fn breed_gpu(
 
 #[cfg(test)]
 mod tests {
-    use maph::search::gale_metal::pair_union_popcount_w4;
+    use maph::search::gale_metal::{pair_union_popcount, pair_union_popcount_w4};
 
     /// The rung-5 receipt: the A/B over the DD's REAL intermediate pools —
     /// the prefix-DD trick (the live set after j cuts = the prefix
@@ -961,5 +1025,101 @@ mod tests {
             gpu_sorted, expected,
             "the GPU screen's candidate set must equal the CPU core's, exactly"
         );
+    }
+
+    /// The const-W pass receipt: the screen at the walked width (W=4, the
+    /// regression) and the q12 width (W=16) against the const-generic CPU
+    /// oracle (`pair_union_popcount::<W>`), over deterministic random
+    /// sparse masks. The candidate sets compare as sets — the atomic
+    /// order is nondeterministic per the dispatch contract — and the
+    /// TOTAL passing-pair count must equal exactly. A hologram variant
+    /// at W=16 exercises the excise path at the wide width: the DD's
+    /// spare-word convention puts the data before word W-2 and the
+    /// hologram rides the last word, so the kernel's zero of the last
+    /// uint4 and the oracle's zero of the last word agree.
+    #[test]
+    fn the_gpu_screen_matches_the_generic_oracle_at_w4_and_w16() {
+        fn run<const W: usize>(seed: u64, has_holo: bool) {
+            // xorshift64*: std-only determinism
+            let mut s = seed;
+            let mut next = move || {
+                s ^= s << 13;
+                s ^= s >> 7;
+                s ^= s << 17;
+                s
+            };
+            // sparse random masks: ~3 bits per word, so the pair unions
+            // straddle the filter instead of uniformly failing it
+            let bits_per_word = 3usize;
+            let mut pool = |out: &mut Vec<[u64; W]>| {
+                for _ in 0..64 {
+                    let mut m = [0u64; W];
+                    // with the hologram present the data stops before
+                    // word W-2 (the spare-word convention: the kernel
+                    // zeroes the whole last uint4 = words W-2 and W-1,
+                    // so word W-2 must carry no data); the hologram
+                    // word W-1 still gets random bits — both sides
+                    // excise it
+                    let data_words = if has_holo { W - 2 } else { W };
+                    for w in m.iter_mut().take(data_words) {
+                        for _ in 0..bits_per_word {
+                            *w |= 1u64 << (next() % 64);
+                        }
+                    }
+                    if has_holo {
+                        for _ in 0..bits_per_word {
+                            m[W - 1] |= 1u64 << (next() % 64);
+                        }
+                    }
+                    out.push(m);
+                }
+            };
+            let mut pos: Vec<[u64; W]> = Vec::new();
+            let mut neg: Vec<[u64; W]> = Vec::new();
+            pool(&mut pos);
+            pool(&mut neg);
+
+            let max_union = (6 * W) as u32;
+            let holo_word = if has_holo { 1u64 } else { 0u64 };
+
+            // the CPU oracle: the const-generic core
+            let mut expected: Vec<(u32, u32, u32)> = Vec::new();
+            for (pi, p) in pos.iter().enumerate() {
+                for (ni, n) in neg.iter().enumerate() {
+                    let pop = pair_union_popcount::<W>(p, n, holo_word);
+                    if (pop as u32) <= max_union {
+                        expected.push((pi as u32, ni as u32, pop as u32));
+                    }
+                }
+            }
+            expected.sort();
+            assert!(
+                !expected.is_empty(),
+                "the W={W} fixture must screen candidates (got none — the density needs raising)"
+            );
+
+            let (gpu, total) = match super::screen_pairs_gpu(&pos, &neg, has_holo, max_union) {
+                Ok(v) => v,
+                Err(e) if e.contains("no Metal device") => {
+                    eprintln!("skipped: {e}");
+                    return;
+                }
+                Err(e) => panic!("the GPU screen must dispatch at W={W}: {e}"),
+            };
+            let mut gpu_sorted = gpu;
+            gpu_sorted.sort();
+            assert_eq!(
+                gpu_sorted, expected,
+                "the W={W} candidate sets must equal, as sets"
+            );
+            assert_eq!(
+                total as usize,
+                expected.len(),
+                "the W={W} total passing-pair counts must equal, exactly"
+            );
+        }
+        run::<4>(0x1234_5678_9ABC_DEF0, false);
+        run::<16>(0x0FED_CBA9_8765_4321, false);
+        run::<16>(0x5EED_F00D_1234_5678, true);
     }
 }
