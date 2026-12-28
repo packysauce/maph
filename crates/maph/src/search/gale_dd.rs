@@ -725,7 +725,7 @@ where
                     n_real_words,
                     last_word_mask,
                 );
-                let mut bad: Vec<(usize, Vec<u32>, Vec<u32>)> = Vec::new();
+                let mut bad: Vec<String> = Vec::new();
                 for i in 0..n_rays {
                     if adj[i] != oracle[i] {
                         let missing: Vec<u32> = oracle[i]
@@ -738,18 +738,23 @@ where
                             .filter(|x| oracle[i].binary_search(x).is_err())
                             .copied()
                             .collect();
-                        bad.push((i, missing, extra));
+                        bad.push(format!(
+                            "ray {i} mask {:x?} missing {missing:?} (their masks {:x?}) extra {extra:?}",
+                            masks[i].w,
+                            missing.iter().map(|&j| masks[j as usize].w).collect::<Vec<_>>()
+                        ));
                     }
                 }
-                assert!(
-                    bad.is_empty(),
-                    "dd list-maint parity FAILED at step {}/{}: {} of {} rays differ; first offending ray {:?}",
-                    step + 1,
-                    k,
-                    bad.len(),
-                    n_rays,
-                    bad.first()
-                );
+                if !bad.is_empty() {
+                    panic!(
+                        "dd list-maint parity FAILED at step {}/{}: {} of {} rays differ\n{}",
+                        step + 1,
+                        k,
+                        bad.len(),
+                        n_rays,
+                        bad.join("\n")
+                    );
+                }
             }
 
             // The extraction: for each pos ray, its graph neighbours that sit
@@ -1034,6 +1039,33 @@ where
         // rungs.
         if list_mode && step + 1 < k {
             let max_u_next = step + 3;
+            let dd_debug = std::env::var("MAPH_DD_DEBUG").is_ok();
+            if dd_debug {
+                eprintln!(
+                    "DDDBG CLASS {step} zeros={zeros:?} pos={:?} neg={:?}",
+                    pos.iter().map(|&(i, _)| i).collect::<Vec<_>>(),
+                    neg.iter().map(|&(i, _)| i).collect::<Vec<_>>(),
+                );
+                eprintln!(
+                    "DDDBG POOL {step} {}",
+                    masks
+                        .iter()
+                        .map(|m| format!("{:x?}", m.w))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                );
+                eprintln!(
+                    "DDDBG PREVGRAPH {step} {:?}",
+                    adj.iter().map(|l| l.clone()).collect::<Vec<_>>()
+                );
+                eprintln!(
+                    "DDDBG HITS {step} {:?}",
+                    adj_pairs
+                        .iter()
+                        .map(|&(pi, ni)| (pos[pi].0, neg[ni].0))
+                        .collect::<Vec<_>>()
+                );
+            }
             let mut z_new = vec![u32::MAX; n_rays];
             for (d, &z) in zeros.iter().enumerate() {
                 z_new[z] = d as u32;
@@ -1168,6 +1200,12 @@ where
             for lst in &mut new_adj {
                 lst.sort_unstable();
                 lst.dedup();
+            }
+            if dd_debug {
+                eprintln!(
+                    "DDDBG NEWGRAPH {step} {:?}",
+                    new_adj.iter().map(|l| l.clone()).collect::<Vec<_>>()
+                );
             }
             if let Some(s) = stats.as_deref_mut() {
                 s.boundary_checks += boundary_checks;

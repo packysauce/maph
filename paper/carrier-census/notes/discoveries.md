@@ -1637,3 +1637,24 @@ living in the a3 slot instead of the constant — the power ladder
 shifted off it until the identity sat right). The ModTwelve rung +
 the registry claims = the next edits; the rung-12 strikes in this
 lane = the fork test now executable.
+
+## The Mod<N> generic character (2026-12-27, Patrick's ask)
+
+"can we make a Mod<N> trait instead of one-off numbers" — DONE, and
+the honest discovery along the way: the generic machinery was already
+standing in two halves — Principal<const Q> (the generic-character
+TYPE pattern) and kronecker(d, n) (the generic quadratic character as
+the const-fn). The missing piece = twelve lines of glue:
+
+- **Mod<const N>** (character.rs): the Kronecker values bound to the
+  modulus as the type parameter — the Principal's shape, the
+  Kronecker's arithmetic. Mod<12> = an instantiation, not a one-off.
+- **The probe's honest catch — the conductor lesson**: the raw
+  Kronecker mod 4 = the IMPRIMITIVE lift ((3/4) = (3/2)^2 = +1, not
+  the primitive chi_4's -1). The primitive quadratic character has
+  conductor 4 and the conductor machinery = the next rung. The probe
+  asserts the honest values and says so in its own words.
+- **The receipts**: chi_12 = the twist of chi_4 and chi_3 (the
+  coprime-moduli multiply law, sampled on every coprime class),
+  multiplicativity holds, the coprime classes picked out. Mod<N> is
+  the pattern.
