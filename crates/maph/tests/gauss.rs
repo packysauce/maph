@@ -79,6 +79,168 @@ fn the_cyclotomic_arithmetic_is_arithmetic() {
     assert_eq!(power.as_rational(), Some(-1));
 }
 
+/// A general element from its four coordinates over the zeta_8 basis `1, z, z^2, z^3`.
+fn zeta8_element(a: [i64; 4]) -> Elem<Root<8>> {
+    let mut element = Elem::<Root<8>>::one().scale(a[0]);
+    for (k, coordinate) in a.iter().enumerate().skip(1) {
+        element = element.add(&Elem::<Root<8>>::root(k).scale(*coordinate));
+    }
+    element
+}
+
+/// The phase moves are coordinate shifts: multiplying by zeta_8 is `(-a3, a0, a1, a2)`, by
+/// zeta_8^2 it is `(-a2, -a3, a0, a1)`, by zeta_8^3 `(-a1, -a2, -a3, a0)`, and zeta_8^4 is
+/// plain negation. No coordinate is ever multiplied, so magnitudes never grow, and eight
+/// phase moves return the exact input -- the closure and boundedness receipts for stepping
+/// a phase lattice in fixed-width integers, which is why the phase move is the honest
+/// first step off f32. Exhaustive over every element of `[-2, 2]^4`.
+#[test]
+fn the_phase_moves_are_coordinate_shifts() {
+    let zeta = Elem::<Root<8>>::root(1);
+    for a0 in -2i64..=2 {
+        for a1 in -2i64..=2 {
+            for a2 in -2i64..=2 {
+                for a3 in -2i64..=2 {
+                    let x = zeta8_element([a0, a1, a2, a3]);
+                    let label = format!("a = [{a0}, {a1}, {a2}, {a3}]");
+
+                    let moved = x.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            moved.coefficient(0),
+                            moved.coefficient(1),
+                            moved.coefficient(2),
+                            moved.coefficient(3)
+                        ],
+                        [-a3, a0, a1, a2],
+                        "x * zeta, {label}"
+                    );
+
+                    let squared = moved.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            squared.coefficient(0),
+                            squared.coefficient(1),
+                            squared.coefficient(2),
+                            squared.coefficient(3)
+                        ],
+                        [-a2, -a3, a0, a1],
+                        "x * zeta^2, {label}"
+                    );
+
+                    let cubed = squared.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            cubed.coefficient(0),
+                            cubed.coefficient(1),
+                            cubed.coefficient(2),
+                            cubed.coefficient(3)
+                        ],
+                        [-a1, -a2, -a3, a0],
+                        "x * zeta^3, {label}"
+                    );
+
+                    let fourth = cubed.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            fourth.coefficient(0),
+                            fourth.coefficient(1),
+                            fourth.coefficient(2),
+                            fourth.coefficient(3)
+                        ],
+                        [-a0, -a1, -a2, -a3],
+                        "x * zeta^4, {label}"
+                    );
+
+                    // eight phase moves close: the orbit of any element is exactly
+                    // eight steps, with no growth anywhere along it
+                    let mut orbit = x;
+                    for _ in 0..8 {
+                        orbit = orbit.multiply(&zeta);
+                    }
+                    assert!(orbit.same(&x), "T^8, {label}");
+                }
+            }
+        }
+    }
+}
+
+/// The Galois group of Q(zeta_8) is the Klein four, and every automorphism is a coordinate
+/// shift of the same shape as the phase move -- permute and negate, never multiply, so the
+/// magnitudes never grow and f32 stays exact. `sigma_7` is complex conjugation, and the
+/// composition law is `sigma_a . sigma_b = sigma_{ab mod 8}`. The forward receipt:
+/// `x * conjugate(x)` always lands in Q(sqrt 2), the subfield sigma_7 fixes -- coordinate
+/// shape `(c0, c1, 0, -c1)` -- which is where a future modulus op lives. Exhaustive over
+/// every element of `[-2, 2]^4`.
+#[test]
+fn the_galois_group_is_coordinate_shifts() {
+    for a0 in -2i64..=2 {
+        for a1 in -2i64..=2 {
+            for a2 in -2i64..=2 {
+                for a3 in -2i64..=2 {
+                    let x = zeta8_element([a0, a1, a2, a3]);
+                    let label = format!("a = [{a0}, {a1}, {a2}, {a3}]");
+
+                    // sigma_3: (a0, a3, -a2, a1); sigma_5: (a0, -a1, a2, -a3);
+                    // sigma_7, the complex conjugate: (a0, -a3, -a2, -a1)
+                    let s3 = x.galois(3);
+                    assert_eq!(
+                        [
+                            s3.coefficient(0),
+                            s3.coefficient(1),
+                            s3.coefficient(2),
+                            s3.coefficient(3)
+                        ],
+                        [a0, a3, -a2, a1],
+                        "sigma_3, {label}"
+                    );
+                    let s5 = x.galois(5);
+                    assert_eq!(
+                        [
+                            s5.coefficient(0),
+                            s5.coefficient(1),
+                            s5.coefficient(2),
+                            s5.coefficient(3)
+                        ],
+                        [a0, -a1, a2, -a3],
+                        "sigma_5, {label}"
+                    );
+                    let s7 = x.galois(7);
+                    assert_eq!(
+                        [
+                            s7.coefficient(0),
+                            s7.coefficient(1),
+                            s7.coefficient(2),
+                            s7.coefficient(3)
+                        ],
+                        [a0, -a3, -a2, -a1],
+                        "sigma_7, {label}"
+                    );
+
+                    // the group law and the involutions: sigma_3 . sigma_5 = sigma_7
+                    assert!(
+                        x.galois(3).galois(5).same(&s7),
+                        "sigma_3 . sigma_5, {label}"
+                    );
+                    assert!(x.galois(3).galois(3).same(&x), "sigma_3 squared, {label}");
+                    assert!(x.galois(5).galois(5).same(&x), "sigma_5 squared, {label}");
+                    assert!(x.galois(7).galois(7).same(&x), "sigma_7 squared, {label}");
+
+                    // the forward receipt: x * conjugate(x) lands in Q(sqrt 2),
+                    // shape (c0, c1, 0, -c1) -- the home of a future modulus op
+                    let norm = x.multiply(&s7);
+                    assert_eq!(norm.coefficient(2), 0, "norm shape, {label}");
+                    assert_eq!(
+                        norm.coefficient(3),
+                        -norm.coefficient(1),
+                        "norm shape, {label}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn conjugation_is_the_inverse_and_fixes_the_whole_numbers() {
     for _ in 0..1 {
