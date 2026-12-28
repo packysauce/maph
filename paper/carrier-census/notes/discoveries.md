@@ -1184,3 +1184,26 @@ the geometric relationships?" — the honest map:
   the list-maintenance DD = the endgame (the parity-gated project,
   the q8 byte-for-byte instrument as the gate) — the next walk twice
   as fast (the marshalling) vs a thousand times faster (the lists).
+
+## The recursive-torus question (2026-12-27, Patrick's)
+
+"just go one level deeper, calculate the rotate torus' points, apply
+the stacked parent transform, and be done with it — the vertices at
+least" — CONFIRMED, and already standing: every walk pass opens with
+rays=576 — THE RECURSIVELY-GENERATED VERTEX SET (the child rings'
+points stacked through the parent transforms = the product lattice,
+4 x 144 = 576). The OpenGL reading is exact; the donut PC's visual
+truth is the seed row of every walk.
+
+**The boundary**: the facets (the classes) are the convex hull's
+boundary — the emergent global structure that does NOT decompose as
+per-party products. That is the Bell program's content: the walls
+are the objects that cannot be written as products of local pieces.
+
+**The measured ceiling of the recursion**: the FFFT ceiling — 37%.
+The stacked-transform recursion IS the separable lane; it gets the
+vertices and 37% of the deeper structure free. The 63% = the
+cross-terms (the J-block the 0/48 strikes kept missing) — the
+structure that exists only as a relationship between parties. The
+hunt is for the 63% that refuses to factor — the walls that don't
+factor are the ones separating quantum mechanics from classical.
