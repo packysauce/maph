@@ -953,3 +953,26 @@ check, and the correction:
   words_for_bits(scenario) into the runtime compile's options), and
   the per-cut A/B (spike 010) — the wiring rung, not a source
   rewrite.
+
+## The q12 A/B, run — the parity proven, the crossover split named (2026-12-27)
+
+The regen_sweep on (2,2,2,12) ran green: EVERY cut's sets EQUAL —
+the GPU kernels agree with the CPU bit-for-bit on the real q12
+states. The honest reading:
+
+- **What it measured**: the NS-solve's cut-by-cut (the gale matrix's
+  96 constraint eliminations, pools 34x68 -> 34x48, candidates <=
+  2112). The max_cut 412 bound never engaged — the NS solve has 96
+  cuts.
+- **The verdict on these cuts: the CPU wins by 50-17000x** (0.01 ms
+  vs 0.25-174 ms — the dispatch overhead dominates the small pools,
+  the skill's rule confirmed on real data).
+- **The correction to my framing**: the DD-walk's giant cuts (the
+  9.94M-ray working set at step 409, the ~10^11 candidate-pair
+  space) are a DIFFERENT pipeline than the NS solve — this sweep did
+  not measure them. The DD-side A/B needs the walk's per-cut state
+  dumps (the next rung of the harness).
+- **The state of the question**: the parity proven everywhere; the
+  small-cut verdict the CPU; the giant-cut crossover OPEN for the
+  DD-walk's cuts specifically. The probe's grind = the CPU baseline
+  accumulating.
