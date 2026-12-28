@@ -1370,3 +1370,29 @@ for the stale-family receipts.
 - The honest boundary stated in the guardrail's own comment: the CPU
   path is the fallback (the CI, the core-only gate), not the enemy —
   the roads closed are the ENTRY POINTS that invited the grind.
+
+## The v2 spy receipt — the wrangle visible in the trace (2026-12-27)
+
+The xctrace capture DURING the q12 v2 walk's giant region (the
+explosion cut's window):
+
+- **The dispatch density dropped ~16x**: 2,965 command-buffer
+  completions in the 12s window vs the pre-wrangle run's ~47,000 —
+  the marshal-once session + the windowed batching consolidated the
+  dispatches. THE WRANGLE'S RECEIPT, visible in the trace itself.
+- The encoder-count table: 2,965 completions; the encoders-list
+  table near-empty (the encodes amortized into the bigger buffers);
+  the GPU-state interval parse hit its honest limit (the table mixes
+  timestamp and duration semantics — the deep interval accounting
+  needs the proper Instruments export or the MTLCounter programmatic
+  sampling, the named next-level spy).
+- The walk: step 409 = the explosion cut (the 9.94M rays) — the
+  ~13-minute monster GPU cut per the v1's 817s measurement; the
+  marshalling 320x helps the CPU side, the kernel time on the
+  ~10^12-pair space = the remaining cost = THE ORBIT-FOLD's fruit
+  (the designed-but-unwired instrument for exactly this cut).
+- The fruit status after the spy: (1) the incremental marshalling —
+  DONE (the wrangle, 320x, the trace-confirmed); (2) the buffer pool
+  — DONE (the wrangle); (3) the explosion cut's orbit-fold — OPEN
+  (the biggest single cost, ~13 min per walk); (4) the list-DD —
+  OPEN (the three-orders-of-magnitude endgame).
