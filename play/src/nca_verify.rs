@@ -189,6 +189,150 @@ fn compare(gpu: &[f32], cpu: &[f32]) -> Error {
     }
 }
 
+fn luma(nca: &MultiNca, cells: &[f32]) -> Vec<f32> {
+    (0..SIZE * SIZE)
+        .map(|i| {
+            let c = &cells[i * CHANNELS..i * CHANNELS + CHANNELS];
+            if nca.rgb {
+                0.2126 * c[0].abs() + 0.7152 * c[1].abs() + 0.0722 * c[2].abs()
+            } else {
+                c[0].abs()
+            }
+        })
+        .collect()
+}
+
+fn corr(a: &[f32], b: &[f32]) -> f32 {
+    let n = a.len() as f64;
+    let ma = a.iter().map(|&v| v as f64).sum::<f64>() / n;
+    let mb = b.iter().map(|&v| v as f64).sum::<f64>() / n;
+    let mut num = 0.0;
+    let mut da = 0.0;
+    let mut db = 0.0;
+    for (&x, &y) in a.iter().zip(b) {
+        let x = x as f64 - ma;
+        let y = y as f64 - mb;
+        num += x * y;
+        da += x * x;
+        db += y * y;
+    }
+    if da == 0.0 || db == 0.0 {
+        if da == db {
+            1.0
+        } else {
+            0.0
+        }
+    } else {
+        (num / (da * db).sqrt()) as f32
+    }
+}
+
+fn iou(a: &[f32], b: &[f32], threshold: f32) -> f32 {
+    let mut inter = 0usize;
+    let mut union = 0usize;
+    for (&x, &y) in a.iter().zip(b) {
+        let x = x > threshold;
+        let y = y > threshold;
+        if x && y {
+            inter += 1;
+        }
+        if x || y {
+            union += 1;
+        }
+    }
+    if union == 0 { 1.0 } else { inter as f32 / union as f32 }
+}
+
+fn components(mask: &[f32], threshold: f32) -> (usize, usize) {
+    let w = SIZE;
+    let h = SIZE;
+    let mut visited = vec![false; w * h];
+    let mut count = 0;
+    let mut largest = 0;
+    for start in 0..w * h {
+        if visited[start] || mask[start] <= threshold {
+            continue;
+        }
+        count += 1;
+        let mut size = 0usize;
+        let mut stack = vec![start];
+        visited[start] = true;
+        while let Some(i) = stack.pop() {
+            size += 1;
+            let x = (i % w) as isize;
+            let y = (i / w) as isize;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let nx = (x + dx).rem_euclid(w as isize) as usize;
+                let ny = (y + dy).rem_euclid(h as isize) as usize;
+                let j = ny * w + nx;
+                if !visited[j] && mask[j] > threshold {
+                    visited[j] = true;
+                    stack.push(j);
+                }
+            }
+        }
+        largest = largest.max(size);
+    }
+    (count, largest)
+}
+
+fn tv(mask: &[f32]) -> f32 {
+    let w = SIZE;
+    let h = SIZE;
+    let mut sum = 0.0f64;
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            let r = y * w + (x + 1) % w;
+            let d = ((y + 1) % h) * w + x;
+            sum += (mask[i] - mask[r]).abs() as f64 + (mask[i] - mask[d]).abs() as f64;
+        }
+    }
+    (sum / (w * h) as f64) as f32
+}
+
+fn autocorr(mask: &[f32], dx: isize, dy: isize) -> f32 {
+    let w = SIZE as isize;
+    let h = SIZE as isize;
+    let shifted: Vec<f32> = (0..SIZE * SIZE)
+        .map(|i| {
+            let x = (i % SIZE) as isize;
+            let y = (i / SIZE) as isize;
+            let sx = (x + dx).rem_euclid(w) as usize;
+            let sy = (y + dy).rem_euclid(h) as usize;
+            mask[sy * SIZE + sx]
+        })
+        .collect();
+    corr(mask, &shifted)
+}
+
+fn print_macro(name: &str, nca: &MultiNca, frames: usize, gpu: &[f32], cpu: &[f32]) {
+    let g = luma(nca, gpu);
+    let c = luma(nca, cpu);
+    let gm = g.iter().map(|&v| v as f64).sum::<f64>() / g.len() as f64;
+    let cm = c.iter().map(|&v| v as f64).sum::<f64>() / c.len() as f64;
+    let (gcomp, glarge) = components(&g, 0.25);
+    let (ccomp, clarge) = components(&c, 0.25);
+    println!(
+        "{name:<16} f{frames:<3} corr {:>7.4} IoU.1 {:>6.3} IoU.5 {:>6.3} comp {:>3}/{:>3} largest {:>4}/{:>4} mean {:.4}/{:.4} TV {:.4}/{:.4} ac(1,0) {:+.3}/{:+.3} ac(1,1) {:+.3}/{:+.3}",
+        corr(&g, &c),
+        iou(&g, &c, 0.1),
+        iou(&g, &c, 0.5),
+        gcomp,
+        ccomp,
+        glarge,
+        clarge,
+        gm,
+        cm,
+        tv(&g),
+        tv(&c),
+        autocorr(&g, 1, 0),
+        autocorr(&c, 1, 0),
+        autocorr(&g, 1, 1),
+        autocorr(&c, 1, 1),
+    );
+}
+
 fn run_case(name: &str, mut nca: MultiNca, initial: Initial, frames: usize) {
     nca.quantize = false; // the GPU path is the full-float one
     let start = nca.init(initial, SIZE, SIZE, SEED);
@@ -208,6 +352,7 @@ fn run_case(name: &str, mut nca: MultiNca, initial: Initial, frames: usize) {
         err.cpu_range.0,
         err.cpu_range.1,
     );
+    print_macro(name, &nca, frames, &gpu, &cpu.cells);
 }
 
 fn main() {
