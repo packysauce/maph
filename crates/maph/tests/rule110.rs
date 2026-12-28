@@ -951,4 +951,49 @@ fn the_n3_column_locks_at_21_and_flattens_at_16() {
         None,
         "N=3, w=4: flat"
     );
+
+    // Read-out statistics: the orbit vocabulary is tiny (13/17/25 distinct cell values of 81),
+    // the empirical entropy peaks on the defect attractor (2.30 / 3.60 / 2.67 bits/cell), and
+    // pattern bits (H * q * w) expand 49x/231x/1,074x from log2(w) seed bits.
+    let entropy =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, w: usize| -> (usize, f64, f64) {
+            let mut counts = [0usize; 81];
+            for g in 0..q {
+                for cell in &states[t0 + g] {
+                    let index = ((cell[0] * 3 + cell[1]) * 3 + cell[2]) * 3 + cell[3];
+                    counts[index as usize] += 1;
+                }
+            }
+            let total = (q * w) as f64;
+            let mut distinct = 0usize;
+            let mut bits = 0.0f64;
+            for count in counts {
+                if count > 0 {
+                    distinct += 1;
+                    let p = count as f64 / total;
+                    bits -= p * p.log2();
+                }
+            }
+            (distinct, bits, bits * total)
+        };
+    for (w, t0, q, states, want_distinct, want_h, want_pattern, want_expansion) in [
+        (8usize, t8, q8, &states8, 13usize, 230i64, 147i64, 49i64),
+        (16, t16, q16, &states16, 17, 360, 923, 231),
+        (21, t21, q21, &states21, 25, 267, 4715, 1074),
+    ] {
+        let (distinct, h, pattern) = entropy(states, t0, q, w);
+        assert_eq!(distinct, want_distinct, "w={w}: distinct cell values of 81");
+        assert_eq!(
+            (h * 100.0).round() as i64,
+            want_h,
+            "w={w}: entropy bits/cell x100"
+        );
+        assert_eq!(pattern.round() as i64, want_pattern, "w={w}: pattern bits");
+        let seed = (w as f64).log2();
+        assert_eq!(
+            (pattern / seed).round() as i64,
+            want_expansion,
+            "w={w}: expansion over log2(w) seed bits"
+        );
+    }
 }
