@@ -1694,3 +1694,27 @@ Both children delivered the verdicts that reshape it:
    the machinery not justified); the list-DD = the parity-certified
    machinery WAITING on the resurrection theory; the resurrection
    theory = THE named open problem.
+
+## Why the pairwise when we can generate? (2026-12-28, Patrick's standing question)
+
+The four-layer honest answer:
+
+1. **What generates**: the vertices (the product, spittable), the
+   modes, the separable 37%, the class COUNT (the birth law). What
+   never has: the walls' placement — the facets are the emergent
+   global structure, the Bell program's honest content.
+2. **The screen = the discovery procedure**, not the shape
+   computation: the adjacency certificates build the face lattice; it
+   is expensive because it refuses to assume the walls.
+3. **The instinct was tried tonight, twice**: the dedup (0%
+   duplicates — the rays genuinely distinct), the orbit-fold (<=2x vs
+   the 3.67e18 group — dead), the list-DD (byte-perfect, gated on the
+   resurrection theory — the cheap-knowledge question named with a
+   banked counterexample).
+4. **The goal state**: the generation theory that makes the census
+   generative instead of enumerative = the resurrection theory + the
+   ring extension + the checkpoint's own verdict (the first job of a
+   generation theory: predict the 17 classes being observed). The
+   pairwise = the best known discovery procedure for structure we
+   cannot yet generate. The x-ray machine versus the blueprint: we
+   have the blueprint for the room, not for the walls.
