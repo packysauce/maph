@@ -151,3 +151,45 @@ fn the_conjugate_op_lowers_to_four_dialects() {
         );
     }
 }
+
+/// The ring-valued rule 110 over Q(zeta_8) with a single zeta seed on a 15-cell ring:
+/// the same polynomial that witnessed non-linearity on bits, now on the carrier. Bit-length
+/// triples once the fan collides — max coordinates per generation are pinned here through
+/// generation 6 (the last one the carrier's i64 coordinates hold), together with the f32/i32
+/// death at generation 6.
+#[test]
+fn the_ring_rule110_leaves_every_fixed_width() {
+    let width = 15usize;
+    let zero = Elem::<Root<8>>::zero();
+    let mut row = vec![zero; width];
+    row[width / 2] = Elem::<Root<8>>::root(1);
+    let expected_max = [1i64, 1, 2, 3, 21, 8_640, 5_086_346_127];
+    for (generation, wanted) in expected_max.iter().enumerate() {
+        let max = row
+            .iter()
+            .flat_map(|cell| (0..4).map(move |k| cell.coefficient(k).abs()))
+            .max()
+            .expect("a nonempty ring");
+        assert_eq!(max, *wanted, "generation {generation}");
+        if generation + 1 < expected_max.len() {
+            let mut next = vec![zero; width];
+            for cell in 0..width {
+                let left = &row[(cell + width - 1) % width];
+                let center = &row[cell];
+                let right = &row[(cell + 1) % width];
+                let either = center.add(right).add(&center.multiply(right).scale(-1));
+                next[cell] = either.add(&left.multiply(&center.multiply(right)).scale(-1));
+            }
+            row = next;
+        }
+    }
+    let deaths = |limit: i64| {
+        expected_max
+            .iter()
+            .position(|max| *max > limit)
+            .expect("the width dies within the pinned window")
+    };
+    assert_eq!(deaths(1 << 24), 6, "f32 dies at generation 6");
+    assert_eq!(deaths(1 << 31), 6, "i32 dies at generation 6");
+    assert!(expected_max[6] < i64::MAX, "i64 still holds generation 6");
+}
