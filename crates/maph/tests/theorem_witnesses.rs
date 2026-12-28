@@ -17,6 +17,7 @@ fn the_census_backed_witnesses_hand_over() {
     let _ = maph::search::theorems::TheTowerSpectrumIsAxial::witness();
     let _ = maph::search::theorems::TheTowerEnergiesLiveInTheRealSubfield::witness();
     let _ = maph::search::theorems::TheMarginalSignatureNamesTheOrbit::witness();
+    let _ = maph::search::theorems::TheOutcomeQuotientCarriesTheClassCensus::witness();
 }
 
 #[test]

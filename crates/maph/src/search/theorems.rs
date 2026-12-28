@@ -1880,3 +1880,124 @@ impl TheTierHeightFollowsThePrimeOperators {
         Self
     }
 }
+
+/// **The outcome quotient carries the class census.**
+///
+/// Every certified class at `(2,4,2,4)` factors through its own outcome-equivalence blocks:
+/// `quotient_of_mask` reads each setting's blocks off the mask (outcomes joined when the mask is
+/// invariant under swapping them), stores the smaller-torus slice, and `pullback_mask` expands it
+/// back. The 34 classes split by effective alphabet as `10 + 13 + 10 + 1`:
+///
+/// * **10 full-4-outcome** (`I2244^k`): effective outcomes `[4,4,4,4]` — c8,c10,c13,c14,c21,c25,c27,c29,c30,c31;
+/// * **13 mixed three/four-outcome**: 7 `I2233` (c3,c11,c19,c20,c26,c28,c32), 4 `I[3,4][3,4]`
+///   (c0,c1,c4,c12), 2 `I[3,4][4,4]` (c9,c24);
+/// * **10 binary-lifted** (`CHSH`): effective `[2,2,2,2]` — c2,c5,c6,c7,c16,c17,c18,c22,c23,c33;
+///   all ten pull back to the same 4×4 slice `0xac35` (8 tight of 16) under their ten block partitions;
+/// * **1 positivity**: effective `[1,2,1,2]` — c15, pulling back to the 2×2 slice `0xd` (3 tight).
+///
+/// The compile-time twin `quat_is_binary_pullback` checks the binary blocks on the baked masks in
+/// `tests/quotient.rs`; this witness reads the actual checkpoint.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheOutcomeQuotientCarriesTheClassCensus::witness();
+/// ```
+#[maph(subject = crate::subject::NumberTheory, const_check = false)]
+pub struct TheOutcomeQuotientCarriesTheClassCensus;
+
+#[cfg(feature = "std")]
+impl TheOutcomeQuotientCarriesTheClassCensus {
+    /// Hand over the claim, or refuse. Loads the 34-class checkpoint and verifies every class's
+    /// quotient slice and the `10 + 13 + 10 + 1` split.
+    pub fn witness() -> Self {
+        use crate::search::quotient::{outcome_partitions, pullback_mask, quotient_slice};
+        let ckpt = banked_ckpt("bell_2244_34classes.masks");
+        if !ckpt.exists() {
+            skip_no_ckpt(&ckpt);
+        }
+        let (scenario, _rays, masks) = maph::search::gale_dd::parse_checkpoint_file(&ckpt)
+            .expect("the 2244 checkpoint parses");
+        assert_eq!(scenario, (2, 4, 2, 4));
+        assert_eq!(masks.len(), 34, "the quat census expects 34 classes");
+        let mut full = Vec::new();
+        let mut mixed = Vec::new();
+        let mut binary = Vec::new();
+        let mut positivity = Vec::new();
+        let mut binary_words: Option<Vec<u64>> = None;
+        let mut positivity_words: Option<Vec<u64>> = None;
+        let mut i2233_words: Option<Vec<u64>> = None;
+        let mut i3444_words: Option<Vec<u64>> = None;
+        for (ci, mask) in masks.iter().enumerate() {
+            let parts = outcome_partitions(mask, scenario);
+            let slice = quotient_slice(mask, scenario, &parts)
+                .expect("each mask is constant on its own outcome coarse cells");
+            assert_eq!(
+                &pullback_mask(&slice, scenario),
+                mask,
+                "c{ci}: the quotient slice does not pull back to the mask"
+            );
+            match slice.effective.as_slice() {
+                [4, 4, 4, 4] => full.push(ci),
+                [2, 2, 2, 2] => {
+                    binary.push(ci);
+                    assert_eq!(
+                        (slice.rows, slice.cols),
+                        (4, 4),
+                        "c{ci}: binary quotient dims"
+                    );
+                    if let Some(prev) = &binary_words {
+                        assert_eq!(prev, &slice.words, "c{ci}: binary slice is not 0xac35");
+                    } else {
+                        binary_words = Some(slice.words.clone());
+                    }
+                }
+                [1, 2, 1, 2] => {
+                    positivity.push(ci);
+                    positivity_words = Some(slice.words.clone());
+                }
+                _ => {
+                    mixed.push(ci);
+                    if [3, 11, 19, 20, 26, 28, 32].contains(&ci) {
+                        if let Some(prev) = &i2233_words {
+                            assert_eq!(prev, &slice.words, "c{ci}: I2233 slice differs");
+                        } else {
+                            i2233_words = Some(slice.words.clone());
+                        }
+                    }
+                    if [9, 24].contains(&ci) {
+                        if let Some(prev) = &i3444_words {
+                            assert_eq!(prev, &slice.words, "c{ci}: I[3,4][4,4] slice differs");
+                        } else {
+                            i3444_words = Some(slice.words.clone());
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            full,
+            vec![8, 10, 13, 14, 21, 25, 27, 29, 30, 31],
+            "the ten full-4-outcome classes moved"
+        );
+        assert_eq!(
+            binary,
+            vec![2, 5, 6, 7, 16, 17, 18, 22, 23, 33],
+            "the ten binary classes moved"
+        );
+        assert_eq!(positivity, vec![15], "the positivity class moved");
+        assert_eq!(mixed.len(), 13, "the mixed three/four-outcome census moved");
+        assert_eq!(mixed, vec![0, 1, 3, 4, 9, 11, 12, 19, 20, 24, 26, 28, 32]);
+        assert_eq!(
+            binary_words,
+            Some(vec![0xac35]),
+            "the ten binary classes should share the 4x4 CHSH slice 0xac35"
+        );
+        assert_eq!(
+            positivity_words,
+            Some(vec![0xd]),
+            "positivity should pull back to the 2x2 slice 0xd"
+        );
+        assert!(i2233_words.is_some(), "the I2233 cluster must exist");
+        assert!(i3444_words.is_some(), "the I[3,4][4,4] cluster must exist");
+        Self
+    }
+}
