@@ -327,3 +327,628 @@ fn the_registry_lists_the_row_and_it_lowers() {
         assert!(text.contains(signature), "{dialect}: {text}");
     }
 }
+
+/// The law meets the quotient ring, and rigidity breaks. The rule-110 polynomial over
+/// `Z[zeta_8]/(N)` — coordinates reduced mod N, the bounded carrier a persistent ring
+/// lattice wants (no fixed width survives `Z[zeta_8]` itself; that growth is banked in
+/// `tests/cyclotomic8.rs`). Five closures are rigid rotations obeying
+/// `period = p * sigma / gcd(d, sigma)` exactly; two are the campaign's first NON-rigid
+/// closures — no rotation carries the cycle, and none composed with a Galois automorphism
+/// (the twist) does either. Over the booleans and over Z, every closure of the ~460
+/// measured was rigid or static: rigidity is carrier-dependent, the law is not. N=5 at
+/// w=7 and w=9 do not close inside the window and stay oracle-only.
+#[test]
+fn the_law_meets_the_quotient_ring() {
+    // One element: four coordinates over the basis 1, z, z^2, z^3, reduced mod N.
+    let mul = |n: i64, a: [i64; 4], b: [i64; 4]| -> [i64; 4] {
+        [
+            a[0] * b[0] - (a[1] * b[3] + a[2] * b[2] + a[3] * b[1]),
+            a[0] * b[1] + a[1] * b[0] - (a[2] * b[3] + a[3] * b[2]),
+            a[0] * b[2] + a[1] * b[1] + a[2] * b[0] - a[3] * b[3],
+            a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    // The rule-110 polynomial, reduced.
+    let rule = |n: i64, l: [i64; 4], c: [i64; 4], r: [i64; 4]| -> [i64; 4] {
+        let cr = mul(n, c, r);
+        let lcr = mul(n, mul(n, l, c), r);
+        [
+            c[0] + r[0] - cr[0] - lcr[0],
+            c[1] + r[1] - cr[1] - lcr[1],
+            c[2] + r[2] - cr[2] - lcr[2],
+            c[3] + r[3] - cr[3] - lcr[3],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    // The Galois shifts, for the twist check.
+    let galois = |n: i64, k: i64, a: [i64; 4]| -> [i64; 4] {
+        match k {
+            3 => [a[0], a[3], -a[2], a[1]],
+            5 => [a[0], -a[1], a[2], -a[3]],
+            _ => [a[0], -a[3], -a[2], -a[1]],
+        }
+        .map(|v| v.rem_euclid(n))
+    };
+    let evolve = |n: i64, w: usize, generations: usize| -> Vec<Vec<[i64; 4]>> {
+        let mut row = vec![[0i64, 0, 0, 0]; w];
+        row[w / 2] = [0, 1, 0, 0]; // a single zeta cell: the phase lattice's own seed
+        let mut states = Vec::with_capacity(generations + 1);
+        for _ in 0..=generations {
+            states.push(row.clone());
+            let mut next = vec![[0i64, 0, 0, 0]; w];
+            for cell in 0..w {
+                next[cell] = rule(n, row[(cell + w - 1) % w], row[cell], row[(cell + 1) % w]);
+            }
+            row = next;
+        }
+        states
+    };
+    let close = |n: i64, w: usize, generations: usize| -> Option<(usize, usize)> {
+        let states = evolve(n, w, generations);
+        let mut first_seen = std::collections::HashMap::new();
+        for (g, state) in states.iter().enumerate() {
+            if let Some(&earlier) = first_seen.get(state) {
+                return Some((earlier, g - earlier));
+            }
+            first_seen.insert(state, g);
+        }
+        None
+    };
+    // The first (p, d) whose rotation carries every cycle state to the next, p ascending:
+    // (period, 0) is the trivial fallback, so p < period is the rigid case.
+    let signature =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, w: usize| -> (usize, usize) {
+            for p in 1..=q {
+                for d in 0..w {
+                    if (0..q).all(|g| {
+                        (0..w).all(|i| states[t0 + ((g + p) % q)][i] == states[t0 + g][(i + d) % w])
+                    }) {
+                        return (p, d);
+                    }
+                }
+            }
+            unreachable!("the identity at the full period always matches");
+        };
+
+    // The five rigid closures: (N, w, transient, period, p, d). sigma is w for all
+    // five (no tiling), so the law reads period = p * w / gcd(d, w).
+    for &(n, w, transient, period, p, d) in &[
+        (2i64, 5usize, 7usize, 30usize, 6usize, 3usize),
+        (2, 7, 8, 1680, 240, 4),
+        (3, 5, 36, 40, 8, 2),
+        (3, 7, 247, 56, 8, 6),
+        (3, 9, 1411, 576, 64, 8),
+    ] {
+        let states = evolve(n, w, transient + period);
+        let (t0, q) = close(n, w, transient + period).unwrap();
+        assert_eq!((t0, q), (transient, period), "N={n}, w={w}: closure");
+        assert_eq!(
+            signature(&states, t0, q, w),
+            (p, d),
+            "N={n}, w={w}: signature"
+        );
+        // untiled: no spatial period below w
+        assert!(
+            (1..w).all(|k| (0..w).any(|i| states[t0][i] != states[t0][(i + k) % w])),
+            "N={n}, w={w}: sigma is the full width"
+        );
+        let mut a = d;
+        let mut b = w;
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        assert_eq!(
+            p * w / a,
+            q,
+            "N={n}, w={w}: period = p * sigma / gcd(d, sigma)"
+        );
+    }
+
+    // The two non-rigid closures: only the trivial identity matches, and no Galois
+    // twist rescues them either.
+    for &(n, w, transient, period) in &[(2i64, 9usize, 27usize, 1764usize), (5, 5, 141, 120)] {
+        let states = evolve(n, w, transient + period);
+        let (t0, q) = close(n, w, transient + period).unwrap();
+        assert_eq!((t0, q), (transient, period), "N={n}, w={w}: closure");
+        assert_eq!(
+            signature(&states, t0, q, w),
+            (q, 0),
+            "N={n}, w={w}: only the trivial identity -- flat non-rigid"
+        );
+        let twisted = (1..q).any(|p| {
+            (0..w).any(|d| {
+                [3i64, 5, 7].iter().any(|&k| {
+                    (0..q).all(|g| {
+                        (0..w).all(|i| {
+                            states[t0 + ((g + p) % q)][i]
+                                == galois(n, k, states[t0 + g][(i + d) % w])
+                        })
+                    })
+                })
+            })
+        });
+        assert!(!twisted, "N={n}, w={w}: no Galois twist carries the cycle");
+        // Fully asymmetric: no cycle generation tiles with a proper divisor of w
+        // (w = 9 is composite, so untiled is a real statement there).
+        for g in 0..q {
+            for k in 1..w {
+                if w % k == 0 {
+                    assert!(
+                        (0..w).any(|i| states[t0 + g][i] != states[t0 + g][(i + k) % w]),
+                        "N={n}, w={w}: generation {g} tiles with period {k}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// CRT for coprime moduli: the rule is a polynomial with integer coefficients, so the dynamics
+/// over `Z[zeta_8]/(ab)` is the componentwise product over `Z[zeta_8]/(a) x Z[zeta_8]/(b)`.
+/// Transient = max of the components, period = lcm, and rigidity requires a common rotation
+/// period with matching displacement — otherwise even two rigid components compose flat.
+#[test]
+fn the_quotient_census_obeys_crt_for_coprime_moduli() {
+    let mul = |n: i64, a: [i64; 4], b: [i64; 4]| -> [i64; 4] {
+        [
+            a[0] * b[0] - (a[1] * b[3] + a[2] * b[2] + a[3] * b[1]),
+            a[0] * b[1] + a[1] * b[0] - (a[2] * b[3] + a[3] * b[2]),
+            a[0] * b[2] + a[1] * b[1] + a[2] * b[0] - a[3] * b[3],
+            a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    let rule = |n: i64, l: [i64; 4], c: [i64; 4], r: [i64; 4]| -> [i64; 4] {
+        let cr = mul(n, c, r);
+        let lcr = mul(n, mul(n, l, c), r);
+        [
+            c[0] + r[0] - cr[0] - lcr[0],
+            c[1] + r[1] - cr[1] - lcr[1],
+            c[2] + r[2] - cr[2] - lcr[2],
+            c[3] + r[3] - cr[3] - lcr[3],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    let closure = |n: i64, w: usize, cap: usize| -> (Vec<Vec<[i64; 4]>>, usize, usize) {
+        let mut row = vec![[0i64, 0, 0, 0]; w];
+        row[w / 2] = [0, 1, 0, 0];
+        let mut states = Vec::new();
+        let mut seen = std::collections::HashMap::new();
+        for generation in 0..cap {
+            if let Some(&earlier) = seen.get(&row) {
+                return (states, earlier, generation - earlier);
+            }
+            seen.insert(row.clone(), generation);
+            states.push(row.clone());
+            let mut next = vec![[0i64, 0, 0, 0]; w];
+            for cell in 0..w {
+                next[cell] = rule(n, row[(cell + w - 1) % w], row[cell], row[(cell + 1) % w]);
+            }
+            row = next;
+        }
+        panic!("N={n}, w={w}: no closure inside {cap} generations");
+    };
+    // The minimal rotation carrying every cycle state; None is the flat case.
+    let signature =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, w: usize| -> Option<(usize, usize)> {
+            for p in 1..q {
+                for d in 0..w {
+                    if (0..q).all(|g| {
+                        (0..w).all(|i| states[t0 + ((g + p) % q)][i] == states[t0 + g][(i + d) % w])
+                    }) {
+                        return Some((p, d));
+                    }
+                }
+            }
+            None
+        };
+    let gcd = |mut a: usize, mut b: usize| {
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        a
+    };
+
+    // Certified component rows: (N, w, transient, period, rigid signature).
+    let component = |n: i64, w: usize| {
+        let (states, t0, q) = closure(n, w, 4000);
+        let signature = signature(&states, t0, q, w);
+        (t0, q, signature)
+    };
+    for &(a, b, w, flat, expected_sig) in &[
+        (2i64, 3i64, 5usize, true, None),
+        (2, 5, 5, true, None),
+        (3, 5, 6, false, Some((4usize, 2usize))),
+    ] {
+        let (ta, pa, _) = component(a, w);
+        let (tb, pb, _) = component(b, w);
+        let (states, tab, pab) = closure(a * b, w, 4000);
+        assert_eq!(tab, ta.max(tb), "N={}, w={w}: transient = max", a * b);
+        assert_eq!(
+            pab,
+            pa / gcd(pa, pb) * pb,
+            "N={}, w={w}: period = lcm",
+            a * b
+        );
+        let sab = signature(&states, tab, pab, w);
+        assert_eq!(sab.is_none(), flat, "N={}, w={w}: flatness", a * b);
+        assert_eq!(sab, expected_sig, "N={}, w={w}: signature", a * b);
+    }
+}
+
+fn quotient_mul(n: i64, a: [i64; 4], b: [i64; 4]) -> [i64; 4] {
+    [
+        a[0] * b[0] - (a[1] * b[3] + a[2] * b[2] + a[3] * b[1]),
+        a[0] * b[1] + a[1] * b[0] - (a[2] * b[3] + a[3] * b[2]),
+        a[0] * b[2] + a[1] * b[1] + a[2] * b[0] - a[3] * b[3],
+        a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0],
+    ]
+    .map(|v| v.rem_euclid(n))
+}
+
+fn quotient_rule(n: i64, l: [i64; 4], c: [i64; 4], r: [i64; 4]) -> [i64; 4] {
+    let cr = quotient_mul(n, c, r);
+    let lcr = quotient_mul(n, quotient_mul(n, l, c), r);
+    [
+        c[0] + r[0] - cr[0] - lcr[0],
+        c[1] + r[1] - cr[1] - lcr[1],
+        c[2] + r[2] - cr[2] - lcr[2],
+        c[3] + r[3] - cr[3] - lcr[3],
+    ]
+    .map(|v| v.rem_euclid(n))
+}
+
+fn quotient_closure(n: i64, w: usize, cap: usize) -> (Vec<Vec<[i64; 4]>>, usize, usize) {
+    let mut row = vec![[0i64, 0, 0, 0]; w];
+    row[w / 2] = [0, 1, 0, 0];
+    let mut states = Vec::new();
+    let mut seen = std::collections::HashMap::new();
+    for generation in 0..cap {
+        if let Some(&earlier) = seen.get(&row) {
+            return (states, earlier, generation - earlier);
+        }
+        seen.insert(row.clone(), generation);
+        states.push(row.clone());
+        let mut next = vec![[0i64, 0, 0, 0]; w];
+        for cell in 0..w {
+            next[cell] = quotient_rule(n, row[(cell + w - 1) % w], row[cell], row[(cell + 1) % w]);
+        }
+        row = next;
+    }
+    panic!("N={n}, w={w}: no closure inside {cap} generations");
+}
+
+fn quotient_signature(
+    states: &Vec<Vec<[i64; 4]>>,
+    t0: usize,
+    q: usize,
+    w: usize,
+) -> Option<(usize, usize)> {
+    for p in 1..q {
+        for d in 0..w {
+            if (0..q).all(|g| {
+                (0..w).all(|i| states[t0 + ((g + p) % q)][i] == states[t0 + g][(i + d) % w])
+            }) {
+                return Some((p, d));
+            }
+        }
+    }
+    None
+}
+
+/// The 2-adic tower of `Z[zeta_8]/(2^k)` keeps rigidity and doubles everything per lift:
+/// for each width, `period -> 2*period`, rotation period `p -> 2*p` and displacement
+/// `d -> 2*d mod w`, through N = 32. The doubling is not a constant winding kernel: the
+/// per-lap decoration varies state-to-state and cell-to-cell (measured), and only its
+/// base-periodic support with 2-torsion closes in two laps. Pinned rows:
+/// N=32, w=5 is (transient 14, period 480, signature (96, 3)); N=32, w=7 is
+/// (22, 26880, (3840, 1)).
+#[test]
+fn the_two_adic_tower_doubles_through_thirty_two() {
+    for &(w, expected_transient, expected_p, expected_d) in
+        &[(5usize, 14usize, 96usize, 3usize), (7, 22, 3840, 1)]
+    {
+        let mut previous: Option<(usize, usize, Option<(usize, usize)>)> = None;
+        for shift in 1..=5u32 {
+            let n = 1i64 << shift;
+            let (states, t0, q) = quotient_closure(n, w, 30_000);
+            let signature = quotient_signature(&states, t0, q, w);
+            if let Some((t_prev, q_prev, sig_prev)) = previous {
+                assert_eq!(q, q_prev * 2, "w={w}, N={n}: period doubles");
+                assert!(t0 <= 30_000);
+                let _ = t_prev;
+                let (p_prev, d_prev) = sig_prev.unwrap_or_else(|| panic!("N={}, rigid", n / 2));
+                let (p, d) = signature.unwrap_or_else(|| panic!("w={w}, N={n}: rigid"));
+                assert_eq!(p, p_prev * 2, "w={w}, N={n}: p doubles");
+                assert_eq!(d, (2 * d_prev) % w, "w={w}, N={n}: d doubles mod w");
+            }
+            previous = Some((t0, q, signature));
+        }
+        let (t0, q, signature) = previous.expect("five levels");
+        assert_eq!(t0, expected_transient, "w={w}, N=32: transient");
+        assert_eq!(q, 480 * if w == 7 { 56 } else { 1 }, "w={w}, N=32: period");
+        assert_eq!(
+            signature,
+            Some((expected_p, expected_d)),
+            "w={w}, N=32: signature"
+        );
+    }
+}
+
+/// The 3-adic lift keeps the period but decorates every state. At N=9, w=9 the closure
+/// has the same period as its mod-3 base (576 -- no winding), yet the rotation survives
+/// only in projection. With `(p, d)` the mod-3 signature, the offset
+/// `E(t) = S(t+p) - rot_d(S(t))` is kernel-valued -- every coordinate divisible by 3,
+/// because both sides project to the same mod-3 state -- and it is nonzero at ALL 576
+/// cycle states and non-constant over the cycle: the rotation is broken everywhere by an
+/// asymmetric decoration, not by a fixed winding step. The 2-adic tower is the contrast:
+/// base-periodic support with 2-torsion closes in exactly two laps (the doubling test).
+#[test]
+fn the_three_adic_lift_decorates_every_state() {
+    let (base_states, base_t0, base_q) = quotient_closure(3, 9, 4000);
+    let (p, d) =
+        quotient_signature(&base_states, base_t0, base_q, 9).expect("the mod-3 base is rigid");
+    assert_eq!(
+        (base_t0, base_q, p, d),
+        (1411, 576, 64, 8),
+        "the mod-3 row, as pinned by the census test"
+    );
+
+    let (states, t0, q) = quotient_closure(9, 9, 4000);
+    assert_eq!(
+        (t0, q),
+        (1433, 576),
+        "the lift keeps the period: no winding"
+    );
+
+    let zero = [0i64, 0, 0, 0];
+    let mut nonzero_states = 0usize;
+    let mut first: Option<Vec<[i64; 4]>> = None;
+    let mut constant = true;
+    for g in 0..q {
+        let mut offset = vec![[0i64; 4]; 9];
+        for i in 0..9 {
+            for k in 0..4 {
+                offset[i][k] = states[t0 + ((g + p) % q)][i][k] - states[t0 + g][(i + d) % 9][k];
+                assert_eq!(
+                    offset[i][k] % 3,
+                    0,
+                    "offset is kernel-valued, state {g}, cell {i}, coordinate {k}"
+                );
+            }
+        }
+        if offset.iter().any(|cell| *cell != zero) {
+            nonzero_states += 1;
+        }
+        match &first {
+            None => first = Some(offset),
+            Some(earlier) => constant = constant && *earlier == offset,
+        }
+    }
+    assert_eq!(
+        nonzero_states, q,
+        "the decoration is nonzero at every cycle state"
+    );
+    assert!(!constant, "the decoration is not a fixed winding step");
+}
+
+/// The lift law: for every rigid tower transition with stretch L, the period and the
+/// rotation period scale (`q -> L*q`, `p -> L*p`) and the displacement rotates
+/// (`d -> L*d mod w`). The 2-adic's clean `d -> 2d mod w` is the L = 2 special case, and
+/// the "erratic" split-lift d is fully determined by the stretch -- there is no
+/// d-irregularity, only stretch irregularity. Verified across the 3-adic (w = 7, 10, 11,
+/// through N = 81) and the 7-adic (w = 5, through N = 343) towers. N = 2401 at w = 5
+/// (q = 1317120, signature (263424, 1), transient 3010 -- unchanged from N = 7 through
+/// N = 2401) stays oracle-only: the closure needs 1.3M states of memory.
+#[test]
+fn the_lifted_signature_is_the_stretch_times_the_base() {
+    let chains: &[(usize, &[(i64, usize, usize, usize)])] = &[
+        (
+            7usize,
+            &[
+                (3i64, 56usize, 8usize, 6usize),
+                (9, 168, 24, 4),
+                (27, 504, 72, 5),
+                (81, 1512, 216, 1),
+            ],
+        ),
+        (
+            10,
+            &[
+                (3, 20, 4, 6),
+                (9, 120, 24, 6),
+                (27, 360, 72, 8),
+                (81, 1080, 216, 4),
+            ],
+        ),
+        (
+            11,
+            &[
+                (3, 44, 4, 7),
+                (9, 264, 24, 9),
+                (27, 792, 72, 5),
+                (81, 2376, 216, 4),
+            ],
+        ),
+        (
+            5,
+            &[
+                (7, 80, 16, 4),
+                (49, 26880, 5376, 4),
+                (343, 188160, 37632, 3),
+            ],
+        ),
+    ];
+    for &(w, levels) in chains {
+        let mut previous: Option<(usize, usize, usize)> = None;
+        for &(n, expected_q, expected_p, expected_d) in levels {
+            let (states, t0, q) = quotient_closure(n, w, 200_000);
+            let (p, d) = quotient_signature(&states, t0, q, w).expect("the chain is rigid");
+            assert_eq!(
+                (q, p, d),
+                (expected_q, expected_p, expected_d),
+                "w={w}, N={n}"
+            );
+            if let Some((q_prev, p_prev, d_prev)) = previous {
+                let stretch = q / q_prev;
+                assert_eq!(
+                    q,
+                    stretch * q_prev,
+                    "w={w}, N={n}: period scales by the stretch"
+                );
+                assert_eq!(
+                    p,
+                    stretch * p_prev,
+                    "w={w}, N={n}: rotation period scales by the stretch"
+                );
+                assert_eq!(
+                    d,
+                    (stretch * d_prev) % w,
+                    "w={w}, N={n}: d is the stretch times the base, mod w"
+                );
+            }
+            previous = Some((q, p, d));
+        }
+    }
+}
+
+/// Flat first lifts are deeply flat: at the would-be predicted lifted signature
+/// (stretch * p_base, stretch * d_base mod w), not ONE state of the cycle satisfies the
+/// rotation. Measured by the oracle as 0 of 60 (N=25, w=4), 0 of 120 (N=25, w=6) and
+/// 0 of 960 (N=9, w=5); the smallest case is asserted here. The rigidity flip at first
+/// lifts is categorical, not a near-miss boundary.
+#[test]
+fn flat_first_lifts_are_deeply_flat() {
+    let (states, t0, q) = quotient_closure(25, 4, 4000);
+    // base N=5, w=4: signature (6, 2); stretch L = 5 -> would-be (30, 10 mod 4 = 2)
+    let agreeing = (0..q)
+        .filter(|&g| (0..4).all(|i| states[t0 + ((g + 30) % q)][i] == states[t0 + g][(i + 2) % 4]))
+        .count();
+    assert_eq!(
+        agreeing, 0,
+        "not one state cooperates with the would-be rotation"
+    );
+}
+
+/// Split-prime towers: after the irregular first lift, every further lift stretches the period
+/// by exactly the prime. Predictions (stated before running) hit 5/5:
+/// N=27 w=10 -> 360 rigid (72, 8); w=11 -> 792 rigid (72, 5); w=12 -> 216 flat;
+/// w=13 -> 52416 flat; N=343 w=5 -> 188160 rigid (37632, 3), transient 3010 (same as
+/// N=49 and N=7). The stretch is asserted live against the previous level (x3 and x7).
+#[test]
+fn split_towers_settle_into_p_stretch_after_the_first_lift() {
+    for &(w, expected_q, expected_signature) in &[
+        (10usize, 360usize, Some((72usize, 8usize))),
+        (11, 792, Some((72, 5))),
+        (12, 216, None),
+        (13, 52_416, None),
+    ] {
+        let (_, _, q9) = quotient_closure(9, w, 70_000);
+        let (states27, t27, q27) = quotient_closure(27, w, 70_000);
+        let signature27 = quotient_signature(&states27, t27, q27, w);
+        assert_eq!(q27, 3 * q9, "N=27, w={w}: period stretches by 3");
+        assert_eq!(q27, expected_q, "N=27, w={w}: predicted period");
+        assert_eq!(signature27, expected_signature, "N=27, w={w}: signature");
+    }
+
+    let (_, t7, _) = quotient_closure(7, 5, 10_000);
+    let (_, t49, q49) = quotient_closure(49, 5, 50_000);
+    let (states343, t343, q343) = quotient_closure(343, 5, 220_000);
+    let signature343 = quotient_signature(&states343, t343, q343, 5);
+    assert_eq!(q343, 7 * q49, "N=343, w=5: period stretches by 7");
+    assert_eq!(q343, 188_160, "N=343, w=5: predicted period");
+    assert_eq!(signature343, Some((37_632, 3)), "N=343, w=5: signature");
+    assert_eq!((t7, t49, t343), (3010, 3010, 3010), "N=343 transient");
+}
+
+/// N=3 odd-width census extension: w=21 locks at (4, 17), t=82494, q=84 — killing the
+/// odd-multiple-of-3 outlier reading; w=16 is a new category, flat with q=16 at t=230006
+/// (a power of two, rhyming with w=4 flat q=4 at t=24 while w=8 is locked). The flat
+/// w=16 cycle is the locked (4,4) wave broken by exactly one defect cell per generation;
+/// the defect walks a +1 staircase around the ring (our cycle root starts at 0-indexed 6,
+/// which is 1-indexed [7..16, 1..6]; re-rooted 12 steps later it reads [3..16, 1, 2],
+/// @haskell's trajectory), completing one lap in the period q=16.
+#[test]
+fn the_n3_column_locks_at_21_and_flattens_at_16() {
+    let (states21, t21, q21) = quotient_closure(3, 21, 90_000);
+    assert_eq!((t21, q21), (82_494, 84), "N=3, w=21: closure");
+    assert_eq!(
+        quotient_signature(&states21, t21, q21, 21),
+        Some((4, 17)),
+        "N=3, w=21: locked signature (4, w-4)"
+    );
+
+    let (states16, t16, q16) = quotient_closure(3, 16, 240_000);
+    assert_eq!((t16, q16), (230_006, 16), "N=3, w=16: closure");
+    assert_eq!(
+        quotient_signature(&states16, t16, q16, 16),
+        None,
+        "N=3, w=16: flat"
+    );
+    // The best non-trivial rotation matches 240 of 256 cells; in the census's left-shift
+    // convention that is the unit-speed wave (4,4) (= (8,8) = (12,12) mod 16), with one
+    // defect cell per generation and the defect walking 6,7,...,15,0,...,5 around the ring.
+    let matches =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, p: usize, d: usize, w: usize| {
+            (0..q)
+                .map(|g| {
+                    (0..w)
+                        .filter(|i| states[t0 + g][*i] == states[t0 + (g + p) % q][(i + d) % w])
+                        .count()
+                })
+                .sum::<usize>()
+        };
+    let mut best = 0usize;
+    let mut best_pairs = Vec::new();
+    for p in 1..q16 {
+        for d in 0..16 {
+            let count = matches(&states16, t16, q16, p, d, 16);
+            if count > best {
+                best = count;
+                best_pairs = vec![(p, d)];
+            } else if count == best {
+                best_pairs.push((p, d));
+            }
+        }
+    }
+    assert_eq!(best, 240, "N=3, w=16: best rotation matches 240 of 256");
+    assert_eq!(
+        best_pairs,
+        vec![(4, 4), (8, 8), (12, 12)],
+        "N=3, w=16: maximisers are the unit-speed wave"
+    );
+    for g in 0..q16 {
+        let defects: Vec<usize> = (0..16)
+            .filter(|&i| states16[t16 + g][i] != states16[t16 + (g + 4) % q16][(i + 4) % 16])
+            .collect();
+        assert_eq!(defects, vec![(6 + g) % 16], "N=3, w=16 generation {g}");
+    }
+    // Re-root the cycle 12 steps later: the 1-indexed trajectory is [3..=16, 1, 2].
+    let rooted: Vec<usize> = (0..16).map(|g| ((6 + (12 + g) % 16) % 16) + 1).collect();
+    assert_eq!(
+        rooted,
+        vec![3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1, 2],
+        "N=3, w=16: defect trajectory [3..=16, 1, 2]"
+    );
+
+    let (states8, t8, q8) = quotient_closure(3, 8, 10_000);
+    assert_eq!(quotient_signature(&states8, t8, q8, 8), Some((4, 4)));
+    assert_eq!(
+        matches(&states8, t8, q8, 4, 4, 8),
+        q8 * 8,
+        "N=3, w=8: the locked control matches all 64 cells"
+    );
+
+    let (states4, t4, q4) = quotient_closure(3, 4, 200);
+    assert_eq!((t4, q4), (24, 4), "N=3, w=4: closure");
+    assert_eq!(
+        quotient_signature(&states4, t4, q4, 4),
+        None,
+        "N=3, w=4: flat"
+    );
+}
