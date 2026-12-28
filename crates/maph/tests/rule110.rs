@@ -327,3 +327,161 @@ fn the_registry_lists_the_row_and_it_lowers() {
         assert!(text.contains(signature), "{dialect}: {text}");
     }
 }
+
+/// The law meets the quotient ring, and rigidity breaks. The rule-110 polynomial over
+/// `Z[zeta_8]/(N)` — coordinates reduced mod N, the bounded carrier a persistent ring
+/// lattice wants (no fixed width survives `Z[zeta_8]` itself; that growth is banked in
+/// `tests/cyclotomic8.rs`). Five closures are rigid rotations obeying
+/// `period = p * sigma / gcd(d, sigma)` exactly; two are the campaign's first NON-rigid
+/// closures — no rotation carries the cycle, and none composed with a Galois automorphism
+/// (the twist) does either. Over the booleans and over Z, every closure of the ~460
+/// measured was rigid or static: rigidity is carrier-dependent, the law is not. N=5 at
+/// w=7 and w=9 do not close inside the window and stay oracle-only.
+#[test]
+fn the_law_meets_the_quotient_ring() {
+    // One element: four coordinates over the basis 1, z, z^2, z^3, reduced mod N.
+    let mul = |n: i64, a: [i64; 4], b: [i64; 4]| -> [i64; 4] {
+        [
+            a[0] * b[0] - (a[1] * b[3] + a[2] * b[2] + a[3] * b[1]),
+            a[0] * b[1] + a[1] * b[0] - (a[2] * b[3] + a[3] * b[2]),
+            a[0] * b[2] + a[1] * b[1] + a[2] * b[0] - a[3] * b[3],
+            a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    // The rule-110 polynomial, reduced.
+    let rule = |n: i64, l: [i64; 4], c: [i64; 4], r: [i64; 4]| -> [i64; 4] {
+        let cr = mul(n, c, r);
+        let lcr = mul(n, mul(n, l, c), r);
+        [
+            c[0] + r[0] - cr[0] - lcr[0],
+            c[1] + r[1] - cr[1] - lcr[1],
+            c[2] + r[2] - cr[2] - lcr[2],
+            c[3] + r[3] - cr[3] - lcr[3],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    // The Galois shifts, for the twist check.
+    let galois = |n: i64, k: i64, a: [i64; 4]| -> [i64; 4] {
+        match k {
+            3 => [a[0], a[3], -a[2], a[1]],
+            5 => [a[0], -a[1], a[2], -a[3]],
+            _ => [a[0], -a[3], -a[2], -a[1]],
+        }
+        .map(|v| v.rem_euclid(n))
+    };
+    let evolve = |n: i64, w: usize, generations: usize| -> Vec<Vec<[i64; 4]>> {
+        let mut row = vec![[0i64, 0, 0, 0]; w];
+        row[w / 2] = [0, 1, 0, 0]; // a single zeta cell: the phase lattice's own seed
+        let mut states = Vec::with_capacity(generations + 1);
+        for _ in 0..=generations {
+            states.push(row.clone());
+            let mut next = vec![[0i64, 0, 0, 0]; w];
+            for cell in 0..w {
+                next[cell] = rule(n, row[(cell + w - 1) % w], row[cell], row[(cell + 1) % w]);
+            }
+            row = next;
+        }
+        states
+    };
+    let close = |n: i64, w: usize, generations: usize| -> Option<(usize, usize)> {
+        let states = evolve(n, w, generations);
+        let mut first_seen = std::collections::HashMap::new();
+        for (g, state) in states.iter().enumerate() {
+            if let Some(&earlier) = first_seen.get(state) {
+                return Some((earlier, g - earlier));
+            }
+            first_seen.insert(state, g);
+        }
+        None
+    };
+    // The first (p, d) whose rotation carries every cycle state to the next, p ascending:
+    // (period, 0) is the trivial fallback, so p < period is the rigid case.
+    let signature =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, w: usize| -> (usize, usize) {
+            for p in 1..=q {
+                for d in 0..w {
+                    if (0..q).all(|g| {
+                        (0..w).all(|i| states[t0 + ((g + p) % q)][i] == states[t0 + g][(i + d) % w])
+                    }) {
+                        return (p, d);
+                    }
+                }
+            }
+            unreachable!("the identity at the full period always matches");
+        };
+
+    // The five rigid closures: (N, w, transient, period, p, d). sigma is w for all
+    // five (no tiling), so the law reads period = p * w / gcd(d, w).
+    for &(n, w, transient, period, p, d) in &[
+        (2i64, 5usize, 7usize, 30usize, 6usize, 3usize),
+        (2, 7, 8, 1680, 240, 4),
+        (3, 5, 36, 40, 8, 2),
+        (3, 7, 247, 56, 8, 6),
+        (3, 9, 1411, 576, 64, 8),
+    ] {
+        let states = evolve(n, w, transient + period);
+        let (t0, q) = close(n, w, transient + period).unwrap();
+        assert_eq!((t0, q), (transient, period), "N={n}, w={w}: closure");
+        assert_eq!(
+            signature(&states, t0, q, w),
+            (p, d),
+            "N={n}, w={w}: signature"
+        );
+        // untiled: no spatial period below w
+        assert!(
+            (1..w).all(|k| (0..w).any(|i| states[t0][i] != states[t0][(i + k) % w])),
+            "N={n}, w={w}: sigma is the full width"
+        );
+        let mut a = d;
+        let mut b = w;
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        assert_eq!(
+            p * w / a,
+            q,
+            "N={n}, w={w}: period = p * sigma / gcd(d, sigma)"
+        );
+    }
+
+    // The two non-rigid closures: only the trivial identity matches, and no Galois
+    // twist rescues them either.
+    for &(n, w, transient, period) in &[(2i64, 9usize, 27usize, 1764usize), (5, 5, 141, 120)] {
+        let states = evolve(n, w, transient + period);
+        let (t0, q) = close(n, w, transient + period).unwrap();
+        assert_eq!((t0, q), (transient, period), "N={n}, w={w}: closure");
+        assert_eq!(
+            signature(&states, t0, q, w),
+            (q, 0),
+            "N={n}, w={w}: only the trivial identity -- flat non-rigid"
+        );
+        let twisted = (1..q).any(|p| {
+            (0..w).any(|d| {
+                [3i64, 5, 7].iter().any(|&k| {
+                    (0..q).all(|g| {
+                        (0..w).all(|i| {
+                            states[t0 + ((g + p) % q)][i]
+                                == galois(n, k, states[t0 + g][(i + d) % w])
+                        })
+                    })
+                })
+            })
+        });
+        assert!(!twisted, "N={n}, w={w}: no Galois twist carries the cycle");
+        // Fully asymmetric: no cycle generation tiles with a proper divisor of w
+        // (w = 9 is composite, so untiled is a real statement there).
+        for g in 0..q {
+            for k in 1..w {
+                if w % k == 0 {
+                    assert!(
+                        (0..w).any(|i| states[t0 + g][i] != states[t0 + g][(i + k) % w]),
+                        "N={n}, w={w}: generation {g} tiles with period {k}"
+                    );
+                }
+            }
+        }
+    }
+}
