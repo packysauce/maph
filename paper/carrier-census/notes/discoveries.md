@@ -1348,3 +1348,25 @@ stored rays DO recompute; (c) the stale 2222 was cross-validated
 against a FRESH core walk instead (2 classes, 24 facets, the tight
 sets matching exactly) — the fresh-walk-as-oracle pattern now proven
 for the stale-family receipts.
+
+## The slow paths removed (2026-12-27, Patrick's order)
+
+"remove the slow paths so we don't go down those roads again":
+
+- **The probe verb DELETED** (the CLI arm + the help row): the
+  count-only serial DD was the road that ground ~1 core for over an
+  hour per giant cut, twice. The walk verb + the GPU bridge = the
+  instruments; the count-only mode lives on inside the laddered walk
+  where it belongs.
+- **The walk verb's scale guardrail, LIVE-verified both directions**:
+  scenarios above 256 vertices (the q8/q2244 line) refuse with the
+  honest message naming the closed road and the GPU bridge
+  (crates/maph-gpu/examples/q12_gpu_walk.rs); at or below, the CPU
+  walk runs (the CI's territory — the Linux runners can't Metal, the
+  core-only gate needs the CPU path).
+- **The one-shot dispatch functions doc-marked as the reference
+  pattern** (the slow road, kept for ab.rs and the parity tests; the
+  walk path = GpuScreenAdj::run, 320x measured).
+- The honest boundary stated in the guardrail's own comment: the CPU
+  path is the fallback (the CI, the core-only gate), not the enemy —
+  the roads closed are the ENTRY POINTS that invited the grind.

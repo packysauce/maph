@@ -294,6 +294,11 @@ fn pipelines_for(
 /// excises the hologram word from the popcount. The first call at a
 /// width compiles that width's library and pipelines (the per-width
 /// cache); the W=4 path is unchanged from the pre-generic dispatch.
+/// THE REFERENCE PATTERN — the slow road, kept for the A/B instruments
+/// (ab.rs) and the parity tests. Per-call marshalling; the walk path is
+/// `GpuScreenAdj::run` (the marshal-once-per-cut session + the pooled
+/// buffers + the zero-copy handoff — 320x measured). Do not route
+/// production walks through these; see the marshalling wrangle receipt.
 pub fn screen_pairs_gpu<const W: usize>(
     pos: &[[u64; W]],
     neg: &[[u64; W]],
@@ -432,6 +437,11 @@ pub fn screen_pairs_gpu<const W: usize>(
 /// overflow — allocated once per cut with no host zero-fill (the kernel writes
 /// every slot it counts), and the pos/neg streams marshal once per cut, not
 /// once per window. The per-window counts sum to the exact candidate total.
+/// THE REFERENCE PATTERN — the slow road, kept for the A/B instruments
+/// (ab.rs) and the parity tests. Per-call marshalling; the walk path is
+/// `GpuScreenAdj::run` (the marshal-once-per-cut session + the pooled
+/// buffers + the zero-copy handoff — 320x measured). Do not route
+/// production walks through these; see the marshalling wrangle receipt.
 pub fn screen_pairs_gpu_windowed<const W: usize>(
     pos: &[[u64; W]],
     neg: &[[u64; W]],
@@ -586,6 +596,11 @@ pub fn screen_pairs_gpu_windowed<const W: usize>(
 /// already width-agnostic (it reads the `GALE_MASK_*` defines the
 /// per-width library's screen preamble emits), so only the marshalling
 /// and the pipeline lookup vary with W here.
+/// THE REFERENCE PATTERN — the slow road, kept for the A/B instruments
+/// (ab.rs) and the parity tests. Per-call marshalling; the walk path is
+/// `GpuScreenAdj::run` (the marshal-once-per-cut session + the pooled
+/// buffers + the zero-copy handoff — 320x measured). Do not route
+/// production walks through these; see the marshalling wrangle receipt.
 pub fn test_adj_gpu<const W: usize>(
     pos: &[[u64; W]],
     neg: &[[u64; W]],

@@ -73,8 +73,7 @@ pub fn gale(
                     \x20 audit  --checkpoint <ckpt> [--ridges-dir <dir>]    exact pairwise conservation audit\n\
                     \x20 adm    --checkpoint <ckpt> --class <1-based>       recursive ADM closure [--leaf-k N]\n\
                     \x20 census --checkpoint <ckpt>                        the structural census: containment, bands, trits\n\
-                    \x20 walk   --scenario <sa,oa,sb,ob> [--out <ckpt>]    exact facet classes of the local polytope\n\
-                    \x20 probe  --scenario <sa,oa,sb,ob> [--ray-cap N]     count-only feasibility probe (no ray materialisation)";
+                    \x20 walk   --scenario <sa,oa,sb,ob> [--out <ckpt>]    exact facet classes of the local polytope\n";
         if json {
             println!(
                 "{}",
@@ -520,75 +519,6 @@ pub fn gale(
             }
             Ok(())
         }
-        "probe" => {
-            let scen = scenario
-                .ok_or_else(|| "`maph gale probe` requires --scenario <sa,oa,sb,ob>".to_string())?;
-            let parts: Vec<usize> = scen
-                .split(',')
-                .map(|x| {
-                    x.trim()
-                        .parse::<usize>()
-                        .map_err(|e| format!("--scenario part `{x}`: {e}"))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            if parts.len() != 4 {
-                return Err(format!("--scenario expects <sa,oa,sb,ob>, got `{scen}`"));
-            }
-            let cap = if ray_cap == 2_000_000 {
-                10_000_000
-            } else {
-                ray_cap
-            };
-            let dump = out_path.map(Path::new);
-            let probe = maph::search::gale_dd::walk_probe(
-                parts[0],
-                parts[1],
-                parts[2],
-                parts[3],
-                cap,
-                holo_policy,
-                dump,
-            )?;
-            if !json && let Some(d) = dump {
-                println!("  masks dumped: {}", d.display());
-            }
-            if json {
-                println!(
-                    "{}",
-                    envelope(
-                        "gale",
-                        true,
-                        serde_json::json!({
-                            "action": "probe",
-                            "scenario": probe.scenario,
-                            "vertices": probe.vertices,
-                            "affine_dim": probe.affine_dim,
-                            "gale_rows": probe.gale_rows,
-                            "facets": probe.facets,
-                            "capped": probe.capped,
-                            "elapsed_s": probe.elapsed_s,
-                        }),
-                        None,
-                    )
-                );
-            } else {
-                println!(
-                    "gale probe: scenario {},{},{},{}: {} vertices, affine dim {}, gale rows k={}, \
-                     {} facets{}, {:.1}s",
-                    parts[0],
-                    parts[1],
-                    parts[2],
-                    parts[3],
-                    probe.vertices,
-                    probe.affine_dim,
-                    probe.gale_rows,
-                    probe.facets,
-                    if probe.capped { " (RAY CAPPED)" } else { "" },
-                    probe.elapsed_s,
-                );
-            }
-            Ok(())
-        }
         "walk" => {
             let scen = scenario
                 .ok_or_else(|| "`maph gale walk` requires --scenario <sa,oa,sb,ob>".to_string())?;
@@ -604,6 +534,20 @@ pub fn gale(
                 return Err(format!("--scenario expects <sa,oa,sb,ob>, got `{scen}`"));
             }
             let (sa, oa, sb, ob) = (parts[0], parts[1], parts[2], parts[3]);
+            // THE SLOW-PATH GUARDRAIL: this verb runs the walk on the CPU
+            // path. The CPU walk's giant cuts are the road we closed — the
+            // (2,2,2,12) walk ground ~1 core for over an hour per giant cut
+            // and never finished. Above 256 vertices (the q8/q2244 line),
+            // the GPU bridge owns the scale.
+            let vertices = oa.pow(sa as u32) * ob.pow(sb as u32);
+            if vertices > 256 {
+                return Err(format!(
+                    "maph gale walk: the CPU walk refuses {vertices} vertices (> 256) — \
+                     the serial giant-cut grind is the closed road. Use the GPU bridge: \
+                     crates/maph-gpu/examples/q12_gpu_walk.rs (GpuScreenAdj, proven \
+                     byte-for-bit at q8, 26x)."
+                ));
+            }
             let cap = if ray_cap == 2_000_000 {
                 10_000_000
             } else {
