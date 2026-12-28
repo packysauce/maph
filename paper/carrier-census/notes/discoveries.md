@@ -1623,3 +1623,17 @@ standing Ring trait; the character machinery extends ModFour ->
 ModTwelve; the tower-zeta claim has a HOME (the standing series
 lane). The build = the assembly of the standing pieces, not a new
 island. The wheel-check pays again.
+
+## THE CYCLOTOMIC LAYER — alive (2026-12-27)
+
+structure/cyclotomic.rs: Cyclotomic<const N> = the [Frac; phi(N)]
+rational coordinates + the Phi_N const-fn reduction, the Ring trait
+plugged in (the ring.rs doc's Z[w] anticipation finally hosted). The
+probe's receipts (cyclotomic_probe.rs): z^3 = (0,0,0,1) = i, z^4 =
+(-1,0,1,0) = zeta_3, z^6 = -1, z^9 = -i, z^12 = 1 — THE TOWER
+CLOSES, every power exact, the halves honest, the Ring plug agreeing
+with the direct arithmetic. One bug caught in the landing (the ONE
+living in the a3 slot instead of the constant — the power ladder
+shifted off it until the identity sat right). The ModTwelve rung +
+the registry claims = the next edits; the rung-12 strikes in this
+lane = the fork test now executable.

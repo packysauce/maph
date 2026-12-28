@@ -1144,7 +1144,7 @@ where
                 for (k_i, &(_, ni)) in adj_pairs.iter().enumerate() {
                     nmap.entry(neg[ni].0 as u32).or_default().push(k_i as u32);
                 }
-                for (rn, ks) in nmap {
+                for (_rn, ks) in nmap {
                     if ks.len() > 1 {
                         let mut pset: HashMap<u32, u32> = HashMap::with_capacity(ks.len());
                         for &kk in &ks {
@@ -2262,7 +2262,7 @@ pub fn audit_checkpoint(
 
 /// One facet class found by the walk: the representative's canonical mask,
 /// its orbit size, and its tight count.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct WalkClass {
     pub id: usize,
     pub m: usize,

@@ -12,6 +12,7 @@ pub mod clifford;
 pub mod complex;
 pub mod contextuality;
 pub mod couplings;
+pub mod cyclotomic;
 pub mod family;
 pub mod flow;
 #[cfg(feature = "std")]
