@@ -66,7 +66,10 @@ fn evolve(step: &Step, width: usize, generations: usize) -> Vec<Vec<f32>> {
 
 fn bits(row: &[f32]) -> String {
     row.iter()
-        .map(|v| if *v == 1.0 { '1' } else { '0' })
+        .map(|v| {
+            debug_assert!(*v == 0.0 || *v == 1.0, "not a bit: {v}");
+            if *v == 1.0 { '1' } else { '0' }
+        })
         .collect()
 }
 
@@ -114,6 +117,46 @@ fn gcd(mut a: usize, mut b: usize) -> usize {
     a
 }
 
+/// The rotation law for one closure: find the smallest `(p, d)` that carries the cycle start to
+/// a left-rotated copy, then assert **every** state in the cycle obeys `s(t+p) = rot_d(s(t))`
+/// and `period = p * sigma / gcd(d, sigma)`. Checking every state pins uniform rotation; a
+/// static cycle is the d = 0 case (identity rotation over its period), not a free pass.
+fn cycle_law(
+    states: &[u128],
+    transient: usize,
+    period: usize,
+    width: usize,
+) -> (usize, usize, usize) {
+    let start = states[transient];
+    let sigma = spatial_period(start, width);
+    let mut rotation = None;
+    'search: for pp in 1..=period {
+        let target = states[transient + (pp % period)];
+        for dd in 0..width {
+            if left_rotation(start, dd, width) == target {
+                rotation = Some((pp, dd));
+                break 'search;
+            }
+        }
+    }
+    let (p, d) = rotation.unwrap_or_else(|| panic!("width {width}: a cycle has a rotation"));
+    for step in 0..period {
+        let here = states[transient + step];
+        let after = states[transient + (step + p) % period];
+        assert_eq!(
+            left_rotation(here, d, width),
+            after,
+            "width {width}: the rotation (p={p}, d={d}) at cycle step {step}"
+        );
+    }
+    assert_eq!(
+        period,
+        p * sigma / gcd(d, sigma),
+        "width {width}: the period law at (p={p}, d={d}, sigma={sigma})"
+    );
+    (p, d, sigma)
+}
+
 /// The closure census on every multiple of 7 up to 84: the cycle starts at `transient` with
 /// `period`, is a rigid left rotation of a state with spatial period `sigma` by `d` every `p`
 /// steps, and obeys `period = p * sigma / gcd(d, sigma)`.
@@ -158,34 +201,12 @@ fn the_closures_obey_the_rotation_law() {
             "w={width}: transient/period"
         );
 
-        let start = states[measured_transient];
+        let (measured_p, measured_d, measured_sigma) =
+            cycle_law(&states, measured_transient, measured_period, width);
         assert_eq!(
-            spatial_period(start, width),
-            sigma,
-            "w={width}: spatial period of the cycle state"
-        );
-
-        // The smallest rotation step `pp` that carries the cycle start to a rotated copy.
-        let mut rotation = None;
-        'search: for pp in 1..=measured_period {
-            let target = states[measured_transient + (pp % measured_period)];
-            for dd in 0..width {
-                if left_rotation(start, dd, width) == target {
-                    rotation = Some((pp, dd));
-                    break 'search;
-                }
-            }
-        }
-        let (measured_p, measured_d) = rotation.unwrap_or_else(|| panic!("w={width}: a rotation"));
-        assert_eq!(
-            (measured_p, measured_d),
-            (p, d),
-            "w={width}: rotation signature (p, d)"
-        );
-        assert_eq!(
-            measured_period,
-            measured_p * sigma / gcd(measured_d, sigma),
-            "w={width}: the period law"
+            (measured_p, measured_d, measured_sigma),
+            (p, d, sigma),
+            "w={width}: rotation signature (p, d, sigma)"
         );
     }
 }
@@ -234,11 +255,11 @@ fn every_closure_from_many_seeds_obeys_the_law() {
             .into_iter()
             .map(|space| 1u128 | (1u128 << space))
             .collect();
-        let mut lcg = 0x9e3779b97f4a7c15u128 ^ width as u128;
+        let mut lcg = 0x9e3779b97f4a7c15u64 ^ width as u64;
         for _ in 0..4 {
             lcg = lcg
-                .wrapping_mul(0x5851f42d4c957f2d_14057b7ef767814f)
-                .wrapping_add(0x14057b7ef767814f);
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
             seeds.push((lcg as u128) & keep);
         }
         for seed in seeds {
@@ -256,24 +277,7 @@ fn every_closure_from_many_seeds_obeys_the_law() {
                 continue;
             };
             closures += 1;
-            let start = states[transient];
-            let sigma = spatial_period(start, width);
-            let mut rotation = None;
-            'search: for pp in 1..=period {
-                let target = states[transient + (pp % period)];
-                for dd in 0..width {
-                    if left_rotation(start, dd, width) == target {
-                        rotation = Some((pp, dd));
-                        break 'search;
-                    }
-                }
-            }
-            let (p, d) = rotation.expect("a cycle is a rotation");
-            assert_eq!(
-                period,
-                p * sigma / gcd(d, sigma),
-                "width {width}, seed {seed:x}"
-            );
+            cycle_law(&states, transient, period, width);
         }
     }
     assert!(
