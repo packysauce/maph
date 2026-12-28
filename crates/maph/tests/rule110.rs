@@ -865,3 +865,33 @@ fn split_towers_settle_into_p_stretch_after_the_first_lift() {
     assert_eq!(signature343, Some((37_632, 3)), "N=343, w=5: signature");
     assert_eq!((t7, t49, t343), (3010, 3010, 3010), "N=343 transient");
 }
+
+/// N=3 odd-width census extension: w=21 locks at (4, 17), t=82494, q=84 — killing the
+/// odd-multiple-of-3 outlier reading; w=16 is a new category, flat with q=16 at t=230006
+/// (a power of two, rhyming with w=4 flat q=4 at t=24 while w=8 is locked).
+#[test]
+fn the_n3_column_locks_at_21_and_flattens_at_16() {
+    let (states21, t21, q21) = quotient_closure(3, 21, 90_000);
+    assert_eq!((t21, q21), (82_494, 84), "N=3, w=21: closure");
+    assert_eq!(
+        quotient_signature(&states21, t21, q21, 21),
+        Some((4, 17)),
+        "N=3, w=21: locked signature (4, w-4)"
+    );
+
+    let (states16, t16, q16) = quotient_closure(3, 16, 240_000);
+    assert_eq!((t16, q16), (230_006, 16), "N=3, w=16: closure");
+    assert_eq!(
+        quotient_signature(&states16, t16, q16, 16),
+        None,
+        "N=3, w=16: flat"
+    );
+
+    let (states4, t4, q4) = quotient_closure(3, 4, 200);
+    assert_eq!((t4, q4), (24, 4), "N=3, w=4: closure");
+    assert_eq!(
+        quotient_signature(&states4, t4, q4, 4),
+        None,
+        "N=3, w=4: flat"
+    );
+}
