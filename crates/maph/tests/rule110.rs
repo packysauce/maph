@@ -886,6 +886,52 @@ fn the_n3_column_locks_at_21_and_flattens_at_16() {
         None,
         "N=3, w=16: flat"
     );
+    // The best non-trivial rotation matches 240 of 256 cells; in the census's left-shift
+    // convention that is the unit-speed wave (4,4) (= (8,8) = (12,12) mod 16), with one
+    // defect cell per generation and the defect walking 6,7,...,15,0,...,5 around the ring.
+    let matches =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, p: usize, d: usize, w: usize| {
+            (0..q)
+                .map(|g| {
+                    (0..w)
+                        .filter(|i| states[t0 + g][*i] == states[t0 + (g + p) % q][(i + d) % w])
+                        .count()
+                })
+                .sum::<usize>()
+        };
+    let mut best = 0usize;
+    let mut best_pairs = Vec::new();
+    for p in 1..q16 {
+        for d in 0..16 {
+            let count = matches(&states16, t16, q16, p, d, 16);
+            if count > best {
+                best = count;
+                best_pairs = vec![(p, d)];
+            } else if count == best {
+                best_pairs.push((p, d));
+            }
+        }
+    }
+    assert_eq!(best, 240, "N=3, w=16: best rotation matches 240 of 256");
+    assert_eq!(
+        best_pairs,
+        vec![(4, 4), (8, 8), (12, 12)],
+        "N=3, w=16: maximisers are the unit-speed wave"
+    );
+    for g in 0..q16 {
+        let defects: Vec<usize> = (0..16)
+            .filter(|&i| states16[t16 + g][i] != states16[t16 + (g + 4) % q16][(i + 4) % 16])
+            .collect();
+        assert_eq!(defects, vec![(6 + g) % 16], "N=3, w=16 generation {g}");
+    }
+
+    let (states8, t8, q8) = quotient_closure(3, 8, 10_000);
+    assert_eq!(quotient_signature(&states8, t8, q8, 8), Some((4, 4)));
+    assert_eq!(
+        matches(&states8, t8, q8, 4, 4, 8),
+        q8 * 8,
+        "N=3, w=8: the locked control matches all 64 cells"
+    );
 
     let (states4, t4, q4) = quotient_closure(3, 4, 200);
     assert_eq!((t4, q4), (24, 4), "N=3, w=4: closure");
