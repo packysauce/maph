@@ -1517,3 +1517,32 @@ Still missing in the bigger ring = the possibly-transcendental fork
 sharpens. Either way: the cheapest big experiment on the board, the
 lane exists, the data banked, the oracle byte-verified. QUEUED AS
 THE NEXT STRIKE SESSION.
+
+## The tapeworm's doubling + the architecture directive (2026-12-27, Patrick's two thoughts)
+
+**Thought 1 — the tapeworm's doubling, answered**: the automata are
+demo-scene compressed (4 numbers -> the state space = the
+self-hosting instruction set, the deltas as the bits at various
+points of the representation). The doubling operation the tapeworm
+expects = THE POWER-OF-2 RADIX CLIMB: q = 2, 4, 8 = 2^1, 2^2, 2^3;
+the state space = 2^(6q-3) bits, so at the radix-doubling rungs the
+state space = 2^(6*2^k - 3) — DOUBLE-EXPONENTIAL in the ladder's
+depth, far past the superpolynomial bar the Aaronson-Susskind
+theorem needs. The subtlety banked: q12 = the NON-doubling rung
+(1.5x) = the control experiment — if the tapeworm demands the
+doubling, the composite-radix rungs should show the strain (the
+structure fighting the composite radix). We are walking that strain
+now.
+
+**Thought 2 — the architecture directive, banked as standing law**:
+everything const generic / const fn, geometric algebra and
+Root<Elem<Q>> wherever possible — so the intra-zeta arithmetic (the
+character sums, the L-values, the explicit-formula machinery) becomes
+the medium classic algorithms run on, not a special case. Two notes:
+(a) the GA wing = genuinely new (the multivectors over the exact
+rings, the wedge products riding Root, the new number-layer module
+in the house pattern); (b) "intra-zeta" = the better name for what
+the FFFT always was (a character-sum machine) and what the tower
+zeta just named (the family). The consequence: every classic
+algorithm touching a ring = the candidate for the exact-zeta
+treatment.
