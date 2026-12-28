@@ -64,17 +64,22 @@ fn seed_layer(n: i64, w: usize) -> Layer {
     layer
 }
 
-fn reversible_cycle(n: i64, w: usize, cap: usize) -> usize {
+fn reversible_cycle_option(n: i64, w: usize, cap: usize) -> Option<usize> {
     let init_prev = vec![[0i64; 4]; w];
     let init_curr = seed_layer(n, w);
     let mut state = (init_prev.clone(), init_curr.clone());
     for q in 1..=cap {
         state = forward(n, &state.0, &state.1);
         if state.0 == init_prev && state.1 == init_curr {
-            return q;
+            return Some(q);
         }
     }
-    panic!("N={n}, w={w}: no closure within {cap} generations");
+    None
+}
+
+fn reversible_cycle(n: i64, w: usize, cap: usize) -> usize {
+    reversible_cycle_option(n, w, cap)
+        .unwrap_or_else(|| panic!("N={n}, w={w}: no closure within {cap} generations"))
 }
 
 /// `T` then `T^-1` is the identity (and the other order too) on 200 deterministic
@@ -158,4 +163,30 @@ fn the_reversible_census_has_no_transient_and_keeps_the_law() {
         }
     }
     assert_eq!(q, 665 * w / 2, "period = p * sigma / gcd(d, sigma)");
+}
+
+/// The reversible 2-adic tower at w=6 misses doubling at its first lift: x4 then x2 then x2
+/// (1920 -> 7680 -> 15360 -> 30720), every closure still t=0. At N=3, w=5 closes flat at
+/// q=28374 while w=6 stays open past 300,000 — the reversible side is mostly flat so far,
+/// with only the w=4 rigid cell measured.
+#[test]
+fn the_reversible_tower_pays_x4_then_doubles_and_n3_is_mostly_flat() {
+    assert_eq!(reversible_cycle(2, 6, 2000), 1920);
+    assert_eq!(reversible_cycle(4, 6, 8000), 7680);
+    assert_eq!(reversible_cycle(8, 6, 16_000), 15_360);
+    assert_eq!(reversible_cycle(16, 6, 32_000), 30_720);
+    assert_eq!(7680, 4 * 1920, "first 2-adic lift stretches x4");
+    assert_eq!(15_360, 2 * 7680, "then x2");
+    assert_eq!(30_720, 2 * 15_360, "then x2");
+
+    assert_eq!(
+        reversible_cycle_option(3, 5, 28_400),
+        Some(28_374),
+        "N=3, w=5 closes flat at q=28374"
+    );
+    assert_eq!(
+        reversible_cycle_option(3, 6, 300_000),
+        None,
+        "N=3, w=6 is open past 300,000"
+    );
 }
