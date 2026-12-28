@@ -7,8 +7,13 @@
 //!
 //! `cargo run --features bevy --bin bevy-nca -- --preset worms`
 //! `cargo run --features bevy --bin bevy-nca -- --preset fabric --screenshot out/nca.png`
+//! `cargo run --features bevy --bin bevy-nca -- --preset worms --under-the-hood`
+//! (`H` toggles the under-the-hood panel: raw f32 state readback, stats, hex, row slice)
 
 use std::borrow::Cow;
+use std::fmt::Write as _;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, mpsc};
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
@@ -83,6 +88,7 @@ fn choose(arguments: &[String]) -> Chosen {
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let chosen = choose(&arguments);
+    let under_the_hood = arguments.iter().any(|a| a == "--under-the-hood");
     let shot = arguments
         .iter()
         .position(|a| a == "--screenshot")
@@ -122,10 +128,12 @@ fn main() {
         restart: 0,
         name: chosen.name.clone(),
         kernel: chosen.nca.clone(),
+        under_the_hood,
     })
     .insert_resource(InitialCells(initial_cells))
+    .init_resource::<UnderHoodSeen>()
     .add_systems(Startup, setup)
-    .add_systems(Update, (keys, tick));
+    .add_systems(Update, (keys, tick, under_hood_view));
     if let Some(path) = shot {
         app.insert_resource(Shot { path, frames: 0 })
             .add_systems(Update, take_shot);
@@ -142,6 +150,7 @@ struct Config {
     restart: u64,
     name: String,
     kernel: MultiNca,
+    under_the_hood: bool,
 }
 
 #[derive(Resource, Clone, ExtractResource)]
@@ -153,6 +162,34 @@ struct Paused(bool);
 
 #[derive(Component)]
 struct Readout;
+
+#[derive(Component)]
+struct UnderHoodPanel;
+
+#[derive(Component)]
+struct UnderHoodText;
+
+#[derive(Resource, Default)]
+struct UnderHoodSeen(u64);
+
+/// The raw GPU state readback, shared from the render world to the UI.
+#[derive(Clone)]
+struct RawSnapshot {
+    version: u64,
+    step: u32,
+    name: String,
+    kernel: MultiNca,
+    cells: Vec<f32>,
+    source: &'static str,
+    hash: u64,
+}
+
+static RAW_SNAPSHOT: OnceLock<Mutex<Option<RawSnapshot>>> = OnceLock::new();
+static RAW_VERSION: AtomicU64 = AtomicU64::new(0);
+
+fn raw_snapshot() -> &'static Mutex<Option<RawSnapshot>> {
+    RAW_SNAPSHOT.get_or_init(|| Mutex::new(None))
+}
 
 #[derive(Resource)]
 struct Shot {
@@ -245,7 +282,7 @@ fn setup(
                 TextColor(Color::srgb(0.80, 0.85, 0.88)),
             ));
             panel.spawn((
-                Text::new("space    pause\nR        re-seed"),
+                Text::new("space    pause\nR        re-seed\nH        under the hood"),
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
                     font_size: FontSize::Px(13.0),
@@ -271,6 +308,34 @@ fn setup(
         TextColor(Color::srgb(0.62, 0.90, 0.92)),
         Readout,
     ));
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(480),
+                top: px(22),
+                width: px(522),
+                padding: UiRect::all(px(14)),
+                flex_direction: FlexDirection::Column,
+                display: Display::None,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.0, 0.008, 0.012, 0.94)),
+            UnderHoodPanel,
+        ))
+        .with_children(|panel| {
+            panel.spawn((
+                Text::new("waiting for GPU readback…"),
+                TextFont {
+                    font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
+                    font_size: FontSize::Px(11.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.78, 0.91, 0.86)),
+                UnderHoodText,
+            ));
+        });
 }
 
 fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config: ResMut<Config>) {
@@ -280,6 +345,9 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config:
     if keys.just_pressed(KeyCode::KeyR) {
         config.step = 0;
         config.restart += 1;
+    }
+    if keys.just_pressed(KeyCode::KeyH) {
+        config.under_the_hood = !config.under_the_hood;
     }
 }
 
@@ -296,6 +364,140 @@ fn tick(
         let state = if paused.0 { "paused" } else { "running" };
         text.0 = format!("step {} · {state} · gpu f32", config.step);
     }
+}
+
+fn under_hood_view(
+    config: Res<Config>,
+    mut seen: ResMut<UnderHoodSeen>,
+    mut panels: Query<&mut Node, With<UnderHoodPanel>>,
+    mut texts: Query<&mut Text, With<UnderHoodText>>,
+) {
+    let display = if config.under_the_hood {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    for mut node in &mut panels {
+        node.display = display;
+    }
+    if !config.under_the_hood {
+        return;
+    }
+    let guard = raw_snapshot().lock().expect("snapshot lock");
+    let Some(snapshot) = guard.as_ref() else {
+        for mut text in &mut texts {
+            if text.0 != "waiting for GPU readback…" {
+                text.0 = "waiting for GPU readback…".to_string();
+            }
+        }
+        return;
+    };
+    if seen.0 == snapshot.version {
+        return;
+    }
+    seen.0 = snapshot.version;
+    let rendered = format_snapshot(snapshot);
+    for mut text in &mut texts {
+        text.0 = rendered.clone();
+    }
+}
+
+fn format_snapshot(snapshot: &RawSnapshot) -> String {
+    let w = PIXELS as usize;
+    let cells = w * w;
+    let mut out = String::new();
+    let _ = writeln!(out, "UNDER THE HOOD · raw GPU state readback (f32 LE)");
+    let _ = writeln!(
+        out,
+        "{} · step {} · {}² torus · {} ch × {} cells = {} f32 ({:.2} MiB)",
+        snapshot.name,
+        snapshot.step,
+        w,
+        CHANNELS,
+        cells,
+        snapshot.cells.len(),
+        snapshot.cells.len() as f64 * 4.0 / 1_048_576.0
+    );
+    let k = &snapshot.kernel;
+    let _ = writeln!(
+        out,
+        "buffer {} · FNV-1a 0x{:016x} · radius {} (side {})",
+        snapshot.source, snapshot.hash, k.radius, k.side()
+    );
+    let acts: Vec<&str> = k.activations.iter().map(|a| a.name()).collect();
+    let _ = writeln!(
+        out,
+        "persistent {} · rgb {} · skip_frames {} · quantize {} · act [{}]",
+        k.persistent,
+        k.rgb,
+        k.skip_frames,
+        k.quantize,
+        acts.join(", ")
+    );
+    let _ = writeln!(out, "─ raw channel statistics over all {} cells ─", cells);
+    for ch in 0..CHANNELS {
+        let mut min = f32::INFINITY;
+        let mut max = f32::NEG_INFINITY;
+        let mut sum = 0.0f64;
+        let mut nonzero = 0usize;
+        let mut nonfinite = 0usize;
+        for i in 0..cells {
+            let v = snapshot.cells[i * CHANNELS + ch];
+            if !v.is_finite() {
+                nonfinite += 1;
+            }
+            min = min.min(v);
+            max = max.max(v);
+            sum += v as f64;
+            if v != 0.0 {
+                nonzero += 1;
+            }
+        }
+        let _ = writeln!(
+            out,
+            "ch{ch}  min {:+.7}  max {:+.7}  mean {:+.7}  nz {}/{}  nonfinite {}",
+            min,
+            max,
+            sum / cells as f64,
+            nonzero,
+            cells,
+            nonfinite
+        );
+    }
+    let cx = w / 2;
+    let cy = w / 2;
+    let cell = cy * w + cx;
+    let base = cell * CHANNELS;
+    let _ = writeln!(out, "─ center cell ({cx},{cy}) · index {cell} · byte offset {} ─", base * 4);
+    let mut raw_bytes = String::new();
+    for ch in 0..CHANNELS {
+        let v = snapshot.cells[base + ch];
+        let _ = writeln!(
+            out,
+            "  ch{ch}  {:+.9}  bits 0x{:08x}",
+            v,
+            v.to_bits()
+        );
+        for b in v.to_le_bytes() {
+            let _ = write!(raw_bytes, "{b:02x}");
+        }
+    }
+    let _ = writeln!(out, "  raw bytes [ch0..3 LE] {raw_bytes}");
+    let _ = writeln!(out, "─ raw row y={cy}, x={}..={} ─", cx - 2, cx + 1);
+    for ch in 0..CHANNELS {
+        let _ = write!(out, "  ch{ch}");
+        for dx in -2isize..=1 {
+            let x = (cx as isize + dx).rem_euclid(w as isize) as usize;
+            let v = snapshot.cells[(cy * w + x) * CHANNELS + ch];
+            let _ = write!(out, "  {v:+.6e}");
+        }
+        let _ = writeln!(out);
+    }
+    let _ = writeln!(
+        out,
+        "note: on-screen colours are clamp/abs → Rgba16Float → tonemap+bloom;\nthis panel is the state buffer read back, not the display."
+    );
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -324,6 +526,7 @@ impl Plugin for NcaComputePlugin {
         render_app
             .init_resource::<NcaFlip>()
             .init_resource::<NcaSeen>()
+            .init_resource::<UnderHoodRead>()
             .add_systems(
                 Render,
                 init_pipeline.run_if(not(resource_exists::<NcaPipeline>)),
@@ -333,7 +536,8 @@ impl Plugin for NcaComputePlugin {
                 Render,
                 prepare_bind_groups.in_set(RenderSystems::PrepareBindGroups),
             )
-            .add_systems(RenderGraph, dispatch.before(camera_driver));
+            .add_systems(RenderGraph, dispatch.before(camera_driver))
+            .add_systems(Render, readback_state.in_set(RenderSystems::Cleanup));
     }
 }
 
@@ -347,6 +551,13 @@ struct NcaPipeline {
 struct NcaBuffers {
     a: Buffer,
     b: Buffer,
+    staging: Buffer,
+}
+
+#[derive(Resource, Default)]
+struct UnderHoodRead {
+    tick: u32,
+    was_on: bool,
 }
 
 #[derive(Resource)]
@@ -404,13 +615,19 @@ fn init_pipeline(
         device.create_buffer(&BufferDescriptor {
             label: Some(label),
             size: bytes,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         })
     };
     commands.insert_resource(NcaBuffers {
         a: buffer("nca.a"),
         b: buffer("nca.b"),
+        staging: device.create_buffer(&BufferDescriptor {
+            label: Some("nca.readback"),
+            size: bytes,
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }),
     });
 }
 
@@ -500,6 +717,90 @@ fn dispatch(
         pass.dispatch_workgroups(side, side, 1);
         flip.0 = !flip.0;
     }
+}
+
+fn readback_state(
+    config: Option<Res<Config>>,
+    buffers: Option<Res<NcaBuffers>>,
+    flip: Option<Res<NcaFlip>>,
+    mut read: ResMut<UnderHoodRead>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+) {
+    let (Some(config), Some(buffers), Some(flip)) = (config, buffers, flip) else {
+        return;
+    };
+    if !config.under_the_hood {
+        read.was_on = false;
+        return;
+    }
+    if read.was_on && read.tick % 20 != 0 {
+        read.tick += 1;
+        return;
+    }
+    read.was_on = true;
+    read.tick = 1;
+
+    let bytes = (PIXELS as usize * PIXELS as usize * CHANNELS * core::mem::size_of::<f32>()) as u64;
+    let (latest, source) = if flip.0 {
+        (&buffers.b, "B")
+    } else {
+        (&buffers.a, "A")
+    };
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_buffer_to_buffer(latest, 0, &buffers.staging, 0, bytes);
+    queue.submit(Some(encoder.finish()));
+
+    let slice = buffers.staging.slice(..);
+    let (tx, rx) = mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = tx.send(result);
+    });
+    if let Err(error) = device.poll(wgpu::PollType::wait_indefinitely()) {
+        eprintln!("under-the-hood poll failed: {error:?}");
+        return;
+    }
+    match rx.recv() {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
+            eprintln!("under-the-hood map failed: {error:?}");
+            return;
+        }
+        Err(error) => {
+            eprintln!("under-the-hood channel failed: {error}");
+            return;
+        }
+    }
+    let mapped = match slice.get_mapped_range() {
+        Ok(mapped) => mapped,
+        Err(error) => {
+            eprintln!("under-the-hood range failed: {error:?}");
+            return;
+        }
+    };
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in mapped.iter() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x1000_0000_01b3);
+    }
+    let cells: Vec<f32> = mapped
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+    drop(mapped);
+    buffers.staging.unmap();
+
+    let version = RAW_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
+    let snapshot = RawSnapshot {
+        version,
+        step: config.step,
+        name: config.name.clone(),
+        kernel: config.kernel.clone(),
+        cells,
+        source,
+        hash,
+    };
+    *raw_snapshot().lock().expect("snapshot lock") = Some(snapshot);
 }
 
 fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {

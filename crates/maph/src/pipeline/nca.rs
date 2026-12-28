@@ -117,6 +117,22 @@ pub enum Activation {
 }
 
 impl Activation {
+    /// A short name, for under-the-hood displays.
+    pub fn name(self) -> &'static str {
+        match self {
+            Activation::Identity => "identity",
+            Activation::Sin => "sin",
+            Activation::Square => "square",
+            Activation::Abs => "abs",
+            Activation::AbsScaled(_) => "abs-scaled",
+            Activation::Tanh => "tanh",
+            Activation::InverseGaussianExp2(_) => "inv-gaussian-exp2",
+            Activation::InverseGaussianQuadratic(_) => "inv-gaussian-quad",
+            Activation::GaussianShifted(_) => "gaussian-shifted",
+            Activation::Indicator(_) => "indicator",
+        }
+    }
+
     /// Evaluate the activation.
     pub fn apply(self, x: f32) -> f32 {
         match self {
