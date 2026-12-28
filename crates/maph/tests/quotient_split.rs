@@ -97,3 +97,78 @@ fn n137_totally_splits_and_projects_to_four_rule110s() {
         }
     }
 }
+
+fn field_closure(n: i64, w: usize, seed: i64, cap: usize) -> (usize, usize) {
+    let mut row = vec![0i64; w];
+    row[w / 2] = seed.rem_euclid(n);
+    let mut seen = std::collections::HashMap::new();
+    for g in 0..cap {
+        if let Some(&t) = seen.get(&row) {
+            return (t, g - t);
+        }
+        seen.insert(row.clone(), g);
+        row = (0..w)
+            .map(|i| rule_field(n, row[(i + w - 1) % w], row[i], row[(i + 1) % w]))
+            .collect();
+    }
+    panic!("F_{n}, w={w}, seed={seed}: no closure within {cap}");
+}
+
+fn ring_closure(n: i64, w: usize, cap: usize) -> (usize, usize) {
+    let mut row = vec![[0i64; 4]; w];
+    row[w / 2] = [0, 1, 0, 0];
+    let mut seen = std::collections::HashMap::new();
+    for g in 0..cap {
+        if let Some(&t) = seen.get(&row) {
+            return (t, g - t);
+        }
+        seen.insert(row.clone(), g);
+        row = (0..w)
+            .map(|i| rule_ring(n, row[(i + w - 1) % w], row[i], row[(i + 1) % w]))
+            .collect();
+    }
+    panic!("Z[zeta_8]/({n}), w={w}: no closure within {cap}");
+}
+
+/// The smallest total-split modulus: N=17 with roots [2, 8, 9, 15] of x^4+1, width 4.
+/// The four F_17 lanes close at (t,q) = (9,1), (138,1), (51,2), (24,1); the four-way CRT
+/// law holds on the ring: t = max = 138, q = lcm = 2.
+///
+/// Doc sentence for the family: the primes ≡ 1 (mod 8) below 300 are 17, 41, 73, 89, 97,
+/// 113, 137, 193, ...; the first seven are all 2^a + 3^(2k) (8+9, 32+9, 64+9, 8+81, 16+81,
+/// 32+81, 128+9), the streak breaking at 193.
+#[test]
+fn n17_is_the_smallest_total_split_modulus_and_obeys_four_way_crt() {
+    let n = 17i64;
+    let roots: Vec<i64> = (0..n).filter(|r| (r.pow(4) + 1) % n == 0).collect();
+    assert_eq!(roots, vec![2, 8, 9, 15], "roots of x^4+1 mod 17");
+
+    let width = 4usize;
+    let lanes: Vec<(usize, usize)> = roots
+        .iter()
+        .map(|&root| field_closure(n, width, root, 1000))
+        .collect();
+    assert_eq!(
+        lanes,
+        vec![(9, 1), (138, 1), (51, 2), (24, 1)],
+        "the four F_17 lane closures"
+    );
+    let max_transient = lanes.iter().map(|&(t, _)| t).max().unwrap();
+    let lcm = lanes
+        .iter()
+        .map(|&(_, q)| q)
+        .fold(1usize, |acc, q| acc / gcd(acc, q) * q);
+    assert_eq!((max_transient, lcm), (138, 2));
+
+    let (t, q) = ring_closure(n, width, 1000);
+    assert_eq!((t, q), (max_transient, lcm), "four-way CRT law");
+}
+
+fn gcd(mut a: usize, mut b: usize) -> usize {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
