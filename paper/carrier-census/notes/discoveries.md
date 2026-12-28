@@ -845,3 +845,33 @@ ladder (2, 2, 4, 4, 7, 7, 11, 11, 11, 11, 17 at the prime pulses)
 with the birth law as the formula — the prime-pulse accumulation is
 the sequence's distinguishing feature against the partition
 near-misses.
+
+## The conjugate death law — Patrick's conjecture, tested (2026-12-27)
+
+"Ours would have gone to twelve but for the death law that does a
+-1 there." The alignment against A064410 (the mex-partition
+sequence, the OEIS near-miss):
+
+- **Verified at the bite point**: A064410 = 12 at q9 where ours = 11
+  — the +1 gap opens exactly where the prime-gate silence begins.
+  The ladder is IDENTICAL through q8 (the increments [0,3,0,4] at
+  q4-q8 match term for term).
+- **The death law's identity, found**: the divergence after q9 is
+  not a running -1 — A064410's increments [1,5,2,8] vs ours
+  [0,0,0,6] are the un-collapsed vs the collapsed counts. The
+  mechanism: **f(p) = (p+1)/2 is EXACTLY the antipodal pair count of
+  the (p+1)-ring** (verified 2/3/4/6 at p = 3/5/7/11, including the
+  self-antipode at the half-turn). The conjugate death law is
+  ALREADY BANKED in the census's own words: "the circle's antipodes
+  collapse" — the ring's antipodes are one class, not two. The
+  birth law counts pairs; the death law is the collapse that makes
+  it pairs.
+- **The honest arithmetic**: A064410's q9-q12 increments sum 16,
+  ours 6 — the collapse redistributes but not by a clean factor;
+  the exact redistribution rule is open. What is exact: the
+  mechanism (the pair count) and the bite point (q9).
+- **The mex connection sharpened**: A064410 = A000041 - 2 A001522
+  (the partitions minus the mex-family) — our neighborhood in the
+  encyclopedia is the mex/partition accumulation; the birth law's
+  distinguishing feature against all of them is the antipode
+  collapse priced into the pair count.
