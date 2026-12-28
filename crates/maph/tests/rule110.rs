@@ -485,3 +485,98 @@ fn the_law_meets_the_quotient_ring() {
         }
     }
 }
+
+/// CRT for coprime moduli: the rule is a polynomial with integer coefficients, so the dynamics
+/// over `Z[zeta_8]/(ab)` is the componentwise product over `Z[zeta_8]/(a) x Z[zeta_8]/(b)`.
+/// Transient = max of the components, period = lcm, and rigidity requires a common rotation
+/// period with matching displacement — otherwise even two rigid components compose flat.
+#[test]
+fn the_quotient_census_obeys_crt_for_coprime_moduli() {
+    let mul = |n: i64, a: [i64; 4], b: [i64; 4]| -> [i64; 4] {
+        [
+            a[0] * b[0] - (a[1] * b[3] + a[2] * b[2] + a[3] * b[1]),
+            a[0] * b[1] + a[1] * b[0] - (a[2] * b[3] + a[3] * b[2]),
+            a[0] * b[2] + a[1] * b[1] + a[2] * b[0] - a[3] * b[3],
+            a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    let rule = |n: i64, l: [i64; 4], c: [i64; 4], r: [i64; 4]| -> [i64; 4] {
+        let cr = mul(n, c, r);
+        let lcr = mul(n, mul(n, l, c), r);
+        [
+            c[0] + r[0] - cr[0] - lcr[0],
+            c[1] + r[1] - cr[1] - lcr[1],
+            c[2] + r[2] - cr[2] - lcr[2],
+            c[3] + r[3] - cr[3] - lcr[3],
+        ]
+        .map(|v| v.rem_euclid(n))
+    };
+    let closure = |n: i64, w: usize, cap: usize| -> (Vec<Vec<[i64; 4]>>, usize, usize) {
+        let mut row = vec![[0i64, 0, 0, 0]; w];
+        row[w / 2] = [0, 1, 0, 0];
+        let mut states = Vec::new();
+        let mut seen = std::collections::HashMap::new();
+        for generation in 0..cap {
+            if let Some(&earlier) = seen.get(&row) {
+                return (states, earlier, generation - earlier);
+            }
+            seen.insert(row.clone(), generation);
+            states.push(row.clone());
+            let mut next = vec![[0i64, 0, 0, 0]; w];
+            for cell in 0..w {
+                next[cell] = rule(n, row[(cell + w - 1) % w], row[cell], row[(cell + 1) % w]);
+            }
+            row = next;
+        }
+        panic!("N={n}, w={w}: no closure inside {cap} generations");
+    };
+    // The minimal rotation carrying every cycle state; None is the flat case.
+    let signature =
+        |states: &Vec<Vec<[i64; 4]>>, t0: usize, q: usize, w: usize| -> Option<(usize, usize)> {
+            for p in 1..q {
+                for d in 0..w {
+                    if (0..q).all(|g| {
+                        (0..w).all(|i| states[t0 + ((g + p) % q)][i] == states[t0 + g][(i + d) % w])
+                    }) {
+                        return Some((p, d));
+                    }
+                }
+            }
+            None
+        };
+    let gcd = |mut a: usize, mut b: usize| {
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        a
+    };
+
+    // Certified component rows: (N, w, transient, period, rigid signature).
+    let component = |n: i64, w: usize| {
+        let (states, t0, q) = closure(n, w, 4000);
+        let signature = signature(&states, t0, q, w);
+        (t0, q, signature)
+    };
+    for &(a, b, w, flat, expected_sig) in &[
+        (2i64, 3i64, 5usize, true, None),
+        (2, 5, 5, true, None),
+        (3, 5, 6, false, Some((4usize, 2usize))),
+    ] {
+        let (ta, pa, _) = component(a, w);
+        let (tb, pb, _) = component(b, w);
+        let (states, tab, pab) = closure(a * b, w, 4000);
+        assert_eq!(tab, ta.max(tb), "N={}, w={w}: transient = max", a * b);
+        assert_eq!(
+            pab,
+            pa / gcd(pa, pb) * pb,
+            "N={}, w={w}: period = lcm",
+            a * b
+        );
+        let sab = signature(&states, tab, pab, w);
+        assert_eq!(sab.is_none(), flat, "N={}, w={w}: flatness", a * b);
+        assert_eq!(sab, expected_sig, "N={}, w={w}: signature", a * b);
+    }
+}
