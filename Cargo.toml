@@ -5,6 +5,7 @@ members = [
     "crates/maph",
     "crates/maph-args",
     "crates/maph-macros",
+    "crates/maph-view",
     "crates/maph-mcp",
     "crates/maph-tactic",
     "crates/maph-view",
