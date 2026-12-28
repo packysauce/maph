@@ -1546,3 +1546,29 @@ the FFFT always was (a character-sum machine) and what the tower
 zeta just named (the family). The consequence: every classic
 algorithm touching a ring = the candidate for the exact-zeta
 treatment.
+
+## The Root-lane archaeology (2026-12-27, executing the strikes)
+
+The number layer's honest mapping:
+
+- **RootOfUnity<N, K>** (circle/symbol.rs): the ANGLE type — the
+  const-fn arithmetic on turn-fractions (multiply: (k*m + j*n)/(n*m)
+  reduced; power: the angle multiplies, the whole turns vanish;
+  reflect). Exact, type-level, const-callable. The phase lane.
+- **The phasor lane**: the value arithmetic for the 4th roots (Z[i] —
+  the gauss3 example's medium).
+- **THE HONEST GAP**: the Z[zeta_12] ELEMENT arithmetic — the value
+  layer for the 12th roots — does not exist. The rung12.rs doc says
+  "certify every strike over Q(zeta_12)" while the code imports Frac
+  and runs the rationals: the 0/48 scar = the fraction lane wearing a
+  cyclotomic label. The doc-vs-code gap = CONFIRMED IN THE FILE.
+- **The design for the gap**: zeta_12's field = Q(i, sqrt(-3)) — the
+  compositum of the 4th and the 3rd roots; Z[zeta_12] = the quadratic
+  extension over Z[i]. The honest implementation: the two-level
+  value layer — the phasor (Z[i]) plus one quadratic step (the
+  sqrt(-3) coefficients over the Z[i]) — the const-generic shape, the
+  house pattern, the exactness contract intact.
+- The strikes re-instantiated in that layer against the certified
+  data = the fork test (the ring extension vs the possibly-
+  transcendental 88%), now with the honest arithmetic the doc always
+  claimed.

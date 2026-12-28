@@ -99,6 +99,211 @@ pub trait ScreenAdjDelegate: Send + Sync {
     ) -> Result<Vec<(u32, u32)>, String>;
 }
 
+/// The cut loop's adjacency regime.
+///
+/// - [`AdjacencyMode::Brute`] — the historical path: every cut brute-enumerates
+///   the whole `|pos| x |neg|` candidate-pair space through the certified
+///   union-popcount filter and the `zero_bit32` witness scan. Byte-identical
+///   to the pre-list-DD core; the default everywhere.
+/// - [`AdjacencyMode::Maintained`] — the cdd/Fukuda incremental adjacency
+///   lists (Fukuda & Prodon, *The double description method revisited*, 1996,
+///   §4): the FIRST cut computes the full pairwise adjacency by the brute
+///   screen once (the bootstrap), and every later cut MAINTAINS the lists
+///   across the pool churn by the crossing rules instead of re-screening.
+///   The pos-neg candidates the lists nominate are still exact-verified by
+///   the same coplanarity test before they synthesize, so a false-positive
+///   list edge can never reach the pool; a false-negative list edge would
+///   corrupt the walk — which is what the parity instrument and the byte
+///   gates certify against.
+/// - [`AdjacencyMode::Parity`] — [`AdjacencyMode::Maintained`] PLUS the
+///   instrument: every cut also runs the full O(n^2) brute adjacency screen
+///   and asserts the maintained graph EQUALS it as sets — the self-parity
+///   gate. Small scenarios only (the oracle is O(n^2) per cut).
+///
+/// Composition with the GPU bridge: the delegate serves the brute screen,
+/// and the maintained lists REPLACE the brute screen — so in
+/// [`AdjacencyMode::Maintained`] / [`AdjacencyMode::Parity`] the delegate's
+/// screen is bypassed and the extraction runs CPU-side off the lists. The
+/// delegate stays fully live in [`AdjacencyMode::Brute`]; the trait is
+/// unchanged (maph-gpu is untouched).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdjacencyMode {
+    /// The rayon/delegate brute screen — the historical path, byte-identical.
+    Brute,
+    /// The cdd/Fukuda maintained lists, exact-verified at consumption.
+    Maintained,
+    /// [`AdjacencyMode::Maintained`] plus the per-cut full-brute parity assert.
+    Parity,
+}
+
+/// The pair-space counters of one DD run — the honest numbers that size the
+/// screen-to-lists claim. `brute_pair_touches` sums `|pos| * |neg|` over the
+/// cuts: what the brute regime touches, and what the maintained regime WOULD
+/// have touched. `list_pair_touches` sums the pos-neg candidates the
+/// maintained lists nominate (each exact-verified). Their ratio is the
+/// measured reduction; `hits` is the screen-to-hit denominator.
+#[derive(Debug, Clone, Default)]
+pub struct DdStats {
+    /// Sum over cuts of `|pos| * |neg|` — the brute screen's pair space.
+    pub brute_pair_touches: u128,
+    /// Sum over cuts of the pos-neg candidates the lists nominated.
+    pub list_pair_touches: u128,
+    /// Sum over cuts of the exact-verified adjacent pos-neg pairs (the hits).
+    pub hits: u128,
+    /// List-nominated candidates the exact test rejected (graph-drift
+    /// evidence; expected 0 while the lists stay certified).
+    pub candidate_rejects: u64,
+    /// Rule 1's grown-filter boundary re-verifications (see the update block).
+    pub boundary_checks: u64,
+    /// The rule-update adjacency probes (list scans across the churn).
+    pub update_probes: u128,
+    /// The largest maintained-graph edge count seen (undirected, doubled).
+    pub graph_edge_max: u64,
+}
+
+/// The certified adjacency test for one candidate pair, factored verbatim
+/// from the brute screen's inner body so the brute path, the bootstrap, the
+/// maintained regime's exact verification, and the parity instrument all run
+/// the SAME predicate: `popcount(supp(p) | supp(n)) <= max_u` AND no third
+/// current ray's support is contained in the union (the `zero_bit32` witness
+/// scan). `z_bits` is the caller's scratch (reused across calls).
+#[inline]
+fn pair_adjacent<const W: usize>(
+    pm: &Pow2Mask<W>,
+    nm: &Pow2Mask<W>,
+    rp: usize,
+    rn: usize,
+    has_holo: bool,
+    max_u: usize,
+    pop_end: &[usize],
+    zero_bit32: &[u32],
+    rw_stride: usize,
+    n_real_words: usize,
+    last_word_mask: u64,
+    z_bits: &mut Vec<usize>,
+) -> bool
+where
+    Words<W>: Pow2,
+{
+    let u = pm.union(nm);
+    let u_pop = u.popcount_real(has_holo) as usize;
+    if u_pop > max_u {
+        return false;
+    }
+    let lim = pop_end[u_pop];
+    if lim == 0 {
+        return true;
+    }
+    z_bits.clear();
+    // Check hologram zero-bits first (each kills witnesses across multiple coordinates!)
+    if has_holo {
+        let mut inv = !u.w[W - 1];
+        let base = (W - 1) * 64;
+        while inv != 0 {
+            z_bits.push(base + inv.trailing_zeros() as usize);
+            inv &= inv - 1;
+        }
+    }
+    for wi in 0..n_real_words {
+        let mut inv = !u.w[wi];
+        if wi + 1 == n_real_words {
+            inv &= last_word_mask;
+        }
+        let base = wi * 64;
+        while inv != 0 {
+            z_bits.push(base + inv.trailing_zeros() as usize);
+            inv &= inv - 1;
+        }
+    }
+
+    let wp = rp >> 5;
+    let bp = 1u32 << (rp & 31);
+    let wn = rn >> 5;
+    let bn = 1u32 << (rn & 31);
+    let n_rw = lim.div_ceil(32);
+    let last_bits = lim & 31;
+    let last_mask = if last_bits == 0 {
+        u32::MAX
+    } else {
+        (1u32 << last_bits) - 1
+    };
+
+    for w in 0..n_rw {
+        let mut cand = if w + 1 == n_rw { last_mask } else { u32::MAX };
+        if w == wp {
+            cand &= !bp;
+        }
+        if w == wn {
+            cand &= !bn;
+        }
+        for &zb in z_bits.iter() {
+            cand &= zero_bit32[zb * rw_stride + w];
+            if cand == 0 {
+                break;
+            }
+        }
+        if cand != 0 {
+            return false;
+        }
+    }
+    true
+}
+
+/// The full O(n^2) adjacency screen over the current pool: the brute
+/// bootstrap at the first cut and the parity instrument's oracle. Returns the
+/// symmetric adjacency lists in pool-index space, each ascending.
+fn brute_full_adjacency<const W: usize>(
+    masks: &[Pow2Mask<W>],
+    n_rays: usize,
+    has_holo: bool,
+    max_u: usize,
+    pop_end: &[usize],
+    zero_bit32: &[u32],
+    rw_stride: usize,
+    n_real_words: usize,
+    last_word_mask: u64,
+) -> Vec<Vec<u32>>
+where
+    Words<W>: Pow2,
+{
+    let pairs: Vec<(u32, u32)> = (0..n_rays)
+        .into_par_iter()
+        .flat_map_iter(|i| {
+            let pm = masks[i];
+            let mut local = Vec::new();
+            let mut z_bits: Vec<usize> = Vec::with_capacity(W * 64);
+            for j in (i + 1)..n_rays {
+                if pair_adjacent(
+                    &pm,
+                    &masks[j],
+                    i,
+                    j,
+                    has_holo,
+                    max_u,
+                    pop_end,
+                    zero_bit32,
+                    rw_stride,
+                    n_real_words,
+                    last_word_mask,
+                    &mut z_bits,
+                ) {
+                    local.push((i as u32, j as u32));
+                }
+            }
+            local
+        })
+        .collect();
+    let mut adj = vec![Vec::new(); n_rays];
+    for (a, b) in pairs {
+        adj[a as usize].push(b);
+        adj[b as usize].push(a);
+    }
+    for lst in &mut adj {
+        lst.sort_unstable();
+    }
+    adj
+}
+
 /// Result of an exact Gale-Dual Double Description run.
 #[derive(Debug, Clone)]
 pub struct GaleResult {
