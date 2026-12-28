@@ -1495,3 +1495,25 @@ the honest NO, with the flip:
   "ints to algebraic ints" answer (no floats required). Still
   missing = the 88% promotes to possibly-transcendental territory —
   the most interesting result of the year either way.
+
+## The Root lane revelation (2026-12-27, Patrick's correction)
+
+"we have infinitely sized rings via Root<Elem<Q>>" — CONFIRMED, and
+my prescription to build the Z[zeta_12] lane was stale on arrival:
+the number layer's algebraic machinery exists (Root<Q>, Chi<Q>,
+Root<Q, CEIL>, the divisibility structure documented in index.rs's
+own words: "Root<4> sits inside Root<8> because 4 divides 8, a
+subfield and not a summand").
+
+**THE REVELATION — the grep's empty result**: the search lanes
+(theorems.rs, gale_dd.rs, the strike code) have ZERO Root usage. The
+0/48 exact-strike scar was a FRACTION-LANE scar — the algebraic
+lane was NEVER TRIED for the J-block. The fork test (the ring
+extension vs the possibly-transcendental 88%) is not "buildable" —
+it is READY: the J-block strikes re-instantiated in Root<Elem<Q>>
+against the certified data. Hitting = the 0/48 re-scoped as the
+Q-lane's 0/48 and the 88% starts yielding to the algebraic lane.
+Still missing in the bigger ring = the possibly-transcendental fork
+sharpens. Either way: the cheapest big experiment on the board, the
+lane exists, the data banked, the oracle byte-verified. QUEUED AS
+THE NEXT STRIKE SESSION.
