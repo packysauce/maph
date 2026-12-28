@@ -1718,3 +1718,27 @@ The four-layer honest answer:
    pairwise = the best known discovery procedure for structure we
    cannot yet generate. The x-ray machine versus the blueprint: we
    have the blueprint for the room, not for the walls.
+
+## Do the sweep's torii create the facets? (2026-12-28, Patrick's)
+
+Yes-with-precision:
+
+1. **The circles are the facets' continuous ancestors**: the descending
+   plane traces the functional's zero-locus on the torus; the facet's
+   mask = the combinatorial shadow (the vertex-discretized circles).
+   The certified ring structure (the Pythagorean radii, the mode
+   rings) = the torus's own circles — the masks are unions of
+   ring-segments at the lattice points. One object, two resolutions.
+2. **One orientation at a time**: the sweep's plane = one functional's
+   altitude family (the circles resize and re-thread but stay one
+   wall's anatomy); the census = the OTHER orientations (which planes
+   produce closed walls). The torii create a facet's anatomy; the
+   census = the atlas of which anatomies exist.
+3. **The generation question answered geometrically**: the walls'
+   geometry lives in the torus's circle structure, which the
+   certified ring arithmetic generates; the screens discover which
+   intersections CLOSE into walls. The theory connecting them — the
+   ring arithmetic predicting which circles close — = the same
+   generation theory the resurrection strikes grope toward. The
+   torii show the walls are there; the screens find them; the theory
+   would predict them.
