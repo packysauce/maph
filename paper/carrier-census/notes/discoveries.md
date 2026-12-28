@@ -1107,3 +1107,32 @@ explosion zone that killed the CPU walk's grind dispatched to Metal —
 the walk cruised past it; step 424/507 at 54.5s. The checkpoint:
 cert/bell_2212_17classes.masks. The oracle's P1-P6 checks fire on
 landing.
+
+## The Metal spy receipt (2026-12-27, during the q12 GPU walk)
+
+The xctrace Metal System Trace attached to the LIVE q12 walk
+(12s window, 252MB; the first 45s attempt = 5GB — the dispatch
+density ~4000/second at full clip):
+
+- **The device: M4 Max.**
+- **46,882 command-buffer submissions in the window** — the regime
+  switch engages EARLIER than the giant cuts: at ~40K-ray pools the
+  pair space already crosses the 10^8 threshold, so the screen's
+  windowed dispatches (32M pairs per dispatch, 30-80 per cut) fire
+  across hundreds of engaged cuts.
+- **The encode overhead ~12-30 microseconds per encoder** — ~5% of
+  the window; the batching amortizes it into noise against the
+  17-56s GPU cut times.
+- **The CPU% dropped 133% -> 11.9% when the giant region began** —
+  the smoking gun: the work moved to Metal. The per-cut gpu=X lines
+  in the walk log = the free profiler (the in-process telemetry the
+  bridge emits); the xctrace adds the buffer-traffic view for the
+  next tuning round (the window sizes, the threshold retune).
+- The trace's exit(0) toc field = the capture's end status, NOT the
+  process (the false alarm resolved by ps: the walk alive at step
+  403, the 843M-pair cut resolved in 20.5s on the GPU).
+- The honest ETA correction: the laddered DD = multiple sequential
+  passes, each resetting the step clock; the global progress = the
+  pass-start count (3 so far), not any single pass's clock. The
+  single-hour scale accepted by Patrick; the completion notification
+  brings the checkpoint and the P1-P6 oracle checks.
