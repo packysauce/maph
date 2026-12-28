@@ -26,7 +26,18 @@ fn walk(
     mode: AdjacencyMode,
     stats: Option<&mut DdStats>,
 ) -> WalkReport {
-    walk_classes_with_mode(sa, oa, sb, ob, 100_000, HoloPolicy::Auto, None, mode, stats).unwrap()
+    walk_classes_with_mode(
+        sa,
+        oa,
+        sb,
+        ob,
+        10_000_000,
+        HoloPolicy::Auto,
+        None,
+        mode,
+        stats,
+    )
+    .unwrap()
 }
 
 fn checkpoint_bytes(report: &WalkReport, path: &std::path::Path) -> Vec<u8> {
@@ -122,9 +133,13 @@ fn list_maint_q8_byte_gate_and_measurement() {
     let banked_bytes = fs::read(banked).unwrap();
 
     let mut sb = DdStats::default();
+    let t_b = std::time::Instant::now();
     let brute = walk(2, 2, 2, 8, AdjacencyMode::Brute, Some(&mut sb));
+    let sb_elapsed = t_b.elapsed().as_secs_f64();
     let mut sl = DdStats::default();
+    let t_l = std::time::Instant::now();
     let list = walk(2, 2, 2, 8, AdjacencyMode::Maintained, Some(&mut sl));
+    let sl_elapsed = t_l.elapsed().as_secs_f64();
 
     let dir = std::env::temp_dir();
     let a = dir.join("maph_listdd_q8_brute.ckpt");
@@ -142,7 +157,16 @@ fn list_maint_q8_byte_gate_and_measurement() {
     assert_eq!(sl.candidate_rejects, 0);
 
     let brute_ratio = sb.brute_pair_touches as f64 / sb.hits.max(1) as f64;
-    let list_ratio = sl.brute_pair_touches as f64 / sl.list_pair_touches.max(1) as f64;
+    let list_total = sl.list_pair_touches
+        + sl.rule1_pairs as u128
+        + sl.rule2_pairs as u128
+        + sl.rule3_pairs as u128;
+    // the honest per-route reduction: the list route's cuts' brute-equivalent
+    // pair space (total minus the fallback cuts') against the list route's
+    // actual pair evaluations on those same cuts
+    let list_route_brute = sl.brute_pair_touches - sl.fallback_brute_touches;
+    let list_route_ratio = list_route_brute as f64 / list_total.max(1) as f64;
+    let fallback_share = sl.fallback_brute_touches as f64 / sl.brute_pair_touches.max(1) as f64;
     println!(
         "q8 gates green: {} bytes identical to brute AND banked bell_2228",
         bb.len()
@@ -152,17 +176,26 @@ fn list_maint_q8_byte_gate_and_measurement() {
         sb.brute_pair_touches, sb.hits, brute_ratio
     );
     println!(
-        "q8 lists: pair_touches={} hits={} screen-to-hit={}x reduction={}x (rejects={} rule1={} rule2={} rule3={} update_probes={} graph_edge_max={})",
-        sl.brute_pair_touches,
+        "q8 lists: list-route cuts' brute-equivalent={} list-spend={} -> {}x on the cuts where the lists ran; fallback cuts carried {} ({}% of the total pair space, the honest wall's share)",
+        list_route_brute,
+        list_total,
+        list_route_ratio,
+        sl.fallback_brute_touches,
+        fallback_share * 100.0
+    );
+    println!(
+        "q8 lists detail: cands={} rule1={} rule2={} rule3={} rejects={} update_probes={} graph_edge_max={}",
         sl.list_pair_touches,
-        list_ratio,
-        sb.brute_pair_touches as f64 / sl.list_pair_touches.max(1) as f64,
-        sl.candidate_rejects,
         sl.rule1_pairs,
         sl.rule2_pairs,
         sl.rule3_pairs,
+        sl.candidate_rejects,
         sl.update_probes,
         sl.graph_edge_max
+    );
+    println!(
+        "q8 timing: brute walk {:.1}s, maintained walk {:.1}s",
+        sb_elapsed, sl_elapsed
     );
     assert_eq!(brute.classes, list.classes);
 }

@@ -146,6 +146,9 @@ pub enum AdjacencyMode {
 pub struct DdStats {
     /// Sum over cuts of `|pos| * |neg|` — the brute screen's pair space.
     pub brute_pair_touches: u128,
+    /// Of those, the pair space spent on regime-switch fallback cuts (the
+    /// brute screen running because the exactified lists would cost more).
+    pub fallback_brute_touches: u128,
     /// Sum over cuts of the pos-neg candidates the lists nominated.
     pub list_pair_touches: u128,
     /// Sum over cuts of the exact-verified adjacent pos-neg pairs (the hits).
@@ -702,22 +705,41 @@ where
         // update block). At degenerate giant cuts that price exceeds the
         // brute screen it would spare, so the cut falls back to the brute
         // screen and the graph goes stale (re-bootstrapped at a later cut
-        // only when THAT also breaks even). Pure break-even rule: the list
-        // route runs iff its estimated pair evaluations are at most the
-        // brute screen's |pos| x |neg|. Parity mode always lists (the
+        // only when THAT also breaks even). The bootstrap itself is the
+        // first cut's unconditional investment: its O(n^2) is bounded by
+        // the walk guardrail (<= 256 vertices), and its payee is the walk's
+        // future, not cut 1's pair space. Parity mode always lists (the
         // instrument certifies the graph at every cut).
         let brute_pairs = (pos.len() as u128) * (neg.len() as u128);
         let use_lists = if !list_mode {
             false
         } else if mode == AdjacencyMode::Parity {
             true
-        } else {
+        } else if graph_ready {
+            // STEADY STATE: the cut's exactification (rule 1's |Z|^2 plus
+            // rule 2's hits x |Z|, estimated on the previous cut's hits)
+            // against the brute screen it would spare — pure break-even.
             let zc = zeros.len() as u128;
-            let mut exact_est = zc * zc / 2 + zc * hits_prev + hits_prev * hits_prev / 2;
-            if !graph_ready {
-                exact_est += (n_rays as u128 * n_rays as u128) / 2;
-            }
-            exact_est <= brute_pairs
+            zc * zc / 2 + zc * hits_prev + hits_prev * hits_prev / 2 <= brute_pairs
+        } else if step == 0 {
+            // THE BOOTSTRAP INVESTMENT: the first cut builds the full
+            // pairwise graph unconditionally — the O(n^2) is bounded by the
+            // walk guardrail (<= 256 vertices => <= 32k pairs here) and its
+            // payee is the whole walk's future, not this cut's pair space
+            // (at q8 the first cut's pair space is single digits while the
+            // giant cuts later reach 6.5e7 — judging the bootstrap against
+            // cut 1 alone is the myopia that kills it).
+            true
+        } else {
+            // STALE (a fallback happened): re-bootstrapping mid-walk is a
+            // per-cut investment judged against THIS cut's brute screen —
+            // the conservative rule.
+            let zc = zeros.len() as u128;
+            (n_rays as u128 * n_rays as u128) / 2
+                + zc * zc / 2
+                + zc * hits_prev
+                + hits_prev * hits_prev / 2
+                <= brute_pairs
         };
         let adj_pairs: Vec<(usize, usize)> = if use_lists {
             if !graph_ready {
@@ -991,6 +1013,7 @@ where
             if !use_lists {
                 if let Some(s) = stats.as_deref_mut() {
                     s.brute_pair_touches += brute_pairs;
+                    s.fallback_brute_touches += brute_pairs;
                     s.hits += adj_pairs.len() as u128;
                 }
             }
