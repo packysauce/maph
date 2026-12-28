@@ -112,11 +112,14 @@ pub fn gale_screen_metal_source_w(words: usize) -> String {
     s.push_str("// Classes #6 and #8. The buffer layout is the contract.\n\n");
     // the width defines, baked in (the runtime compile then needs no
     // options dictionary), computed from `words`: `words/2` uint4s per
-    // ray, `words*2` u32 lanes, `words*64` bits — the hologram riding
-    // the spare top word. The preamble rides with the first source so
-    // the runtime compiler (newLibraryWithSource) sees a complete
-    // module — and so the adj kernel, which reads the same defines, is
-    // covered by the concatenation order (screen first) —
+    // ray, `words*2` u32 lanes, `words*128` = twice the mask bits for
+    // the `zBits` capacity (the historical bake: 4 words -> 512u; the
+    // adj kernel's holo-word scan adds up to 128 zero-bit slots on top
+    // of the mBase scan's `words*64`, and twice the bits carries that
+    // headroom at every width >= 2). The preamble rides with the first
+    // source so the runtime compiler (newLibraryWithSource) sees a
+    // complete module — and so the adj kernel, which reads the same
+    // defines, is covered by the concatenation order (screen first) —
     // the xcrun receipts used to supply it from the driver script
     s.push_str("#include <metal_stdlib>\nusing namespace metal;\n\n");
     s.push_str(&format!(
@@ -129,7 +132,7 @@ pub fn gale_screen_metal_source_w(words: usize) -> String {
     ));
     s.push_str(&format!(
         "#ifndef GALE_MASK_BITS\n#define GALE_MASK_BITS {}u\n#endif\n\n",
-        words * 64
+        words * 128
     ));
     s.push_str("struct GaleParams {\n");
     s.push_str("    uint nPos;\n");
@@ -689,8 +692,8 @@ mod tests {
         // name is the same at both widths
         for (src, u4, u32, bits) in [
             (gale_screen_metal_source(), "2u", "8u", "512u"),
-            (gale_screen_metal_source_w(16), "8u", "32u", "1024u"),
-            (gale_screen_metal_source_w(8), "4u", "16u", "512u"),
+            (gale_screen_metal_source_w(16), "8u", "32u", "2048u"),
+            (gale_screen_metal_source_w(8), "4u", "16u", "1024u"),
         ] {
             assert!(src.contains(&format!("#define GALE_MASK_U4 {u4}\n")));
             assert!(src.contains(&format!("#define GALE_MASK_U32 {u32}\n")));
@@ -710,12 +713,13 @@ mod tests {
         let n = [0u64, 0, 0, !0u64];
         assert_eq!(pair_union_popcount::<4>(&p, &n, 1), 0);
         assert_eq!(pair_union_popcount::<4>(&p, &n, 0), 64);
-        // and at a wider width the excised word is the LAST word only
+        // and at a wider width the excised word is the LAST word only:
+        // word 14 still counts as data (1 bit), word 15 never does
         let p = [0u64; 16];
         let mut n = [0u64; 16];
         n[14] = 1;
         n[15] = !0u64;
-        assert_eq!(pair_union_popcount::<16>(&p, &n, 1), 0);
+        assert_eq!(pair_union_popcount::<16>(&p, &n, 1), 1);
         assert_eq!(pair_union_popcount::<16>(&p, &n, 0), 65);
     }
 }
