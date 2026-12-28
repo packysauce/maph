@@ -184,7 +184,7 @@ fn dump(dir: &str, cap: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn census(path: &str) -> Result<(), String> {
+fn census(path: &str, max_word: u64, elems: usize) -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let raw = std::fs::read(path).map_err(|e| format!("reading {path}: {e}"))?;
     if &raw[..8] != b"MAPHEXP1" {
@@ -287,13 +287,12 @@ fn census(path: &str) -> Result<(), String> {
     for _ in 0..R {
         sample.push(rows[firsts[nxt(firsts.len() as u64) as usize]]);
     }
-    const E: usize = 2000;
     let mut hits = 0u64;
     let mut self_hits = 0u64;
     let mut per_ray = vec![0u64; R];
-    for e in 0..E {
+    for e in 0..elems {
         // a random group element: a random word in the generators
-        let len = 1 + nxt(12) as usize;
+        let len = 1 + nxt(max_word) as usize;
         let mut p: Vec<usize> = (0..n).collect();
         for _ in 0..len {
             let g = &gens[nxt(gens.len() as u64) as usize];
@@ -324,14 +323,14 @@ fn census(path: &str) -> Result<(), String> {
             eprintln!(
                 "census: orbit sample {}/{} elements, hits so far {hits}",
                 e + 1,
-                E
+                elems
             );
         }
     }
-    let pairs = (R * E) as f64;
+    let pairs = (R * elems) as f64;
     let in_ray_hits: u64 = per_ray.iter().filter(|&&h| h > 0).count() as u64;
     println!(
-        "ORBIT_SAMPLE pairs={:.0} hits={hits} self_hits={self_hits} other_hits={} hit_rate={:.6} rays_with_any_hit={in_ray_hits}/{R}",
+        "ORBIT_SAMPLE max_word={max_word} elements={elems} pairs={:.0} hits={hits} self_hits={self_hits} other_hits={} hit_rate={:.6} rays_with_any_hit={in_ray_hits}/{R}",
         pairs,
         hits - self_hits,
         (hits as f64) / pairs
@@ -364,7 +363,9 @@ fn main() -> Result<(), String> {
         }
         Some("census") => {
             let path = args.next().ok_or("census needs a dump path")?;
-            census(&path)
+            let max_word: u64 = args.next().and_then(|s| s.parse().ok()).unwrap_or(12);
+            let elems: usize = args.next().and_then(|s| s.parse().ok()).unwrap_or(2000);
+            census(&path, max_word, elems)
         }
         _ => Err("usage: explosion_dedup_spike probe | dump <dir> [cap] | census <dump>".into()),
     }

@@ -1,0 +1,6 @@
+CENSUS count=9941399 distinct=9941399 duplicates=0 dup_frac=0.000000 max_mult=1
+MULT_HIST mult=1:9941399 mult=2:0 mult=3..10:0 mult>10:0
+GROUP |G|=3671080524840960000 generators=26
+ORBIT_SAMPLE pairs=400000 hits=18436 self_hits=10064 other_hits=8372 hit_rate=0.046090 rays_with_any_hit=200/200
+PER_RAY_HITS min=51 p25=66 med=83 p75=106 max=304
+census done 1.2s

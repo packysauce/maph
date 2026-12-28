@@ -1595,3 +1595,31 @@ the arithmetic being wrong; the zeta was ABSENT. The fraction lane
 never had a chance to hold a cyclotomic element because nothing in
 it knew zeta existed. The vector structure + the reduction rule =
 the entire missing piece.
+
+## The cyclotomic sweep — the buried city (2026-12-27, Patrick's dumb grep)
+
+"grep for more cyclotomic words — we have rings too" — THE HARVEST:
+
+- **ring.rs**: the generic Ring trait, its doc ANTICIPATING the
+  cyclotomic entries ("a group like SU(3) needs entries in Z[w]...
+  the operations are named here, once, and both kinds of scalar
+  implement them") — the plug-in point for the Cyclotomic layer was
+  designed in.
+- **progression.rs**: THE DIRICHLET CHARACTER MACHINERY STANDING —
+  character::ModFour ("the character chi mod 4 picks out a class"),
+  ChiValue (1, 0, -1, 0), Orthogonal ("the classes' characters are
+  orthogonal"), and THE SHRINKING SERIES — the L-function lane's
+  seed, kernel-checked. ModFour -> ModTwelve = a ladder rung, not a
+  new invention.
+- **tower.rs**: the Gaussian-packing experiments banked, including
+  the honest failure (GaussianPackingMixesTheSlots, "the trick that
+  does not").
+- **inert.rs**: the Kronecker machinery.
+- **circle/**: the angle-type lane (symbol/turn/exp).
+
+**The design update**: the Cyclotomic<const N> layer = [Frac; phi(N)]
++ the Phi_N const-fn reduction (the banked design) IMPLEMENTS the
+standing Ring trait; the character machinery extends ModFour ->
+ModTwelve; the tower-zeta claim has a HOME (the standing series
+lane). The build = the assembly of the standing pieces, not a new
+island. The wheel-check pays again.

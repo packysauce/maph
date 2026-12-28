@@ -406,3 +406,6 @@ dd: step 404/507 rays=35844 elapsed=52.0s
 dd: step 405/507 rays=42339 elapsed=60.4s
 dd: step 406/507 rays=38242 elapsed=75.3s
 dd: step 407/507 rays=51185 elapsed=92.2s
+dd: step 408/507 rays=55354 elapsed=138.0s
+dump: capped=true out=9941399 apexes=0 m_base=576 holo=true elapsed=231.8s
+dump: wrote 9941399 rows x 9 words to .spike/q12/explosion_masks.bin (242.0s total)

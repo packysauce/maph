@@ -72,3 +72,4 @@ paper/.check/
 public/
 /target-native
 target-native-prof/
+.spike/

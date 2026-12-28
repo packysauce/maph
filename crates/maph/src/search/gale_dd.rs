@@ -155,6 +155,8 @@ pub struct DdStats {
     pub candidate_rejects: u64,
     /// Rule 1's grown-filter boundary re-verifications (see the update block).
     pub boundary_checks: u64,
+    /// Of those, the pairs the exact test accepted (real grown-filter edges).
+    pub boundary_hits: u64,
     /// The rule-update adjacency probes (list scans across the churn).
     pub update_probes: u128,
     /// The largest maintained-graph edge count seen (undirected, doubled).
@@ -984,12 +986,201 @@ where
             });
         next_masks.extend(synth_masks);
 
-        masks = next_masks;
-        pool = next_pool;
-        if masks.len() > ray_cap {
+        if !list_mode {
+            if let Some(s) = stats.as_deref_mut() {
+                s.brute_pair_touches += (pos.len() as u128) * (neg.len() as u128);
+                s.hits += adj_pairs.len() as u128;
+            }
+        }
+
+        if next_masks.len() > ray_cap {
+            masks = next_masks;
+            pool = next_pool;
             capped = true;
             break;
         }
+
+        // ---- the Fukuda-Prodon list update across the churn ----
+        //
+        // The new pool R' = Z ∪ {r*(p, n) : (p, n) adjacent in the old
+        // graph, p ∈ P, n ∈ N}; the new graph's edges (Fukuda & Prodon,
+        // `The double description method revisited`, 1996, §4 — the
+        // crossing rules cdd/lib maintains incrementally):
+        //
+        //   rule 1 — two survivors z, z' ∈ Z stay adjacent iff they were.
+        //   rule 2 — a new ray r*(p, n) is adjacent to a survivor z iff
+        //            p ~ z AND n ~ z in the old graph.
+        //   rule 3 — two new rays sharing a parent are adjacent iff their
+        //            other parents were adjacent in the old graph (p ~ p'
+        //            when sharing n, n ~ n' when sharing p); new rays with
+        //            no shared parent are never adjacent.
+        //
+        // THE CHURN BRIDGE: the graph is rebuilt directly in the new pool's
+        // index space — a survivor z maps to its position in `zeros`, hit k
+        // maps to `zeros.len() + k` — so ray identity rides the pos/neg
+        // drop and the bucket re-sort on two explicit maps, no content
+        // hashes: the maps ARE the identity.
+        //
+        // THE GROWN-FILTER BOUNDARY (the certified slice of rule 1):
+        // `max_u` grows by one per cut, so a survivor pair whose union
+        // popcount equals the NEW maximum was non-adjacent at the old one
+        // ONLY by the filter — re-verified here by the exact coplanarity
+        // test (both endpoints are still in the pool, so the `zero_bit32`
+        // witness scan applies). Known documented gap: a rule premise
+        // (rule 2's p ~ z, rule 3's n ~ n') that is false in the graph
+        // while true under the grown filter, or false via a dropped
+        // witness, would under-generate — the parity instrument and the
+        // byte gates are the arbiter of whether that gap fires on real
+        // rungs.
+        if list_mode && step + 1 < k {
+            let max_u_next = step + 3;
+            let mut z_new = vec![u32::MAX; n_rays];
+            for (d, &z) in zeros.iter().enumerate() {
+                z_new[z] = d as u32;
+            }
+            let mut new_adj: Vec<Vec<u32>> = vec![Vec::new(); next_n];
+            // rule 1: the survivors' edges — the Z ∩ Z slice of the old graph
+            for (d, &z) in zeros.iter().enumerate() {
+                let lst = &mut new_adj[d];
+                for &x in &adj[z] {
+                    let zx = z_new[x as usize];
+                    if zx != u32::MAX {
+                        lst.push(zx);
+                    }
+                }
+            }
+            // the grown-filter boundary: survivor pairs first testable next cut
+            let mut boundary_checks = 0u64;
+            let mut boundary_hits = 0u64;
+            let mut up_scratch: Vec<usize> = Vec::with_capacity(mask_bits);
+            for (a, &za) in zeros.iter().enumerate() {
+                for &zb in &zeros[a + 1..] {
+                    if masks[za].union_popcount(&masks[zb], has_holo) as usize == max_u_next {
+                        boundary_checks += 1;
+                        if pair_adjacent(
+                            &masks[za],
+                            &masks[zb],
+                            za,
+                            zb,
+                            has_holo,
+                            max_u_next,
+                            &pop_end,
+                            &zero_bit32,
+                            rw_stride,
+                            n_real_words,
+                            last_word_mask,
+                            &mut up_scratch,
+                        ) {
+                            boundary_hits += 1;
+                            let (da, db) = (z_new[za], z_new[zb]);
+                            new_adj[da as usize].push(db);
+                            new_adj[db as usize].push(da);
+                        }
+                    }
+                }
+            }
+            // rule 2: a new ray's survivor edges = the intersection of its
+            // parents' old adjacency lists, restricted to the survivors Z
+            let mut probes = 0u128;
+            for (k_i, &(pi, ni)) in adj_pairs.iter().enumerate() {
+                let rp = pos[pi].0;
+                let rn = neg[ni].0;
+                let dst = (zeros.len() + k_i) as u32;
+                let la = &adj[rp];
+                let lb = &adj[rn];
+                let mut ia = 0usize;
+                let mut ib = 0usize;
+                while ia < la.len() && ib < lb.len() {
+                    probes += 1;
+                    let x = la[ia];
+                    let y = lb[ib];
+                    if x == y {
+                        let zx = z_new[x as usize];
+                        if zx != u32::MAX {
+                            new_adj[dst as usize].push(zx);
+                            new_adj[zx as usize].push(dst);
+                        }
+                        ia += 1;
+                        ib += 1;
+                    } else if x < y {
+                        ia += 1;
+                    } else {
+                        ib += 1;
+                    }
+                }
+            }
+            // rule 3a: new rays sharing a pos parent — adj_pairs is sorted by
+            // (pi, ni), so each parent's hits are contiguous
+            let mut g0 = 0usize;
+            while g0 < adj_pairs.len() {
+                let mut g1 = g0;
+                let pi0 = adj_pairs[g0].0;
+                while g1 < adj_pairs.len() && adj_pairs[g1].0 == pi0 {
+                    g1 += 1;
+                }
+                if g1 - g0 > 1 {
+                    let mut gset: HashMap<u32, u32> = HashMap::with_capacity(g1 - g0);
+                    for k_i in g0..g1 {
+                        gset.insert(neg[adj_pairs[k_i].1].0 as u32, k_i as u32);
+                    }
+                    for k_i in g0..g1 {
+                        let rn = neg[adj_pairs[k_i].1].0;
+                        for &x in &adj[rn] {
+                            probes += 1;
+                            if let Some(&k2) = gset.get(&x) {
+                                let d1 = (zeros.len() + k_i) as u32;
+                                let d2 = zeros.len() as u32 + k2;
+                                new_adj[d1 as usize].push(d2);
+                                new_adj[d2 as usize].push(d1);
+                            }
+                        }
+                    }
+                }
+                g0 = g1;
+            }
+            // rule 3b: new rays sharing a neg parent
+            {
+                let mut nmap: HashMap<u32, Vec<u32>> = HashMap::new();
+                for (k_i, &(_, ni)) in adj_pairs.iter().enumerate() {
+                    nmap.entry(neg[ni].0 as u32).or_default().push(k_i as u32);
+                }
+                for (rn, ks) in nmap {
+                    if ks.len() > 1 {
+                        let mut pset: HashMap<u32, u32> = HashMap::with_capacity(ks.len());
+                        for &kk in &ks {
+                            pset.insert(pos[adj_pairs[kk as usize].0].0 as u32, kk);
+                        }
+                        for &kk in &ks {
+                            let rp = pos[adj_pairs[kk as usize].0].0;
+                            for &x in &adj[rp] {
+                                probes += 1;
+                                if let Some(&k2) = pset.get(&x) {
+                                    let d1 = (zeros.len() + kk as usize) as u32;
+                                    let d2 = zeros.len() as u32 + k2;
+                                    new_adj[d1 as usize].push(d2);
+                                    new_adj[d2 as usize].push(d1);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for lst in &mut new_adj {
+                lst.sort_unstable();
+                lst.dedup();
+            }
+            if let Some(s) = stats.as_deref_mut() {
+                s.boundary_checks += boundary_checks;
+                s.boundary_hits += boundary_hits;
+                s.update_probes += probes;
+                s.graph_edge_max = s
+                    .graph_edge_max
+                    .max(new_adj.iter().map(|l| l.len() as u64).sum::<u64>());
+            }
+            adj = new_adj;
+        }
+        masks = next_masks;
+        pool = next_pool;
     }
 
     // 3. Reconstruct masks (and optional ray vectors) on the original `m` coordinates
@@ -1079,6 +1270,35 @@ pub fn gale_dual_dd_with_holo_delegate(
     holo: HoloPolicy,
     delegate: Option<&dyn ScreenAdjDelegate>,
 ) -> Result<GaleResult, String> {
+    gale_dual_dd_with_holo_delegate_mode(
+        m,
+        eqs,
+        ray_cap,
+        want_rays,
+        holo,
+        delegate,
+        AdjacencyMode::Brute,
+        None,
+    )
+}
+
+/// Dispatch exact Gale-Dual DD with an explicit [`HoloPolicy`], an optional
+/// [`ScreenAdjDelegate`], an explicit [`AdjacencyMode`] and an optional
+/// [`DdStats`] sink — the list-DD prototype's entry point. In
+/// [`AdjacencyMode::Maintained`] / [`AdjacencyMode::Parity`] the maintained
+/// lists replace the brute screen (the delegate's screen is bypassed there);
+/// in [`AdjacencyMode::Brute`] this is exactly
+/// [`gale_dual_dd_with_holo_delegate`].
+pub fn gale_dual_dd_with_holo_delegate_mode(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+    holo: HoloPolicy,
+    delegate: Option<&dyn ScreenAdjDelegate>,
+    mode: AdjacencyMode,
+    stats: Option<&mut DdStats>,
+) -> Result<GaleResult, String> {
     let m_base = (0..m)
         .filter(|&j| eqs.iter().any(|row| row[j] != 0))
         .count();
@@ -1090,12 +1310,12 @@ pub fn gale_dual_dd_with_holo_delegate(
         _ => base_w,
     };
     match w {
-        2 => gale_dual_dd_laddered::<2>(m, eqs, ray_cap, want_rays, holo, delegate),
-        4 => gale_dual_dd_laddered::<4>(m, eqs, ray_cap, want_rays, holo, delegate),
-        8 => gale_dual_dd_laddered::<8>(m, eqs, ray_cap, want_rays, holo, delegate),
-        16 => gale_dual_dd_laddered::<16>(m, eqs, ray_cap, want_rays, holo, delegate),
-        32 => gale_dual_dd_laddered::<32>(m, eqs, ray_cap, want_rays, holo, delegate),
-        64 => gale_dual_dd_laddered::<64>(m, eqs, ray_cap, want_rays, holo, delegate),
+        2 => gale_dual_dd_laddered::<2>(m, eqs, ray_cap, want_rays, holo, delegate, mode, stats),
+        4 => gale_dual_dd_laddered::<4>(m, eqs, ray_cap, want_rays, holo, delegate, mode, stats),
+        8 => gale_dual_dd_laddered::<8>(m, eqs, ray_cap, want_rays, holo, delegate, mode, stats),
+        16 => gale_dual_dd_laddered::<16>(m, eqs, ray_cap, want_rays, holo, delegate, mode, stats),
+        32 => gale_dual_dd_laddered::<32>(m, eqs, ray_cap, want_rays, holo, delegate, mode, stats),
+        64 => gale_dual_dd_laddered::<64>(m, eqs, ray_cap, want_rays, holo, delegate, mode, stats),
         w => Err(format!(
             "Gale matrix width m={m} (m_base={m_base}, holo={holo:?}) needs {w} words (>{} bits), exceeding Pow2Mask<64>",
             64 * 64
@@ -1118,7 +1338,17 @@ where
     Words<W>: Pow2,
 {
     let mut buf: Vec<Vec<Pow2Mask<W>>> = Vec::new();
-    let r = gale_dual_dd_fixed::<W>(m, eqs, ray_cap, want_rays, holo, Some(&mut buf), None)?;
+    let r = gale_dual_dd_fixed::<W>(
+        m,
+        eqs,
+        ray_cap,
+        want_rays,
+        holo,
+        Some(&mut buf),
+        None,
+        AdjacencyMode::Brute,
+        None,
+    )?;
     Ok((r, buf))
 }
 
@@ -1135,6 +1365,8 @@ fn gale_dual_dd_laddered<const W: usize>(
     want_rays: bool,
     holo: HoloPolicy,
     delegate: Option<&dyn ScreenAdjDelegate>,
+    mode: AdjacencyMode,
+    mut stats: Option<&mut DdStats>,
 ) -> Result<GaleResult, String>
 where
     Words<W>: Pow2,
@@ -1142,7 +1374,17 @@ where
     let mut eqs_v: Vec<Vec<i128>> = eqs.to_vec();
     let mut attempt = 0u64;
     loop {
-        let r = gale_dual_dd_fixed::<W>(m, &eqs_v, ray_cap, want_rays, holo, None, delegate)?;
+        let r = gale_dual_dd_fixed::<W>(
+            m,
+            &eqs_v,
+            ray_cap,
+            want_rays,
+            holo,
+            None,
+            delegate,
+            mode,
+            stats.as_deref_mut(),
+        )?;
         if !r.capped || attempt >= 4 {
             return Ok(r);
         }
@@ -2067,6 +2309,40 @@ pub fn walk_classes(
     holo: HoloPolicy,
     delegate: Option<&dyn ScreenAdjDelegate>,
 ) -> Result<WalkReport, String> {
+    walk_classes_with_mode(
+        settings_a,
+        outcomes_a,
+        settings_b,
+        outcomes_b,
+        ray_cap,
+        holo,
+        delegate,
+        AdjacencyMode::Brute,
+        None,
+    )
+}
+
+/// [`walk_classes`] with an explicit [`AdjacencyMode`] and an optional
+/// [`DdStats`] sink — the list-DD prototype's entry. In
+/// [`AdjacencyMode::Maintained`] the cdd/Fukuda maintained adjacency lists
+/// replace the per-cut brute screen (the first cut bootstraps the full
+/// pairwise graph once, every later cut maintains the lists across the pool
+/// churn and exact-verifies its pos-neg candidates); in
+/// [`AdjacencyMode::Parity`] the per-cut full-brute oracle is asserted EQUAL
+/// to the maintained graph on top. [`AdjacencyMode::Brute`] is exactly
+/// [`walk_classes`].
+#[allow(clippy::too_many_arguments)]
+pub fn walk_classes_with_mode(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    ray_cap: usize,
+    holo: HoloPolicy,
+    delegate: Option<&dyn ScreenAdjDelegate>,
+    mode: AdjacencyMode,
+    stats: Option<&mut DdStats>,
+) -> Result<WalkReport, String> {
     let t0 = std::time::Instant::now();
     let vertices =
         crate::search::facets::behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
@@ -2117,7 +2393,9 @@ pub fn walk_classes(
     // the exact DD over the gale rows, masks only: every extreme ray's
     // support mask carries its zero set (the facet's tight vertices) as the
     // complement, and the ray vectors themselves are never materialised
-    let result = gale_dual_dd_with_holo_delegate(n, &gale_rows, ray_cap, false, holo, delegate)?;
+    let result = gale_dual_dd_with_holo_delegate_mode(
+        n, &gale_rows, ray_cap, false, holo, delegate, mode, stats,
+    )?;
     if result.capped {
         return Err(format!(
             "the walk hit the ray cap ({ray_cap}); raise --ray-cap"

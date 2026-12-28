@@ -1,0 +1,6 @@
+census: 9941399 rows x 9 words x 576 vertices, loaded 0.1s
+census: sorted 0.8s
+census: orbit sample 500/2000 elements, hits so far 4771
+census: orbit sample 1000/2000 elements, hits so far 9543
+census: orbit sample 1500/2000 elements, hits so far 14191
+census: orbit sample 2000/2000 elements, hits so far 18436
