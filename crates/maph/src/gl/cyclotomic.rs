@@ -22,6 +22,18 @@
 //! lane through 6), while the slowest non-torsion lane (powers of `1 + sqrt 2`) dies at 19 for
 //! `f32` and 89 for `i128`. So the product picks one fixed lane width above the depth its graph
 //! actually needs — the mace lesson — not a universal width.
+//!
+//! # The finite cyclic phase group
+//!
+//! Multiplication by ζ₈ is the shift-with-wrap `(-a3, a0, a1, a2)` on the four coordinates, an
+//! eight-cycle with zero growth; ζ⁻¹ = ζ₇ is in the ring too, so both directions are permutations.
+//! That is the Susskind–Glogower phase-operator story with the vacuum leak removed: on an infinite
+//! ladder `E = Σ |n⟩⟨n+1|` is one-sided (E†E kills the vacuum), and the Pegg–Barnett repair is to
+//! replace the ladder by a finite cyclic group so the shift becomes exactly unitary. Here the
+//! finite group is not a truncation bolted on afterwards — it is built in by Φ₈ = x⁴ + 1, which
+//! makes ζ⁸ = 1 as an algebraic identity, and the Z/N quotient preserves the permutation for free.
+//! What this receipt covers is the phase carrier; the number-phase conjugate ([φ, N]) side has no
+//! measured analogue here yet.
 
 // The constant is the full-precision value a shader should carry, and it is deliberately written as a literal so the
 // attribute can render it; a rounded `f32` would change the emitted GLSL.
