@@ -62,6 +62,22 @@ through no bipartition of $bb(Z)\/q$; no bipartition class saturates.
 $q = 3$ is the last rung where a bipartition can saturate.
 `marginal_ladder.rs` is the falsifier.
 
+A second pre-registration rides the same rung's masks. The row-vocabulary
+tier set depends only on the smaller party's strategy count
+$s = min(o_a^(s_a), o_b^(s_b))$: $s = 4 -> {2, 4}$ ($2$ levels),
+$s = 9 -> {2, 4, 9}$ ($3$ levels), $s = 16 -> {2, 4, 9, 12, 16}$ ($5$
+levels) — measured on every banked checkpoint (`tier_ladder.rs`). At the
+quat rung every tier is a $2, 3$-smooth number — ${2, 4, 9, 12, 16} =
+{2, 2^2, 3^2, 2^2 dot 3, 2^4}$ — supported on the prime factors of the
+dimension $dim cal(L)(2, q, 2, q) = 4 q (q - 1) = 48 = 2^4 dot 3$, and
+every tier divides $|G| = 2^15 dot 3^4$. Competing readings at $q = 5$:
+the level count is $7$ (the next prime read as a storage operator) and
+not $8$ (the Fibonacci sum); the storage primes are those of
+$dim = 80 = 2^4 dot 5$ ($3$ drops out) against those of
+$|G(2, 5, 2, 5)| = 2^15 dot 3^4 dot 5^4$ (${2, 3, 5}$ stay); the natural
+new tier values are $20 = 4 dot 5$ and $25 = 5^2$. The $q = 5$ census
+decides.
+
 *Honest boundary.* The read chain and the $b_0$-block are defined in
 the checkpoint's coordinate order: the de Bruijn time order is not
 $G$-invariant, and the banked representative masks (whose emission
