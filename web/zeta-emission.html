@@ -377,6 +377,14 @@ float rosette(float order, vec2 p, vec2 centre) {
     float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
     return (pow(spokes, 6.0) * ring);
 }
+
+vec4 zeta8_conjugate(vec4 a) {
+    return vec4(a.x, (-a.w), (-a.z), (-a.y));
+}
+
+vec4 zeta8_phase(vec4 a) {
+    return vec4((-a.w), a.x, a.y, a.z);
+}
 // END GENERATED glsl
 </script>
 

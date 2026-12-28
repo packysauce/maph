@@ -165,6 +165,82 @@ fn the_phase_moves_are_coordinate_shifts() {
     }
 }
 
+/// The Galois group of Q(zeta_8) is the Klein four, and every automorphism is a coordinate
+/// shift of the same shape as the phase move -- permute and negate, never multiply, so the
+/// magnitudes never grow and f32 stays exact. `sigma_7` is complex conjugation, and the
+/// composition law is `sigma_a . sigma_b = sigma_{ab mod 8}`. The forward receipt:
+/// `x * conjugate(x)` always lands in Q(sqrt 2), the subfield sigma_7 fixes -- coordinate
+/// shape `(c0, c1, 0, -c1)` -- which is where a future modulus op lives. Exhaustive over
+/// every element of `[-2, 2]^4`.
+#[test]
+fn the_galois_group_is_coordinate_shifts() {
+    for a0 in -2i64..=2 {
+        for a1 in -2i64..=2 {
+            for a2 in -2i64..=2 {
+                for a3 in -2i64..=2 {
+                    let x = zeta8_element([a0, a1, a2, a3]);
+                    let label = format!("a = [{a0}, {a1}, {a2}, {a3}]");
+
+                    // sigma_3: (a0, a3, -a2, a1); sigma_5: (a0, -a1, a2, -a3);
+                    // sigma_7, the complex conjugate: (a0, -a3, -a2, -a1)
+                    let s3 = x.galois(3);
+                    assert_eq!(
+                        [
+                            s3.coefficient(0),
+                            s3.coefficient(1),
+                            s3.coefficient(2),
+                            s3.coefficient(3)
+                        ],
+                        [a0, a3, -a2, a1],
+                        "sigma_3, {label}"
+                    );
+                    let s5 = x.galois(5);
+                    assert_eq!(
+                        [
+                            s5.coefficient(0),
+                            s5.coefficient(1),
+                            s5.coefficient(2),
+                            s5.coefficient(3)
+                        ],
+                        [a0, -a1, a2, -a3],
+                        "sigma_5, {label}"
+                    );
+                    let s7 = x.galois(7);
+                    assert_eq!(
+                        [
+                            s7.coefficient(0),
+                            s7.coefficient(1),
+                            s7.coefficient(2),
+                            s7.coefficient(3)
+                        ],
+                        [a0, -a3, -a2, -a1],
+                        "sigma_7, {label}"
+                    );
+
+                    // the group law and the involutions: sigma_3 . sigma_5 = sigma_7
+                    assert!(
+                        x.galois(3).galois(5).same(&s7),
+                        "sigma_3 . sigma_5, {label}"
+                    );
+                    assert!(x.galois(3).galois(3).same(&x), "sigma_3 squared, {label}");
+                    assert!(x.galois(5).galois(5).same(&x), "sigma_5 squared, {label}");
+                    assert!(x.galois(7).galois(7).same(&x), "sigma_7 squared, {label}");
+
+                    // the forward receipt: x * conjugate(x) lands in Q(sqrt 2),
+                    // shape (c0, c1, 0, -c1) -- the home of a future modulus op
+                    let norm = x.multiply(&s7);
+                    assert_eq!(norm.coefficient(2), 0, "norm shape, {label}");
+                    assert_eq!(
+                        norm.coefficient(3),
+                        -norm.coefficient(1),
+                        "norm shape, {label}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn conjugation_is_the_inverse_and_fixes_the_whole_numbers() {
     for _ in 0..1 {
