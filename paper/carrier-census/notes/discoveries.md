@@ -1469,3 +1469,29 @@ PROBE RUN, the number banked:
   universality question lives in the non-linear layers' composition
   reach — the delta-monoid closure census = the named next probe
   (the bigger instrument, the same spirit).
+
+## The int-to-float question (2026-12-27, Patrick's analogy)
+
+"is the 88% analogous to needing to switch from ints to floats?" —
+the honest NO, with the flip:
+
+- The non-linearity is not irrationality: every known non-linear
+  layer (the radii, the selections, the antipode collapse) is
+  integer-honest. The 0/48 strikes failed IN THE CURRENT RING — the
+  missing form may live in a bigger one.
+- The quantum rhyme points the same way: the Clifford+T universality
+  was achieved WITHOUT floats — the T gate lives in Z[zeta_8] (the
+  algebraic integers, the exact synthesis). Universality is an
+  algebraic-integer phenomenon, not a float phenomenon.
+- **The machine already made the move**: the modes live in Z[i] (the
+  4th roots); q12 IS the 12th roots — Z[zeta_12] is a strictly
+  bigger ring, and the scenario itself demands the extension. The
+  ModP/CRT lane = the computational vehicle, the exactness contract
+  intact.
+- Where floats honestly live: the performance lane (the FFFT Double
+  scar = the lesson banked). Floats preview; the exact ring decides.
+- **The honest fork, testable**: extend the exact lane to
+  Z[zeta_12] and re-run the J-block strikes. Hitting = the
+  "ints to algebraic ints" answer (no floats required). Still
+  missing = the 88% promotes to possibly-transcendental territory —
+  the most interesting result of the year either way.
