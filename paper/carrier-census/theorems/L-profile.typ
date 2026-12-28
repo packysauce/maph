@@ -76,7 +76,13 @@ not $8$ (the Fibonacci sum); the storage primes are those of
 $dim = 80 = 2^4 dot 5$ ($3$ drops out) against those of
 $|G(2, 5, 2, 5)| = 2^15 dot 3^4 dot 5^4$ (${2, 3, 5}$ stay); the natural
 new tier values are $20 = 4 dot 5$ and $25 = 5^2$. The $q = 5$ census
-decides.
+decides. The walk-free advance copy is the const claim
+`TheTierHeightFollowsThePrimeOperators` (with `nth_prime`,
+`balanced_dimension(q) = 4 q (q - 1)`, `balanced_group_order(q) = 8 (q!)^4`
+and `tier_height_prediction(q) = nth_prime(q - 1)` in
+`search/periodic.rs`): the compiler evaluates the height $2, 3, 5$ and the
+$q = 5$ bet $7$ — and checks every quat tier divides $|G|$ — before any
+$q = 5$ walk exists.
 
 *Honest boundary.* The read chain and the $b_0$-block are defined in
 the checkpoint's coordinate order: the de Bruijn time order is not

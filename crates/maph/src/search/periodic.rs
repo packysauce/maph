@@ -99,3 +99,69 @@ pub const fn families(q: usize) -> usize {
     }
     total
 }
+
+/// `n!` in `u128` (const; exact for `n <= 12`).
+pub const fn factorial(n: usize) -> u128 {
+    let mut f = 1u128;
+    let mut i = 2usize;
+    while i <= n {
+        f *= i as u128;
+        i += 1;
+    }
+    f
+}
+
+/// The affine dimension of the balanced rung `(2, q, 2, q)`:
+/// `sa(oa-1) + sb(ob-1) + sa*sb*(oa-1)*(ob-1) = 4 q (q - 1)`.
+/// `q = 4`: 48 = 2^4 * 3 (the primes 2, 3); `q = 5`: 80 = 2^4 * 5 (the primes 2, 5).
+pub const fn balanced_dimension(q: usize) -> usize {
+    4 * q * (q - 1)
+}
+
+/// The symmetry-group order of the balanced rung `(2, q, 2, q)`:
+/// `2 * (2! * (q!)^2)^2 = 8 (q!)^4`. `q = 4`: 2,654,208 = 2^15 * 3^4;
+/// `q = 5`: 2^15 * 3^4 * 5^4.
+pub const fn balanced_group_order(q: usize) -> u128 {
+    let f = factorial(q);
+    8 * f * f * f * f
+}
+
+/// The `k`-th prime, `p_1 = 2`, by trial division (const, small `k`).
+pub const fn nth_prime(k: usize) -> usize {
+    if k == 0 {
+        return 0;
+    }
+    let mut found = 0usize;
+    let mut cand = 2usize;
+    while found < k {
+        let mut prime = true;
+        let mut d = 2usize;
+        while d * d <= cand {
+            if cand % d == 0 {
+                prime = false;
+                break;
+            }
+            d += 1;
+        }
+        if prime {
+            found += 1;
+            if found == k {
+                return cand;
+            }
+        }
+        cand += 1;
+    }
+    0
+}
+
+/// The tier-height prediction: the number of distinct row-vocabulary tiers on the balanced rung
+/// `(2, q, 2, q)` is the `(q - 1)`-th prime — `2, 3, 5, 7, 11, 13` for `q = 2, 3, 4, 5, 6, 7`.
+///
+/// Measured: `q = 2` -> `{2, 4}` (2 levels), `q = 3` -> `{2, 4, 9}` (3 levels),
+/// `q = 4` -> `{2, 4, 9, 12, 16}` (5 levels). The prime reading says each new rung adds a prime
+/// operator's storage rather than summing the previous two counts; Fibonacci would give 8 at `q = 5`,
+/// the partition reading agrees through `q = 6` (7, 11) and splits from the primes at `q = 7`
+/// (partition 15 vs prime 13).
+pub const fn tier_height_prediction(q: usize) -> usize {
+    if q < 2 { 0 } else { nth_prime(q - 1) }
+}

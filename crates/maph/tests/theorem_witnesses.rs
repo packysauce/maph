@@ -9,6 +9,7 @@ fn the_theorem_witnesses_hand_over() {
     let _ = maph::search::theorems::TheClassCountStartsAtTheReservedPair::witness();
     let _ = maph::search::theorems::TheCharacteristicPolynomialMatchesWhitney::witness();
     let _ = maph::de_bruijn::TheBipartitionBlockHasAtMostFourCounts::witness();
+    let _ = maph::search::theorems::TheTierHeightFollowsThePrimeOperators::witness();
 }
 
 #[test]

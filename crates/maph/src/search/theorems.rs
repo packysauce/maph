@@ -1785,3 +1785,98 @@ impl TheMarginalProfileSaturatesOffTheBipartitions {
         Self
     }
 }
+
+/// **The tier height follows the prime operators.**
+///
+/// The row-vocabulary tier set of the balanced rung `(2, q, 2, q)` is measured at
+/// `q = 2` -> `{2, 4}` (2 levels), `q = 3` -> `{2, 4, 9}` (3 levels), `q = 4` -> `{2, 4, 9, 12, 16}`
+/// (5 levels). The height is the `(q - 1)`-th prime — `2, 3, 5` at the measured rungs and `7` at
+/// `q = 5` (not Fibonacci's 8) — the prime read as a storage operator, the same reading as the birth
+/// law (Theorem D). Every quat tier is `2, 3`-smooth and divides `|G| = 8 (4!)^4 = 2^15 * 3^4`, and
+/// `dim = 4 q (q - 1)` gives `48 = 2^4 * 3` at `q = 4`, `80 = 2^4 * 5` at `q = 5`.
+///
+/// The companion const checkpoint witness is `TheMarginalProfileSaturatesOffTheBipartitions` (Theorem L);
+/// this claim is the walk-free advance copy: the compiler evaluates the height prediction from the
+/// ledger and the arithmetic before any q = 5 walk exists.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheTierHeightFollowsThePrimeOperators::witness();
+/// ```
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
+pub struct TheTierHeightFollowsThePrimeOperators;
+
+impl TheTierHeightFollowsThePrimeOperators {
+    /// Do the measured tier sets' heights equal the prime prediction, and do the tier values divide the group order?
+    pub const fn holds() -> bool {
+        // the measured tier sets on the balanced ladder, dense arrays (0 padding)
+        let sets = [
+            [2usize, 4, 0, 0, 0],
+            [2usize, 4, 9, 0, 0],
+            [2usize, 4, 9, 12, 16],
+        ];
+        let lens = [2usize, 3, 5];
+        let mut m = 0usize;
+        while m < 3 {
+            let q = m + 2;
+            if lens[m] != crate::search::periodic::tier_height_prediction(q) {
+                return false;
+            }
+            let order = crate::search::periodic::balanced_group_order(q);
+            let mut i = 0usize;
+            while i < lens[m] {
+                let t = sets[m][i] as u128;
+                if t == 0 || order % t != 0 {
+                    return false;
+                }
+                // the tier is 2,3-smooth
+                let mut x = t;
+                while x % 2 == 0 {
+                    x /= 2;
+                }
+                while x % 3 == 0 {
+                    x /= 3;
+                }
+                if x != 1 {
+                    return false;
+                }
+                i += 1;
+            }
+            m += 1;
+        }
+        // the arithmetic the claim rides: dim and |G| at the quat and quint rungs
+        use crate::search::periodic::{balanced_dimension, balanced_group_order, nth_prime};
+        if balanced_dimension(4) != 48 || balanced_dimension(5) != 80 {
+            return false;
+        }
+        if balanced_dimension(4) != 16 * 3 || balanced_dimension(5) != 16 * 5 {
+            return false;
+        }
+        // q = 5: the primes of dim (2, 5) against the primes of |G| (2, 3, 5)
+        let g5 = balanced_group_order(5);
+        if g5 % 3 != 0 || g5 % 5 != 0 || g5 % 9 != 0 {
+            return false;
+        }
+        if balanced_group_order(4) != 2_654_208 {
+            return false;
+        }
+        // the prediction and its neighbours: primes 2, 3, 5, 7, 11, 13
+        if nth_prime(1) != 2 || nth_prime(2) != 3 || nth_prime(3) != 5 || nth_prime(4) != 7 {
+            return false;
+        }
+        if nth_prime(5) != 11 || nth_prime(6) != 13 {
+            return false;
+        }
+        crate::search::periodic::tier_height_prediction(5) == 7
+            && crate::search::periodic::tier_height_prediction(6) == 11
+            && crate::search::periodic::tier_height_prediction(7) == 13
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::holds(),
+            "the tier height ledger, the prime prediction, or the group-order divisibility failed"
+        );
+        Self
+    }
+}
