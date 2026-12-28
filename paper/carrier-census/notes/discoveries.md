@@ -1658,3 +1658,39 @@ the const-fn). The missing piece = twelve lines of glue:
   coprime-moduli multiply law, sampled on every coprime class),
   multiplicativity holds, the coprime classes picked out. Mod<N> is
   the pattern.
+
+## The fruit board, reshaped by measurement (2026-12-28)
+
+Both children delivered the verdicts that reshape it:
+
+1. **THE DEDUP FRUIT: KILLED HONESTLY.** The explosion pool = 9,941,399
+   / 9,941,399 byte-distinct — ZERO exact duplicates. The orbit probe:
+   the pool NOT G-stable (|G| = 3.67e18, 26 generators, Schreier-Sims);
+   the honest collapse ~1.1x (near-uniform) to <=2x (the short-word
+   local-twin artifact, decaying with mixing). The full Schreier-tree
+   canonicalization over a 3.67e18 group is NOT justified for a <=2x
+   collapse. **The 817.5s monster cut stays honest.** The
+   reconciliation: v2's own rerun of the same deterministic cut =
+   449.3s (the marshalling wrangle's shadow!), the screen 10.88B pairs
+   -> 6,422,276 adjacent.
+2. **THE LIST-DD PROTOTYPE: ALL GATES GREEN — the byte-prize reached
+   at q8 — and the honest wall banked with data.** The maintained
+   adjacency = byte-identical to the banked bell_2228 at 211/211 cuts
+   (rejects=0!), the self-parity instrument green through 18.8k-ray
+   degenerate pools, the churn bridge = two explicit index maps (no
+   content hashes). **The wall**: the parity instrument caught the
+   naive Fukuda crossing-rule copy WRONG under degeneracy — the
+   RESURRECTION CASE (two synthesized rays' sole witness dropped, the
+   pair BECAME adjacent); the certified repair prices the
+   exactification at O(|Z|^2 + hits*|Z|), and the NS walk's pools are
+   massively degenerate (|Z| = most of the pool) — the exactification
+   loses to the brute screen at every measured rung. **The 36,000x
+   q12 fruit = gated on the RESURRECTION THEORY** — a cheap exact
+   characterization of which survivor pairs' witness sets change when
+   crossing rays drop — now precisely characterized by the banked
+   counterexample at three rungs.
+3. The fruit board now: the marshalling DONE (320x, trace-confirmed);
+   the dedup DEAD (0% dups); the orbit-fold DEAD for this cut (<=2x,
+   the machinery not justified); the list-DD = the parity-certified
+   machinery WAITING on the resurrection theory; the resurrection
+   theory = THE named open problem.
