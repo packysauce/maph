@@ -110,8 +110,16 @@ fn main() {
     let c = scoot();
     let ci = inverse(&c);
     let t = transpose();
-    println!("c: cycle lengths {:?}; parity {}", cycle_lengths(&c), if parity(&c) { "even" } else { "odd" });
-    println!("τ: cycle lengths {:?}; parity {}", cycle_lengths(&t), if parity(&t) { "even" } else { "odd" });
+    println!(
+        "c: cycle lengths {:?}; parity {}",
+        cycle_lengths(&c),
+        if parity(&c) { "even" } else { "odd" }
+    );
+    println!(
+        "τ: cycle lengths {:?}; parity {}",
+        cycle_lengths(&t),
+        if parity(&t) { "even" } else { "odd" }
+    );
 
     // ---- primitivity: blocks of c are residue classes mod d (d | 256) ----
     println!("\n== primitivity: does τ preserve the cyclic blocks mod d? ==");
@@ -138,11 +146,22 @@ fn main() {
         }
         println!(
             "  d = {d}: τ {}",
-            if ok { "preserves the blocks (IMPRIMITIVE)" } else { "breaks them" }
+            if ok {
+                "preserves the blocks (IMPRIMITIVE)"
+            } else {
+                "breaks them"
+            }
         );
         all_broken &= !ok;
     }
-    println!("  primitivity: {}", if all_broken { "the group is primitive" } else { "block system exists" });
+    println!(
+        "  primitivity: {}",
+        if all_broken {
+            "the group is primitive"
+        } else {
+            "block system exists"
+        }
+    );
 
     // ---- universality: BFS short words for a prime cycle ----
     println!("\n== BFS over words in {{c, c^-1, τ}} for a prime-length cycle ==");
@@ -175,13 +194,21 @@ fn main() {
                 break;
             }
         }
-        println!("  depth {depth}: {} new words in frontier, {} seen", next.len(), seen.len());
+        println!(
+            "  depth {depth}: {} new words in frontier, {} seen",
+            next.len(),
+            seen.len()
+        );
         if let Some((d, p, ref word, x)) = found {
             println!(
                 "  FOUND a {p}-cycle at word length {d}: word = {word}  (each factor composed on the left of the word before it)"
             );
             let moved: Vec<usize> = (0..N).filter(|&v| x[v] as usize != v).collect();
-            println!("  (moved points {:?}; cycle lengths {:?})", moved, cycle_lengths(&x));
+            println!(
+                "  (moved points {:?}; cycle lengths {:?})",
+                moved,
+                cycle_lengths(&x)
+            );
             break;
         }
         frontier = next;

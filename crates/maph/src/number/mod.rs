@@ -10,6 +10,7 @@ pub mod circle;
 pub mod coins;
 pub mod collatz;
 pub mod convolution;
+pub mod de_bruijn;
 pub mod divisors;
 pub mod double;
 pub mod fix;
