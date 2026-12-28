@@ -37,7 +37,7 @@
 
 use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, vertex_generators};
-use maph::search::gale_dd::{gale_dual_dd_traced, HoloPolicy};
+use maph::search::gale_dd::{HoloPolicy, gale_dual_dd_traced};
 use maph::search::group::order_from_generators;
 use maph::search::integer_rows::{integer_nulls, integer_row, rref_integer};
 
@@ -76,7 +76,14 @@ fn walk_gale_rows(
     let rank = rref_integer(&mut nums, &mut dens, dim1, n, &mut pivots);
     let mut gale_nums: Vec<i128> = vec![0i128; n * n];
     let mut gale_dens: Vec<i128> = vec![1i128; n];
-    let k = integer_nulls(&nums, rank, n, &pivots[..rank], &mut gale_nums, &mut gale_dens);
+    let k = integer_nulls(
+        &nums,
+        rank,
+        n,
+        &pivots[..rank],
+        &mut gale_nums,
+        &mut gale_dens,
+    );
     let gale_rows: Vec<Vec<i128>> = (0..k).map(|q| gale_nums[q * n..][..n].to_vec()).collect();
     (n, gale_rows)
 }
@@ -120,13 +127,22 @@ fn probe() -> Result<(), String> {
 fn dump(dir: &str, cap: usize) -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let (n, gale_rows) = walk_gale_rows(2, 2, 2, 12);
-    eprintln!("dump: n={n} k={} built {:.1}s", gale_rows.len(), t0.elapsed().as_secs_f64());
+    eprintln!(
+        "dump: n={n} k={} built {:.1}s",
+        gale_rows.len(),
+        t0.elapsed().as_secs_f64()
+    );
     let eqs = ladder_shuffle0(gale_rows);
     let (report, buf) = gale_dual_dd_traced::<16>(n, &eqs, cap, false, HoloPolicy::Auto)
         .map_err(|e| format!("dump DD: {e}"))?;
     eprintln!(
         "dump: capped={} out={} apexes={} m_base={} holo={} elapsed={:.1}s",
-        report.capped, report.masks.len(), report.apexes, report.m_base, report.has_holo, report.elapsed_s
+        report.capped,
+        report.masks.len(),
+        report.apexes,
+        report.m_base,
+        report.has_holo,
+        report.elapsed_s
     );
     let count = report.masks.len();
     let counts_path = std::path::Path::new(dir).join("explosion_counts.txt");
@@ -185,7 +201,10 @@ fn census(path: &str) -> Result<(), String> {
             count * words * 8
         ));
     }
-    eprintln!("census: {count} rows x {words} words x {n} vertices, loaded {:.1}s", t0.elapsed().as_secs_f64());
+    eprintln!(
+        "census: {count} rows x {words} words x {n} vertices, loaded {:.1}s",
+        t0.elapsed().as_secs_f64()
+    );
 
     // flatten + sort: the exact byte-distinct census
     let mut rows: Vec<[u64; 9]> = Vec::with_capacity(count);
@@ -216,7 +235,10 @@ fn census(path: &str) -> Result<(), String> {
         i = j;
     }
     let dup_frac = 1.0 - (distinct as f64) / (count as f64);
-    println!("CENSUS count={count} distinct={distinct} duplicates={} dup_frac={dup_frac:.6} max_mult={max_mult}", count - distinct);
+    println!(
+        "CENSUS count={count} distinct={distinct} duplicates={} dup_frac={dup_frac:.6} max_mult={max_mult}",
+        count - distinct
+    );
     // the multiplicity distribution, bucketed
     let mut b1 = 0usize;
     let mut b2 = 0usize;
@@ -237,9 +259,13 @@ fn census(path: &str) -> Result<(), String> {
     let gens = vertex_generators(2, 2, 2, 12);
     let order = order_from_generators(&gens, n);
     println!("GROUP |G|={order} generators={}", gens.len());
-    let mut rng = 9941399u64.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut rng = 9941399u64
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
     let mut nxt = |m: u64| {
-        rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        rng = rng
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (rng >> 33) % m
     };
 
@@ -295,7 +321,11 @@ fn census(path: &str) -> Result<(), String> {
             }
         }
         if (e + 1) % 500 == 0 {
-            eprintln!("census: orbit sample {}/{} elements, hits so far {hits}", e + 1, E);
+            eprintln!(
+                "census: orbit sample {}/{} elements, hits so far {hits}",
+                e + 1,
+                E
+            );
         }
     }
     let pairs = (R * E) as f64;
