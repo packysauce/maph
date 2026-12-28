@@ -1021,3 +1021,17 @@ the next harness rung).
   ~10^11 pairs vs the 10^9 line) says the verdict will be the GPU's;
   the A/B's parity (the sets EQUAL on the q12 states) means the
   kernels are ready — only the width bridge is missing.
+
+## The two-pass correction (2026-12-27)
+
+The walk's log interleaves TWO DD passes (the count pass, then the
+materialize pass — each re-logging steps 1..507 with its own clock).
+The "the walk was flying" read was wrong: the step 424 @ 55.5s line
+was the COUNT pass's cruise, not the post-explosion state. The
+walk's true profile: the count pass cheap, then the materialize
+pass's step-409 explosion (the 9.94M transient) and the step-410+
+GIANT GRIND — the same hours-wall as the probe, ~1 core, ~98 steps.
+The elapsed-backward tell (63.4s at 409, then 55.5s at 424) was the
+two clocks, missed. The CPU walk is killed for good per Patrick's
+order; the q12 delivery = the GPU lane's job entirely. The lesson:
+read the log's pass structure before reading its pace.
