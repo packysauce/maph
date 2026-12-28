@@ -85,7 +85,7 @@ fn the_tower_catalogue_emits() {
     {
         let rows = Rows::of_scenario(2, 2, 2, 2).expect("q=2 certifies");
         assert_eq!((rows.count(), rows.width()), (16, 9));
-        let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto).expect("the walk");
+        let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto, None).expect("the walk");
         let mut rays = Vec::new();
         for mk in &report.masks {
             let face = Face::certify(&rows, verts_of(mk)).expect("the class certifies");

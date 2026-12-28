@@ -66,7 +66,7 @@ fn main() {
         [a, b, c, d] => (*a, *b, *c, *d),
         _ => (2, 2, 2, 4),
     };
-    let report = walk_classes(sa, oa, sb, ob, 100_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, 100_000, HoloPolicy::Auto, None).expect("the walk");
     let q = ob;
     let fibres_a = oa.pow(sa as u32); // the Alice strategies: the rows
     let fibres_b = ob.pow(sb as u32); // the Bob strategies: the columns

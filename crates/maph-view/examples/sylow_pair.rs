@@ -70,7 +70,7 @@ fn draw_scenario(
     width: usize,
     height: usize,
 ) -> i64 {
-    let report = walk_classes(sa, oa, sb, ob, 200_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, 200_000, HoloPolicy::Auto, None).expect("the walk");
     let n_a = oa.pow(sa as u32); // the Alice strategies: the 2-Sylow rows
     let group_gap = 6usize; // the 2-Sylow separator
     let panel_gap = 28usize;

@@ -42,8 +42,8 @@ fn digit_set<const Q: usize>(mask: &[u64], total: usize) -> Vec<(usize, usize, u
 
 fn main() {
     // the tower rows: q-1 and q of the same family, walked once each
-    let lo = walk_classes(2, 2, 2, 3, 100_000, HoloPolicy::Auto).expect("the q3 walk");
-    let hi = walk_classes(2, 2, 2, 4, 100_000, HoloPolicy::Auto).expect("the q4 walk");
+    let lo = walk_classes(2, 2, 2, 3, 100_000, HoloPolicy::Auto, None).expect("the q3 walk");
+    let hi = walk_classes(2, 2, 2, 4, 100_000, HoloPolicy::Auto, None).expect("the q4 walk");
     // the digit-sets, the low rung's embedded (its digits are a subset
     // of the high rung's: 0,1,2 ⊂ 0..4)
     let lo_sets: Vec<Vec<(usize, usize, usize)>> = lo

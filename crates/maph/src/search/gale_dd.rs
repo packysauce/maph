@@ -39,6 +39,66 @@ use crate::search::group::{compose, order_from_generators};
 use crate::search::pivot::{Canonicaliser, neighbour, stabiliser_generators_of};
 use crate::structure::pow2_mask::{Pow2, Pow2Mask, Words, words_for_bits};
 
+/// The W-erased screen/adjacency delegate — the bridge the GPU rides through.
+///
+/// The DD's cut loop (the candidate-pair screen plus the adjacency test) is
+/// const-generic over [`Pow2Mask<W>`], and this core crate cannot depend on the
+/// GPU crate (maph-gpu is workspace-excluded and owns every `unsafe`), so the
+/// bridge runs the other way: the core defines this trait, maph-gpu implements
+/// it, and the walk carries `Option<&dyn ScreenAdjDelegate>` through the DD.
+/// `None` — the default everywhere — is the inline CPU path, byte-identical.
+///
+/// Object-safe by construction: every method takes `&self` and plain slices, and
+/// the mask width `W` is a runtime argument (the GPU's per-width pipeline cache
+/// is keyed by the runtime width already, so the trait erases the const
+/// parameter rather than mirroring it). The exactness contract rides in the
+/// name: the exact i128 ray synthesis never crosses — the delegate covers only
+/// the screen (the candidate-pair filter) and the adjacency (the coplanarity
+/// test), both with proven set semantics; the DD treats their outputs as sets.
+pub trait ScreenAdjDelegate: Send + Sync {
+    /// The regime switch: the GPU takes a cut when its candidate-pair space
+    /// (`|pos| * |neg|`) reaches this many pairs. The measured crossover puts
+    /// the small pools (<= 2112 candidates) at CPU microseconds against GPU
+    /// dispatch overhead, and the giant cuts (~10^11 pair spaces) at CPU
+    /// minutes; 10^8 pairs is the principled default — the GPU wins only the
+    /// giant pools.
+    fn min_pairs(&self) -> u128;
+
+    /// One cut's screen + adjacency, over the cut's bucket-sorted state:
+    ///
+    /// - `words`: the mask width `W` (a runtime argument),
+    /// - `pos` / `neg`: the support masks, `words` u64s each,
+    /// - `pos_ray_idx` / `neg_ray_idx`: the global ray indices that address the
+    ///   `zero_bit32` table (the pair's own two rays in the witness scan),
+    /// - `has_holo`: whether the top word carries the coprime-stride hologram,
+    /// - `max_union`: the dimension-2 filter (`u_pop > max_union` dies),
+    /// - `pop_end`: the bucket budget — `pop_end[u]` = the number of rays with
+    ///   popcount `<= u`, so witnesses hide only among the first `pop_end[u]`,
+    /// - `zero_bit32` / `rw_stride`: the transposed zero-bit table,
+    ///   `[bit * rw_stride + ray_word]`,
+    /// - `m_base`: the compacted data-bit count of the masks.
+    ///
+    /// Returns the adjacent pairs as `(pos_index, neg_index)` into the passed
+    /// slices. The DD treats them as a set; a delegate that returns them sorted
+    /// by `(pi, ni)` — the CPU rayon collect's order — keeps the pool's arrival
+    /// order, and with it the whole walk's checkpoint, bit-reproducible across
+    /// the bridge.
+    fn screen_adj(
+        &self,
+        words: usize,
+        pos: &[&[u64]],
+        neg: &[&[u64]],
+        pos_ray_idx: &[usize],
+        neg_ray_idx: &[usize],
+        has_holo: bool,
+        max_union: u32,
+        pop_end: &[usize],
+        zero_bit32: &[u32],
+        rw_stride: usize,
+        m_base: usize,
+    ) -> Result<Vec<(u32, u32)>, String>;
+}
+
 /// Result of an exact Gale-Dual Double Description run.
 #[derive(Debug, Clone)]
 pub struct GaleResult {
@@ -203,7 +263,8 @@ fn gale_dual_dd_fixed<const W: usize>(
     want_rays: bool,
     holo: HoloPolicy,
     mut trace: Option<&mut Vec<Vec<Pow2Mask<W>>>>,
-) -> GaleResult
+    delegate: Option<&dyn ScreenAdjDelegate>,
+) -> Result<GaleResult, String>
 where
     Words<W>: Pow2,
 {
@@ -377,88 +438,132 @@ where
             (1u64 << (m_base % 64)) - 1
         };
 
-        // Screen & verify adjacent (p, n) pairs in parallel across all cores
-        let adj_pairs: Vec<(usize, usize)> = (0..pos.len())
-            .into_par_iter()
-            .flat_map_iter(|pi| {
-                let pm = pos_masks[pi];
-                let rp = pos[pi].0;
-                let wp = rp >> 5;
-                let bp = 1u32 << (rp & 31);
-                let mut local = Vec::new();
-                let mut z_bits = Vec::with_capacity(mask_bits);
+        // Screen & verify adjacent (p, n) pairs — the regime switch. When a
+        // delegate is attached and this cut's candidate-pair space crosses the
+        // delegate's threshold, the screen and the adjacency hop across the
+        // bridge (the delegate marshals, dispatches, and returns the adjacent
+        // pairs sorted by (pi, ni) — the CPU collect's order — so the pool's
+        // arrival order, and with it the whole walk's checkpoint, is
+        // bit-reproducible across the bridge). The exact i128 synthesis below
+        // never crosses. No delegate, or a cut under the threshold: the inline
+        // CPU path, byte-identical.
+        let adj_pairs: Vec<(usize, usize)> = match delegate {
+            Some(delegate) if (pos.len() as u128) * (neg.len() as u128) >= delegate.min_pairs() => {
+                let pos_refs: Vec<&[u64]> = pos_masks.iter().map(|m| &m.w[..]).collect();
+                let neg_refs: Vec<&[u64]> = neg_masks.iter().map(|m| &m.w[..]).collect();
+                let pos_idx: Vec<usize> = pos.iter().map(|&(i, _)| i).collect();
+                let neg_idx: Vec<usize> = neg.iter().map(|&(i, _)| i).collect();
+                let gpu_t0 = std::time::Instant::now();
+                let gpu_pairs: Vec<(u32, u32)> = delegate
+                    .screen_adj(
+                        W,
+                        &pos_refs,
+                        &neg_refs,
+                        &pos_idx,
+                        &neg_idx,
+                        has_holo,
+                        max_u as u32,
+                        &pop_end,
+                        &zero_bit32,
+                        rw_stride,
+                        m_base,
+                    )
+                    .map_err(|e| format!("the GPU delegate, step {}/{}: {e}", step + 1, k))?;
+                eprintln!(
+                    "dd: gpu step {}/{} pairs={} adjacent={} gpu={:.1}s",
+                    step + 1,
+                    k,
+                    (pos.len() as u128) * (neg.len() as u128),
+                    gpu_pairs.len(),
+                    gpu_t0.elapsed().as_secs_f64()
+                );
+                gpu_pairs
+                    .into_iter()
+                    .map(|(a, b)| (a as usize, b as usize))
+                    .collect()
+            }
+            _ => (0..pos.len())
+                .into_par_iter()
+                .flat_map_iter(|pi| {
+                    let pm = pos_masks[pi];
+                    let rp = pos[pi].0;
+                    let wp = rp >> 5;
+                    let bp = 1u32 << (rp & 31);
+                    let mut local = Vec::new();
+                    let mut z_bits = Vec::with_capacity(mask_bits);
 
-                for (ni, &nm) in neg_masks.iter().enumerate() {
-                    let u = pm.union(&nm);
-                    let u_pop = u.popcount_real(has_holo) as usize;
-                    if u_pop > max_u {
-                        continue;
-                    }
-                    let lim = pop_end[u_pop];
-                    if lim == 0 {
-                        local.push((pi, ni));
-                        continue;
-                    }
-                    z_bits.clear();
-                    // Check hologram zero-bits first (each kills witnesses across multiple coordinates!)
-                    if has_holo {
-                        let mut inv = !u.w[W - 1];
-                        let base = (W - 1) * 64;
-                        while inv != 0 {
-                            z_bits.push(base + inv.trailing_zeros() as usize);
-                            inv &= inv - 1;
+                    for (ni, &nm) in neg_masks.iter().enumerate() {
+                        let u = pm.union(&nm);
+                        let u_pop = u.popcount_real(has_holo) as usize;
+                        if u_pop > max_u {
+                            continue;
                         }
-                    }
-                    for wi in 0..n_real_words {
-                        let mut inv = !u.w[wi];
-                        if wi + 1 == n_real_words {
-                            inv &= last_word_mask;
+                        let lim = pop_end[u_pop];
+                        if lim == 0 {
+                            local.push((pi, ni));
+                            continue;
                         }
-                        let base = wi * 64;
-                        while inv != 0 {
-                            z_bits.push(base + inv.trailing_zeros() as usize);
-                            inv &= inv - 1;
+                        z_bits.clear();
+                        // Check hologram zero-bits first (each kills witnesses across multiple coordinates!)
+                        if has_holo {
+                            let mut inv = !u.w[W - 1];
+                            let base = (W - 1) * 64;
+                            while inv != 0 {
+                                z_bits.push(base + inv.trailing_zeros() as usize);
+                                inv &= inv - 1;
+                            }
                         }
-                    }
+                        for wi in 0..n_real_words {
+                            let mut inv = !u.w[wi];
+                            if wi + 1 == n_real_words {
+                                inv &= last_word_mask;
+                            }
+                            let base = wi * 64;
+                            while inv != 0 {
+                                z_bits.push(base + inv.trailing_zeros() as usize);
+                                inv &= inv - 1;
+                            }
+                        }
 
-                    let rn = neg[ni].0;
-                    let wn = rn >> 5;
-                    let bn = 1u32 << (rn & 31);
-                    let n_rw = lim.div_ceil(32);
-                    let last_bits = lim & 31;
-                    let last_mask = if last_bits == 0 {
-                        u32::MAX
-                    } else {
-                        (1u32 << last_bits) - 1
-                    };
+                        let rn = neg[ni].0;
+                        let wn = rn >> 5;
+                        let bn = 1u32 << (rn & 31);
+                        let n_rw = lim.div_ceil(32);
+                        let last_bits = lim & 31;
+                        let last_mask = if last_bits == 0 {
+                            u32::MAX
+                        } else {
+                            (1u32 << last_bits) - 1
+                        };
 
-                    let mut adj = true;
-                    for w in 0..n_rw {
-                        let mut cand = if w + 1 == n_rw { last_mask } else { u32::MAX };
-                        if w == wp {
-                            cand &= !bp;
-                        }
-                        if w == wn {
-                            cand &= !bn;
-                        }
-                        for &zb in &z_bits {
-                            cand &= zero_bit32[zb * rw_stride + w];
-                            if cand == 0 {
+                        let mut adj = true;
+                        for w in 0..n_rw {
+                            let mut cand = if w + 1 == n_rw { last_mask } else { u32::MAX };
+                            if w == wp {
+                                cand &= !bp;
+                            }
+                            if w == wn {
+                                cand &= !bn;
+                            }
+                            for &zb in &z_bits {
+                                cand &= zero_bit32[zb * rw_stride + w];
+                                if cand == 0 {
+                                    break;
+                                }
+                            }
+                            if cand != 0 {
+                                adj = false;
                                 break;
                             }
                         }
-                        if cand != 0 {
-                            adj = false;
-                            break;
+                        if adj {
+                            local.push((pi, ni));
                         }
                     }
-                    if adj {
-                        local.push((pi, ni));
-                    }
-                }
-                local
-            })
-            .collect();
+                    local
+                })
+                .collect(),
+        };
 
         // Synthesize next rays in exact i128 arithmetic — directly into
         // the exact-capacity pool: no per-pair Vecs, no Vec-of-Vecs
@@ -548,7 +653,7 @@ where
         }
     }
 
-    GaleResult {
+    Ok(GaleResult {
         m,
         k,
         apexes: apex_cols.len(),
@@ -559,7 +664,7 @@ where
         masks: out_masks,
         rays: out_rays,
         elapsed_s: t0.elapsed().as_secs_f64(),
-    }
+    })
 }
 
 /// Dispatch exact Gale-Dual DD to the smallest power-of-two [`Pow2Mask`] (`2..=64` words)
@@ -585,6 +690,23 @@ pub fn gale_dual_dd_with_holo(
     want_rays: bool,
     holo: HoloPolicy,
 ) -> Result<GaleResult, String> {
+    gale_dual_dd_with_holo_delegate(m, eqs, ray_cap, want_rays, holo, None)
+}
+
+/// Dispatch exact Gale-Dual DD with an explicit [`HoloPolicy`] and an optional
+/// [`ScreenAdjDelegate`] — the GPU bridge's entry point. The delegate takes the
+/// screen and the adjacency on the cuts whose candidate-pair space crosses its
+/// [`ScreenAdjDelegate::min_pairs`] threshold; the bucket sorts, the hologram
+/// policy and the exact i128 ray synthesis all stay on the CPU either way.
+/// `None` is the plain [`gale_dual_dd_with_holo`] run, byte-identical.
+pub fn gale_dual_dd_with_holo_delegate(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+    holo: HoloPolicy,
+    delegate: Option<&dyn ScreenAdjDelegate>,
+) -> Result<GaleResult, String> {
     let m_base = (0..m)
         .filter(|&j| eqs.iter().any(|row| row[j] != 0))
         .count();
@@ -596,12 +718,12 @@ pub fn gale_dual_dd_with_holo(
         _ => base_w,
     };
     match w {
-        2 => gale_dual_dd_laddered::<2>(m, eqs, ray_cap, want_rays, holo),
-        4 => gale_dual_dd_laddered::<4>(m, eqs, ray_cap, want_rays, holo),
-        8 => gale_dual_dd_laddered::<8>(m, eqs, ray_cap, want_rays, holo),
-        16 => gale_dual_dd_laddered::<16>(m, eqs, ray_cap, want_rays, holo),
-        32 => gale_dual_dd_laddered::<32>(m, eqs, ray_cap, want_rays, holo),
-        64 => gale_dual_dd_laddered::<64>(m, eqs, ray_cap, want_rays, holo),
+        2 => gale_dual_dd_laddered::<2>(m, eqs, ray_cap, want_rays, holo, delegate),
+        4 => gale_dual_dd_laddered::<4>(m, eqs, ray_cap, want_rays, holo, delegate),
+        8 => gale_dual_dd_laddered::<8>(m, eqs, ray_cap, want_rays, holo, delegate),
+        16 => gale_dual_dd_laddered::<16>(m, eqs, ray_cap, want_rays, holo, delegate),
+        32 => gale_dual_dd_laddered::<32>(m, eqs, ray_cap, want_rays, holo, delegate),
+        64 => gale_dual_dd_laddered::<64>(m, eqs, ray_cap, want_rays, holo, delegate),
         w => Err(format!(
             "Gale matrix width m={m} (m_base={m_base}, holo={holo:?}) needs {w} words (>{} bits), exceeding Pow2Mask<64>",
             64 * 64
@@ -624,7 +746,7 @@ where
     Words<W>: Pow2,
 {
     let mut buf: Vec<Vec<Pow2Mask<W>>> = Vec::new();
-    let r = gale_dual_dd_fixed::<W>(m, eqs, ray_cap, want_rays, holo, Some(&mut buf));
+    let r = gale_dual_dd_fixed::<W>(m, eqs, ray_cap, want_rays, holo, Some(&mut buf), None)?;
     Ok((r, buf))
 }
 
@@ -640,6 +762,7 @@ fn gale_dual_dd_laddered<const W: usize>(
     ray_cap: usize,
     want_rays: bool,
     holo: HoloPolicy,
+    delegate: Option<&dyn ScreenAdjDelegate>,
 ) -> Result<GaleResult, String>
 where
     Words<W>: Pow2,
@@ -647,7 +770,7 @@ where
     let mut eqs_v: Vec<Vec<i128>> = eqs.to_vec();
     let mut attempt = 0u64;
     loop {
-        let r = gale_dual_dd_fixed::<W>(m, &eqs_v, ray_cap, want_rays, holo, None);
+        let r = gale_dual_dd_fixed::<W>(m, &eqs_v, ray_cap, want_rays, holo, None, delegate)?;
         if !r.capped || attempt >= 4 {
             return Ok(r);
         }
@@ -1557,6 +1680,12 @@ pub struct WalkReport {
 /// rows over vertex indices), run the exact DD over it — every extreme
 /// slack-vector's zero set is a facet's tight-vertex mask — and group the
 /// masks into classes under the scenario group.
+///
+/// `delegate` is the GPU bridge ([`ScreenAdjDelegate`], built by maph-gpu):
+/// `None` — the default — is the inline CPU path, byte-identical. When
+/// attached, the delegate takes the screen and the adjacency on the cuts whose
+/// candidate-pair space crosses its [`ScreenAdjDelegate::min_pairs`] threshold;
+/// the exact i128 ray synthesis stays here either way.
 pub fn walk_classes(
     settings_a: usize,
     outcomes_a: usize,
@@ -1564,6 +1693,7 @@ pub fn walk_classes(
     outcomes_b: usize,
     ray_cap: usize,
     holo: HoloPolicy,
+    delegate: Option<&dyn ScreenAdjDelegate>,
 ) -> Result<WalkReport, String> {
     let t0 = std::time::Instant::now();
     let vertices =
@@ -1615,7 +1745,7 @@ pub fn walk_classes(
     // the exact DD over the gale rows, masks only: every extreme ray's
     // support mask carries its zero set (the facet's tight vertices) as the
     // complement, and the ray vectors themselves are never materialised
-    let result = gale_dual_dd_with_holo(n, &gale_rows, ray_cap, false, holo)?;
+    let result = gale_dual_dd_with_holo_delegate(n, &gale_rows, ray_cap, false, holo, delegate)?;
     if result.capped {
         return Err(format!(
             "the walk hit the ray cap ({ray_cap}); raise --ray-cap"

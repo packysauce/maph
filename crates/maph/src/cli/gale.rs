@@ -109,7 +109,7 @@ pub fn gale(
             let [sa, oa, sb, ob] = parts.as_slice() else {
                 return Err("the scenario wants four numbers".to_string());
             };
-            let report = walk_classes(*sa, *oa, *sb, *ob, 100_000, HoloPolicy::Auto)?;
+            let report = walk_classes(*sa, *oa, *sb, *ob, 100_000, HoloPolicy::Auto, None)?;
             let vertices = maph::search::facets::behaviours(*sa, *oa, *sb, *ob);
             let (coords, _) = maph::search::facets::affine_coordinates(&vertices);
             let hom_rows: Vec<Vec<maph::number::frac::Frac>> = coords
@@ -609,7 +609,8 @@ pub fn gale(
             } else {
                 ray_cap
             };
-            let report = maph::search::gale_dd::walk_classes(sa, oa, sb, ob, cap, holo_policy)?;
+            let report =
+                maph::search::gale_dd::walk_classes(sa, oa, sb, ob, cap, holo_policy, None)?;
             // the walk's checkpoint write: `--out` is the primary, but
             // `--checkpoint` writes too when `--out` is absent — the shared
             // arg struct accepts both, and silently ignoring `--checkpoint`

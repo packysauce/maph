@@ -271,6 +271,7 @@ fn build_scenario<const Q: usize>(out: &mut Vec<String>) -> serde_json::Value {
             2,
             1_000,
             maph::search::gale_dd::HoloPolicy::Auto,
+            None,
         )
         .expect("the q=2 walk");
         let mut rays = Vec::new();

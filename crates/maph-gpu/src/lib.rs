@@ -30,6 +30,7 @@ mod ab;
 pub use ab::{
     adjacency_ab, regen_report, regen_sweep, screen_ab, screen_ab_sweep, AbReport,
 };
+pub use maph::search::gale_dd::ScreenAdjDelegate;
 
 type DeviceObj = Retained<ProtocolObject<dyn MTLDevice>>;
 type BufferObj = Retained<ProtocolObject<dyn MTLBuffer>>;
@@ -282,6 +283,151 @@ pub fn screen_pairs_gpu<const W: usize>(
     Ok((out, total))
 }
 
+/// The windowed GPU screen — the bridge's dispatch. Same proven kernel as
+/// [`screen_pairs_gpu`], but the cut is screened in `nEnd - nStart` windows over
+/// the neg dimension (the kernel's own `nStart`/`nEnd` window, the returned `ni`
+/// already global): the candidate buffer is window-pairs worth of `uint4` slots
+/// — every (pi, ni) thread emits at most one candidate, so no window can
+/// overflow — allocated once per cut with no host zero-fill (the kernel writes
+/// every slot it counts), and the pos/neg streams marshal once per cut, not
+/// once per window. The per-window counts sum to the exact candidate total.
+pub fn screen_pairs_gpu_windowed<const W: usize>(
+    pos: &[[u64; W]],
+    neg: &[[u64; W]],
+    has_holo: bool,
+    max_union: u32,
+    window_neg: usize,
+) -> Result<(Vec<(u32, u32, u32)>, u32), String> {
+    if W < 2 || !W.is_power_of_two() {
+        return Err(format!("the mask width {W} must be a pow2 >= 2"));
+    }
+    let ray_u32 = W * 2;
+    let window_neg = window_neg.max(1).min(neg.len().max(1));
+    // every pair in a window emits at most one candidate: a window's own pair
+    // count is always a sufficient emit buffer
+    let max_out: usize = pos.len() * window_neg;
+
+    if pos.is_empty() || neg.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+
+    // marshal once per cut
+    let mut pos_bytes: Vec<u32> = Vec::with_capacity(pos.len() * ray_u32);
+    let mut neg_bytes: Vec<u32> = Vec::with_capacity(neg.len() * ray_u32);
+    for m in pos {
+        for w in m {
+            pos_bytes.push(*w as u32);
+            pos_bytes.push((*w >> 32) as u32);
+        }
+    }
+    for m in neg {
+        for w in m {
+            neg_bytes.push(*w as u32);
+            neg_bytes.push((*w >> 32) as u32);
+        }
+    }
+
+    let ctx = metal_context()?;
+    let map = pipelines_for(W)?;
+    let pipes = map.get(&W).expect("the width was just inserted");
+    let queue = &ctx.queue;
+    let pipeline = &pipes.pipeline_screen;
+    let device = &ctx.device;
+
+    let shared = MTLResourceOptions::from_bits_retain(0); // StorageModeShared
+    unsafe fn bytes_buf(
+        device: &DeviceObj,
+        bytes: &[u32],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 4, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    // the unsynchronised buffers: cfg and count are written by the CPU between
+    // windows, the candidate slots are all written by the kernel before any
+    // read — no zero-fill is needed anywhere
+    unsafe fn raw_buf(
+        device: &DeviceObj,
+        len_bytes: usize,
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            device
+                .newBufferWithLength_options(len_bytes, opts)
+                .ok_or_else(|| format!("a {len_bytes}-byte buffer refused to be created"))
+        }
+    }
+    let pos_buf = unsafe { bytes_buf(&device, &pos_bytes, shared)? };
+    let neg_buf = unsafe { bytes_buf(&device, &neg_bytes, shared)? };
+    let count_buf = unsafe { raw_buf(&device, 4, shared)? };
+    let cand_buf = unsafe { raw_buf(&device, max_out * 16, shared)? };
+    let cfg_buf = unsafe { raw_buf(&device, 36, shared)? };
+
+    // the CPU-side window loop: rewrite cfg (and reset the count) through the
+    // shared-storage contents pointers, then one dispatch per window
+    let cfg_ptr = unsafe { cfg_buf.contents().as_ptr() as *mut u32 };
+    let count_ptr = unsafe { count_buf.contents().as_ptr() as *mut u32 };
+    let cand_ptr = unsafe { cand_buf.contents().as_ptr() as *const (u32, u32, u32, u32) };
+    let mut cands: Vec<(u32, u32, u32)> = Vec::new();
+    let mut total: u32 = 0;
+    for (a, b) in (0..neg.len()).step_by(window_neg).map(|a| (a, (a + window_neg).min(neg.len()))) {
+        unsafe {
+            *cfg_ptr.add(0) = pos.len() as u32;
+            *cfg_ptr.add(1) = neg.len() as u32;
+            *cfg_ptr.add(2) = a as u32;
+            *cfg_ptr.add(3) = b as u32;
+            *cfg_ptr.add(4) = (W * 64) as u32;
+            *cfg_ptr.add(5) = max_union;
+            *cfg_ptr.add(6) = 0;
+            *cfg_ptr.add(7) = max_out as u32;
+            *cfg_ptr.add(8) = has_holo as u32;
+            *count_ptr = 0;
+        }
+        let cmd = queue
+            .commandBuffer()
+            .ok_or_else(|| "the command buffer refused to be created".to_string())?;
+        let enc = cmd
+            .computeCommandEncoder()
+            .ok_or_else(|| "the encoder refused to be created".to_string())?;
+        enc.setComputePipelineState(&pipeline);
+        unsafe {
+            enc.setBuffer_offset_atIndex(Some(&pos_buf), 0, 0);
+            enc.setBuffer_offset_atIndex(Some(&neg_buf), 0, 1);
+            enc.setBuffer_offset_atIndex(Some(&count_buf), 0, 2);
+            enc.setBuffer_offset_atIndex(Some(&cand_buf), 0, 3);
+            enc.setBuffer_offset_atIndex(Some(&cfg_buf), 0, 4);
+        }
+        enc.dispatchThreads_threadsPerThreadgroup(
+            MTLSize {
+                width: (b - a).max(1),
+                height: pos.len().max(1),
+                depth: 1,
+            },
+            MTLSize {
+                width: 8,
+                height: 8,
+                depth: 1,
+            },
+        );
+        enc.endEncoding();
+        cmd.commit();
+        cmd.waitUntilCompleted();
+        let count = unsafe { *count_ptr };
+        total = total.saturating_add(count);
+        let n = (count as usize).min(max_out);
+        for i in 0..n {
+            let c = unsafe { *cand_ptr.add(i) };
+            cands.push((c.0, c.1, c.2));
+        }
+    }
+    Ok((cands, total))
+}
+
 /// The GPU adjacency test: dispatch `gale_test_adj` over the candidate
 /// stream the screen produced, and return the adjacent pairs `(pi, ni)`
 /// in arrival order (compare as sets).
@@ -434,6 +580,196 @@ pub fn test_adj_gpu<const W: usize>(
     }
     let _ = ray_u32;
     Ok(out)
+}
+
+/// The GPU screen/adjacency delegate — the bridge maph-gpu contributes to
+/// [`maph::search::gale_dd::walk_classes`]. Attach it (or `None` — the CPU
+/// default, byte-identical) through
+/// [`maph::search::gale_dd::gale_dual_dd_with_holo_delegate`].
+///
+/// Per cut, under the regime switch: marshal the pos/neg supports once, screen
+/// in neg windows (the candidate buffer stays window-bounded and the per-window
+/// counts sum exactly — no candidate is ever dropped), run the proven
+/// adjacency over the candidates in chunks (each chunk's own length is always
+/// a sufficient emit buffer), and return the adjacent pairs sorted by
+/// `(pi, ni)` — the CPU rayon collect's order — so the walk's checkpoint is
+/// bit-reproducible across the bridge. The exact i128 ray synthesis never
+/// crosses: this delegate covers only the screen and the adjacency, both with
+/// proven set semantics (the candidate/adjacent SETS are the contract).
+///
+/// The hologram convention, pinned: the kernels zero mask words `W-2` AND
+/// `W-1` under `hasHolo` (the screen's popcount excision, the adj kernel's
+/// zero-bit scan — two u64 words at every width) while the CPU oracle
+/// ([`Pow2Mask::popcount_real`]) zeroes only the last word, where the
+/// coprime-stride hologram rides. The two agree exactly when word `W-2`
+/// carries no data bits, i.e. `m_base <= (W - 2) * 64`; the delegate asserts
+/// that and refuses the cut honestly rather than mis-screen it. (The walked
+/// regimes are clear: q8 runs `W=4`, `m_base=256`, no hologram; q12 runs
+/// `W=16`, `m_base=576 <= 896` with the hologram on.)
+#[derive(Debug, Clone)]
+pub struct GpuScreenAdj {
+    /// The regime switch: the GPU takes a cut when its pos x neg pair space
+    /// reaches this many pairs (the trait's [`ScreenAdjDelegate::min_pairs`]).
+    /// The measured crossover: the small pools ran CPU 0.01ms vs GPU 0.25ms+,
+    /// so the default engages the GPU only on the giant pools.
+    pub min_pairs: u128,
+    /// The screen's window target: at most this many (pi, ni) pairs per
+    /// dispatch, so the candidate emit buffer (window pairs x 16 bytes)
+    /// stays bounded.
+    pub screen_window_pairs: usize,
+    /// The adjacency's chunk: at most this many candidates per dispatch, so
+    /// the out buffer (chunk x 8 bytes) stays bounded.
+    pub adj_chunk: usize,
+}
+
+impl Default for GpuScreenAdj {
+    fn default() -> Self {
+        Self {
+            min_pairs: 100_000_000,
+            screen_window_pairs: 32_000_000,
+            adj_chunk: 16_000_000,
+        }
+    }
+}
+
+impl ScreenAdjDelegate for GpuScreenAdj {
+    fn min_pairs(&self) -> u128 {
+        self.min_pairs
+    }
+
+    fn screen_adj(
+        &self,
+        words: usize,
+        pos: &[&[u64]],
+        neg: &[&[u64]],
+        pos_ray_idx: &[usize],
+        neg_ray_idx: &[usize],
+        has_holo: bool,
+        max_union: u32,
+        pop_end: &[usize],
+        zero_bit32: &[u32],
+        rw_stride: usize,
+        m_base: usize,
+    ) -> Result<Vec<(u32, u32)>, String> {
+        match words {
+            2 => self.run::<2>(
+                pos, neg, pos_ray_idx, neg_ray_idx, has_holo, max_union, pop_end, zero_bit32,
+                rw_stride, m_base,
+            ),
+            4 => self.run::<4>(
+                pos, neg, pos_ray_idx, neg_ray_idx, has_holo, max_union, pop_end, zero_bit32,
+                rw_stride, m_base,
+            ),
+            8 => self.run::<8>(
+                pos, neg, pos_ray_idx, neg_ray_idx, has_holo, max_union, pop_end, zero_bit32,
+                rw_stride, m_base,
+            ),
+            16 => self.run::<16>(
+                pos, neg, pos_ray_idx, neg_ray_idx, has_holo, max_union, pop_end, zero_bit32,
+                rw_stride, m_base,
+            ),
+            32 => self.run::<32>(
+                pos, neg, pos_ray_idx, neg_ray_idx, has_holo, max_union, pop_end, zero_bit32,
+                rw_stride, m_base,
+            ),
+            64 => self.run::<64>(
+                pos, neg, pos_ray_idx, neg_ray_idx, has_holo, max_union, pop_end, zero_bit32,
+                rw_stride, m_base,
+            ),
+            w => Err(format!("no GPU pipeline for the mask width {w}")),
+        }
+    }
+}
+
+impl GpuScreenAdj {
+    #[allow(clippy::too_many_arguments)]
+    fn run<const W: usize>(
+        &self,
+        pos: &[&[u64]],
+        neg: &[&[u64]],
+        pos_ray_idx: &[usize],
+        neg_ray_idx: &[usize],
+        has_holo: bool,
+        max_union: u32,
+        pop_end: &[usize],
+        zero_bit32: &[u32],
+        rw_stride: usize,
+        m_base: usize,
+    ) -> Result<Vec<(u32, u32)>, String> {
+        // the hologram convention, asserted per cut: the kernels zero words
+        // W-2 AND W-1 under hasHolo, the CPU oracle only word W-1 — sound iff
+        // word W-2 carries no data bits
+        if has_holo && m_base > (W - 2) * 64 {
+            return Err(format!(
+                "the GPU bridge's hologram convention zeroes mask words {} and {} under hasHolo, but m_base {m_base} puts data bits in word {} — refusing this cut rather than mis-screening it",
+                W - 2,
+                W - 1,
+                (m_base - 1) / 64
+            ));
+        }
+        if pos.is_empty() || neg.is_empty() {
+            return Ok(Vec::new());
+        }
+        // the slices are exactly `W` u64s each (the DD's Pow2Mask rows,
+        // widened): a flat copy into the const-width arrays the proven
+        // dispatches take
+        let mut pos_arr: Vec<[u64; W]> = Vec::with_capacity(pos.len());
+        for r in pos {
+            let mut a = [0u64; W];
+            if r.len() != W {
+                return Err(format!(
+                    "the delegate's mask rows must be {W} u64s wide, got {}",
+                    r.len()
+                ));
+            }
+            a.copy_from_slice(r);
+            pos_arr.push(a);
+        }
+        let mut neg_arr: Vec<[u64; W]> = Vec::with_capacity(neg.len());
+        for r in neg {
+            let mut a = [0u64; W];
+            a.copy_from_slice(r);
+            neg_arr.push(a);
+        }
+        let pos_i32: Vec<i32> = pos_ray_idx.iter().map(|&x| x as i32).collect();
+        let neg_i32: Vec<i32> = neg_ray_idx.iter().map(|&x| x as i32).collect();
+        let pop_i32: Vec<i32> = pop_end.iter().map(|&x| x as i32).collect();
+
+        // 1. the screen, windowed over neg: each (pi, ni) thread emits at most
+        //    one candidate, so a window's own pair count is always a
+        //    sufficient emit buffer — the candidate set is exact, no slot cap
+        //    ever truncates it
+        let window_neg = (self.screen_window_pairs / pos.len().max(1))
+            .clamp(1, neg.len().max(1));
+        let (cands, _total) =
+            screen_pairs_gpu_windowed(&pos_arr, &neg_arr, has_holo, max_union, window_neg)?;
+
+        // 2. the adjacency, chunked: each candidate emits at most one output
+        //    pair, so a chunk's own length is always a sufficient out buffer
+        let mut pairs: Vec<(u32, u32)> = Vec::new();
+        for chunk in cands.chunks(self.adj_chunk.max(1)) {
+            let got = test_adj_gpu(
+                &pos_arr,
+                &neg_arr,
+                &pos_i32,
+                &neg_i32,
+                &pop_i32,
+                zero_bit32,
+                rw_stride,
+                chunk,
+                m_base as u32,
+                chunk.len() as u32,
+            )?;
+            pairs.extend(got);
+        }
+
+        // 3. the CPU collect's order: sorted by (pi, ni). The DD treats the
+        //    pairs as a set, and the sort makes the pool's arrival order —
+        //    and the whole walk's checkpoint — bit-reproducible across the
+        //    bridge.
+        pairs.sort_unstable();
+        Ok(pairs)
+    }
 }
 
 /// The GPU breeder: dispatch `breed_facets_z4` — the stochastic facet
