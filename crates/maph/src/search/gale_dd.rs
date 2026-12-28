@@ -153,10 +153,12 @@ pub struct DdStats {
     /// List-nominated candidates the exact test rejected (graph-drift
     /// evidence; expected 0 while the lists stay certified).
     pub candidate_rejects: u64,
-    /// Rule 1's grown-filter boundary re-verifications (see the update block).
-    pub boundary_checks: u64,
-    /// Of those, the pairs the exact test accepted (real grown-filter edges).
-    pub boundary_hits: u64,
+    /// Rule 1's popcount-filter evaluations (survivor pairs, per cut).
+    pub rule1_pairs: u64,
+    /// Rule 2's popcount-filter evaluations ((new ray, survivor) pairs).
+    pub rule2_pairs: u64,
+    /// Rule 3's candidate evaluations (shared-parent new-ray pairs).
+    pub rule3_pairs: u64,
     /// The rule-update adjacency probes (list scans across the churn).
     pub update_probes: u128,
     /// The largest maintained-graph edge count seen (undirected, doubled).
@@ -524,6 +526,7 @@ where
     let list_mode = mode != AdjacencyMode::Brute;
     let mut adj: Vec<Vec<u32>> = Vec::new();
     let mut graph_ready = false;
+    let mut hits_prev: u128 = 0;
 
     for step in 0..k {
         let n_rays = masks.len();
@@ -687,12 +690,36 @@ where
         // In the list modes the maintained lists REPLACE the brute screen
         // (that replacement is the three-orders-of-magnitude point): the
         // first cut bootstraps the full pairwise graph by the brute screen
-        // once, and every later cut nominates its pos-neg candidates from the
-        // lists and exact-verifies each one — so only a false-negative list
-        // edge could corrupt the walk, which the parity instrument and the
-        // byte gates certify against. The delegate's screen is bypassed in
-        // these modes.
-        let adj_pairs: Vec<(usize, usize)> = if list_mode {
+        // once, and every later cut nominates its pos-neg candidates from
+        // the lists and exact-verifies each one — so only a false-negative
+        // list edge could corrupt the walk, which the parity instrument and
+        // the byte gates certify against. The delegate's screen is bypassed
+        // in these modes.
+        //
+        // THE REGIME SWITCH (the honest hybrid): keeping the graph exact
+        // costs O(|Z|^2 + hits x |Z|) per cut — the survivor part's
+        // exactification is the price of the resurrection case (see the
+        // update block). At degenerate giant cuts that price exceeds the
+        // brute screen it would spare, so the cut falls back to the brute
+        // screen and the graph goes stale (re-bootstrapped at a later cut
+        // only when THAT also breaks even). Pure break-even rule: the list
+        // route runs iff its estimated pair evaluations are at most the
+        // brute screen's |pos| x |neg|. Parity mode always lists (the
+        // instrument certifies the graph at every cut).
+        let brute_pairs = (pos.len() as u128) * (neg.len() as u128);
+        let use_lists = if !list_mode {
+            false
+        } else if mode == AdjacencyMode::Parity {
+            true
+        } else {
+            let zc = zeros.len() as u128;
+            let mut exact_est = zc * zc / 2 + zc * hits_prev + hits_prev * hits_prev / 2;
+            if !graph_ready {
+                exact_est += (n_rays as u128 * n_rays as u128) / 2;
+            }
+            exact_est <= brute_pairs
+        };
+        let adj_pairs: Vec<(usize, usize)> = if use_lists {
             if !graph_ready {
                 // THE BOOTSTRAP: the first cut computes the FULL pairwise
                 // adjacency by the brute screen once — the one O(n^2) spend
@@ -823,6 +850,19 @@ where
             );
             hits
         } else {
+            // THE FALLBACK: the brute screen for this cut; the maintained
+            // graph goes stale (its exactification here would cost more
+            // than the screen it spares) — re-bootstrapped later only when
+            // that also breaks even.
+            if list_mode {
+                graph_ready = false;
+                eprintln!(
+                    "dd: brute-fallback step {}/{} pairs={}",
+                    step + 1,
+                    k,
+                    brute_pairs
+                );
+            }
             match delegate {
                 Some(delegate)
                     if (pos.len() as u128) * (neg.len() as u128) >= delegate.min_pairs() =>
@@ -943,6 +983,18 @@ where
                     .collect(),
             }
         };
+        // the route bookkeeping: the next list decision's rule-2 estimate
+        // rides the actual hits count, whichever route produced them; the
+        // fallback's brute touches count here (the list arm counts its own)
+        if list_mode {
+            hits_prev = adj_pairs.len() as u128;
+            if !use_lists {
+                if let Some(s) = stats.as_deref_mut() {
+                    s.brute_pair_touches += brute_pairs;
+                    s.hits += adj_pairs.len() as u128;
+                }
+            }
+        }
 
         // Synthesize next rays in exact i128 arithmetic — directly into
         // the exact-capacity pool: no per-pair Vecs, no Vec-of-Vecs
@@ -1037,7 +1089,7 @@ where
         // witness, would under-generate — the parity instrument and the
         // byte gates are the arbiter of whether that gap fires on real
         // rungs.
-        if list_mode && step + 1 < k {
+        if list_mode && graph_ready && step + 1 < k {
             let max_u_next = step + 3;
             let dd_debug = std::env::var("MAPH_DD_DEBUG").is_ok();
             if dd_debug {
@@ -1066,112 +1118,213 @@ where
                         .collect::<Vec<_>>()
                 );
             }
-            let mut z_new = vec![u32::MAX; n_rays];
-            for (d, &z) in zeros.iter().enumerate() {
-                z_new[z] = d as u32;
-            }
             let mut new_adj: Vec<Vec<u32>> = vec![Vec::new(); next_n];
-            // rule 1: the survivors' edges — the Z ∩ Z slice of the old graph
-            for (d, &z) in zeros.iter().enumerate() {
-                let lst = &mut new_adj[d];
-                for &x in &adj[z] {
-                    let zx = z_new[x as usize];
-                    if zx != u32::MAX {
-                        lst.push(zx);
+
+            // ---- THE CORRECTED WITNESS TABLE over R' = Z ∪ new ----
+            //
+            // The new pool's adjacency predicate counts witnesses among R'
+            // ONLY: the dropped crossing rays (P ∪ N) must not witness, and
+            // the new rays must. The pool's `zero_bit32` table has columns
+            // for all of them mixed, so the update builds its own table:
+            // one column per survivor (its pool mask) and one per new ray
+            // (its parent-union mask), ordered by real popcount with a
+            // prefix bound — the same shape as `zero_bit32` + `pop_end`,
+            // corrected for R'. This is what makes the survivor-part of
+            // the graph exact: the naive "copy the Z∩Z edges" rule is NOT
+            // — a dropped crossing ray can be a survivor pair's only old
+            // witness (the resurrection case, observed live at (2,2,2,3)
+            // cut 2) and a new ray can witness a previously-adjacent pair.
+            let zcols = zeros.len();
+            let scols = adj_pairs.len();
+            let n_cols = zcols + scols;
+            let mut col_masks: Vec<Pow2Mask<W>> = Vec::with_capacity(n_cols);
+            for &z in zeros.iter() {
+                col_masks.push(masks[z]);
+            }
+            for &(pi, ni) in adj_pairs.iter() {
+                col_masks.push(pos_masks[pi].union(&neg_masks[ni]));
+            }
+            let col_pops: Vec<usize> = col_masks
+                .iter()
+                .map(|m| m.popcount_real(has_holo) as usize)
+                .collect();
+            // popcount order (stable) + the inverse map + the prefix bound
+            let mut order: Vec<u32> = (0..n_cols as u32).collect();
+            order.sort_by_key(|&c| col_pops[c as usize]);
+            let mut pos_of = vec![0u32; n_cols];
+            for (p, &c) in order.iter().enumerate() {
+                pos_of[c as usize] = p as u32;
+            }
+            let mut cw_counts = vec![0usize; mask_bits + 2];
+            for &p in &col_pops {
+                cw_counts[p + 1] += 1;
+            }
+            for p in 1..=mask_bits + 1 {
+                cw_counts[p] += cw_counts[p - 1];
+            }
+            let cw_prefix: Vec<usize> = cw_counts[..mask_bits + 1].to_vec();
+
+            let n_cw32 = n_cols.div_ceil(32);
+            let cw_stride = (n_cw32 + 3) & !3;
+            let mut table2 = vec![u32::MAX; zb_rows * cw_stride];
+            for (p, &c) in order.iter().enumerate() {
+                let mk = &col_masks[c as usize];
+                let cw = p >> 5;
+                let cb = 1u32 << (p & 31);
+                for wi in 0..active_words {
+                    let mut x = mk.w[wi];
+                    let base = wi * 64;
+                    while x != 0 {
+                        let b = base + x.trailing_zeros() as usize;
+                        if b < zb_rows {
+                            table2[b * cw_stride + cw] &= !cb;
+                        }
+                        x &= x - 1;
                     }
                 }
             }
-            // the grown-filter boundary: survivor pairs first testable next cut
-            let mut boundary_checks = 0u64;
-            let mut boundary_hits = 0u64;
-            let mut up_scratch: Vec<usize> = Vec::with_capacity(mask_bits);
-            for (a, &za) in zeros.iter().enumerate() {
-                for &zb in &zeros[a + 1..] {
-                    if masks[za].union_popcount(&masks[zb], has_holo) as usize == max_u_next {
-                        boundary_checks += 1;
-                        if pair_adjacent(
-                            &masks[za],
-                            &masks[zb],
-                            za,
-                            zb,
-                            has_holo,
-                            max_u_next,
-                            &pop_end,
-                            &zero_bit32,
-                            rw_stride,
-                            n_real_words,
-                            last_word_mask,
-                            &mut up_scratch,
-                        ) {
-                            boundary_hits += 1;
-                            let (da, db) = (z_new[za], z_new[zb]);
-                            new_adj[da as usize].push(db);
-                            new_adj[db as usize].push(da);
+
+            // The exact R'-predicate for two R'-rays given by their column
+            // masks and their OWN order positions (excluded as self):
+            // `popcount(supp(a) | supp(b)) <= max_u_next` and no third R'
+            // column's support inside the union.
+            let mut cw_z_bits: Vec<usize> = Vec::with_capacity(mask_bits);
+            let mut adjacent_in_rprime =
+                |ca: &Pow2Mask<W>, cb: &Pow2Mask<W>, ea: u32, eb: u32| -> bool {
+                    let u = ca.union(cb);
+                    let u_pop = u.popcount_real(has_holo) as usize;
+                    if u_pop > max_u_next {
+                        return false;
+                    }
+                    cw_z_bits.clear();
+                    if has_holo {
+                        let mut inv = !u.w[W - 1];
+                        let base = (W - 1) * 64;
+                        while inv != 0 {
+                            cw_z_bits.push(base + inv.trailing_zeros() as usize);
+                            inv &= inv - 1;
                         }
                     }
-                }
-            }
-            // rule 2: a new ray's survivor edges = the intersection of its
-            // parents' old adjacency lists, restricted to the survivors Z
-            let mut probes = 0u128;
-            for (k_i, &(pi, ni)) in adj_pairs.iter().enumerate() {
-                let rp = pos[pi].0;
-                let rn = neg[ni].0;
-                let dst = (zeros.len() + k_i) as u32;
-                let la = &adj[rp];
-                let lb = &adj[rn];
-                let mut ia = 0usize;
-                let mut ib = 0usize;
-                while ia < la.len() && ib < lb.len() {
-                    probes += 1;
-                    let x = la[ia];
-                    let y = lb[ib];
-                    if x == y {
-                        let zx = z_new[x as usize];
-                        if zx != u32::MAX {
-                            new_adj[dst as usize].push(zx);
-                            new_adj[zx as usize].push(dst);
+                    for wi in 0..n_real_words {
+                        let mut inv = !u.w[wi];
+                        if wi + 1 == n_real_words {
+                            inv &= last_word_mask;
                         }
-                        ia += 1;
-                        ib += 1;
-                    } else if x < y {
-                        ia += 1;
+                        let base = wi * 64;
+                        while inv != 0 {
+                            cw_z_bits.push(base + inv.trailing_zeros() as usize);
+                            inv &= inv - 1;
+                        }
+                    }
+                    let n_active = cw_prefix[u_pop];
+                    let n_rw2 = n_active.div_ceil(32);
+                    let last_bits2 = n_active & 31;
+                    let last_mask2 = if last_bits2 == 0 {
+                        u32::MAX
                     } else {
-                        ib += 1;
+                        (1u32 << last_bits2) - 1
+                    };
+                    let wa = ea as usize >> 5;
+                    let ba = 1u32 << (ea & 31);
+                    let wb = eb as usize >> 5;
+                    let bb = 1u32 << (eb & 31);
+                    for w in 0..n_rw2 {
+                        let mut cand = if w + 1 == n_rw2 { last_mask2 } else { u32::MAX };
+                        if w == wa {
+                            cand &= !ba;
+                        }
+                        if w == wb {
+                            cand &= !bb;
+                        }
+                        for &zb in cw_z_bits.iter() {
+                            cand &= table2[zb * cw_stride + w];
+                            if cand == 0 {
+                                break;
+                            }
+                        }
+                        if cand != 0 {
+                            return false;
+                        }
+                    }
+                    true
+                };
+
+            // rule 1, exact: every survivor pair through the R'-predicate.
+            // Cost: O(|Z|^2) popcount filters — the honest price of the
+            // survivor part's exactness (the crossing rules' copy is not
+            // exact under degeneracy).
+            let mut r1_pairs = 0u64;
+            for a in 0..zcols {
+                for b in (a + 1)..zcols {
+                    r1_pairs += 1;
+                    if adjacent_in_rprime(&col_masks[a], &col_masks[b], pos_of[a], pos_of[b]) {
+                        new_adj[a].push(b as u32);
+                        new_adj[b].push(a as u32);
                     }
                 }
             }
-            // rule 3a: new rays sharing a pos parent — adj_pairs is sorted by
-            // (pi, ni), so each parent's hits are contiguous
-            let mut g0 = 0usize;
-            while g0 < adj_pairs.len() {
-                let mut g1 = g0;
-                let pi0 = adj_pairs[g0].0;
-                while g1 < adj_pairs.len() && adj_pairs[g1].0 == pi0 {
-                    g1 += 1;
-                }
-                if g1 - g0 > 1 {
-                    let mut gset: HashMap<u32, u32> = HashMap::with_capacity(g1 - g0);
-                    for k_i in g0..g1 {
-                        gset.insert(neg[adj_pairs[k_i].1].0 as u32, k_i as u32);
+            // rule 2, exact: every (new ray, survivor) pair through the
+            // R'-predicate. Cost: O(hits x |Z|) filters.
+            let mut r2_pairs = 0u64;
+            for k in 0..scols {
+                let d1 = zcols + k;
+                for d in 0..zcols {
+                    r2_pairs += 1;
+                    if adjacent_in_rprime(&col_masks[d1], &col_masks[d], pos_of[d1], pos_of[d]) {
+                        new_adj[d1].push(d as u32);
+                        new_adj[d].push(d1 as u32);
                     }
-                    for k_i in g0..g1 {
-                        let rn = neg[adj_pairs[k_i].1].0;
-                        for &x in &adj[rn] {
-                            probes += 1;
-                            if let Some(&k2) = gset.get(&x) {
-                                let d1 = (zeros.len() + k_i) as u32;
-                                let d2 = zeros.len() as u32 + k2;
-                                new_adj[d1 as usize].push(d2);
-                                new_adj[d2 as usize].push(d1);
+                }
+            }
+            // rule 3: new rays sharing a parent — the candidates come from
+            // the crossing rule (shared pos parent: other parents adjacent
+            // in the old graph; shared neg parent: symmetric; no shared
+            // parent: no edge — Fukuda & Prodon 1996, §4), and every
+            // candidate is then exact-tested through the R'-predicate, so
+            // the rule is sound regardless; its completeness rests on the
+            // shared-parent necessity and is what the parity instrument
+            // arbitrates.
+            let mut r3_pairs = 0u64;
+            let mut probes = 0u128;
+            {
+                // (a) shared pos parent — adj_pairs is sorted by (pi, ni),
+                // so each parent's hits are contiguous
+                let mut g0 = 0usize;
+                while g0 < adj_pairs.len() {
+                    let mut g1 = g0;
+                    let pi0 = adj_pairs[g0].0;
+                    while g1 < adj_pairs.len() && adj_pairs[g1].0 == pi0 {
+                        g1 += 1;
+                    }
+                    if g1 - g0 > 1 {
+                        let mut gset: HashMap<u32, u32> = HashMap::with_capacity(g1 - g0);
+                        for k_i in g0..g1 {
+                            gset.insert(neg[adj_pairs[k_i].1].0 as u32, k_i as u32);
+                        }
+                        for k_i in g0..g1 {
+                            let rn = neg[adj_pairs[k_i].1].0;
+                            for &x in &adj[rn] {
+                                probes += 1;
+                                if let Some(&k2) = gset.get(&x) {
+                                    r3_pairs += 1;
+                                    let d1 = zcols + k_i;
+                                    let d2 = zcols + k2 as usize;
+                                    if adjacent_in_rprime(
+                                        &col_masks[d1],
+                                        &col_masks[d2],
+                                        pos_of[d1],
+                                        pos_of[d2],
+                                    ) {
+                                        new_adj[d1].push(d2 as u32);
+                                        new_adj[d2].push(d1 as u32);
+                                    }
+                                }
                             }
                         }
                     }
+                    g0 = g1;
                 }
-                g0 = g1;
-            }
-            // rule 3b: new rays sharing a neg parent
-            {
+                // (b) shared neg parent
                 let mut nmap: HashMap<u32, Vec<u32>> = HashMap::new();
                 for (k_i, &(_, ni)) in adj_pairs.iter().enumerate() {
                     nmap.entry(neg[ni].0 as u32).or_default().push(k_i as u32);
@@ -1187,10 +1340,18 @@ where
                             for &x in &adj[rp] {
                                 probes += 1;
                                 if let Some(&k2) = pset.get(&x) {
-                                    let d1 = (zeros.len() + kk as usize) as u32;
-                                    let d2 = zeros.len() as u32 + k2;
-                                    new_adj[d1 as usize].push(d2);
-                                    new_adj[d2 as usize].push(d1);
+                                    r3_pairs += 1;
+                                    let d1 = zcols + kk as usize;
+                                    let d2 = zcols + k2 as usize;
+                                    if adjacent_in_rprime(
+                                        &col_masks[d1],
+                                        &col_masks[d2],
+                                        pos_of[d1],
+                                        pos_of[d2],
+                                    ) {
+                                        new_adj[d1].push(d2 as u32);
+                                        new_adj[d2].push(d1 as u32);
+                                    }
                                 }
                             }
                         }
@@ -1208,8 +1369,9 @@ where
                 );
             }
             if let Some(s) = stats.as_deref_mut() {
-                s.boundary_checks += boundary_checks;
-                s.boundary_hits += boundary_hits;
+                s.rule1_pairs += r1_pairs;
+                s.rule2_pairs += r2_pairs;
+                s.rule3_pairs += r3_pairs;
                 s.update_probes += probes;
                 s.graph_edge_max = s
                     .graph_edge_max

@@ -3,7 +3,7 @@
 //! in. The probe: zeta_12^2 = zeta_4 = i, zeta_12^4 = zeta_3,
 //! zeta_12^6 = -1, zeta_12^12 = 1 — the tower's rungs, each exact.
 use maph::number::frac::Frac;
-use maph::structure::cyclotomic::Cyclotomic;
+use maph::structure::cyclotomic_integers::Cyclotomic;
 
 fn main() {
     type Z12 = Cyclotomic<12>;

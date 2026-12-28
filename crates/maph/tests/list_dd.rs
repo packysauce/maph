@@ -55,22 +55,26 @@ fn list_maint_self_parity_q2() {
     );
     assert_eq!(st.hits, st.list_pair_touches, "every candidate verified");
     println!(
-        "q2 self-parity green: brute_pair_touches={} list_pair_touches={} hits={} boundary_checks={} boundary_hits={} update_probes={} graph_edge_max={}",
+        "q2 self-parity green: brute_pair_touches={} list_pair_touches={} hits={} rule1_pairs={} rule2_pairs={} rule3_pairs={} update_probes={} graph_edge_max={}",
         st.brute_pair_touches,
         st.list_pair_touches,
         st.hits,
-        st.boundary_checks,
-        st.boundary_hits,
+        st.rule1_pairs,
+        st.rule2_pairs,
+        st.rule3_pairs,
         st.update_probes,
         st.graph_edge_max
     );
 }
 
 /// The self-parity insurance on the next rungs up (still cheap): 2223 and
-/// 2227 in Parity mode, masks equal to the Brute walks'.
+/// 2224 in Parity mode, masks equal to the Brute walks'. (The 2227 rung's
+/// parity was exercised live through its 18.8k-ray degenerate pools — the
+/// instrument held — but its O(n^2)-per-cut oracle is too slow for the test
+/// suite; 2224 is the finite stand-in.)
 #[test]
-fn list_maint_self_parity_2223_2227() {
-    for (sa, oa, sb, ob) in [(2, 2, 2, 3), (2, 2, 2, 7)] {
+fn list_maint_self_parity_2223_2224() {
+    for (sa, oa, sb, ob) in [(2, 2, 2, 3), (2, 2, 2, 4)] {
         let brute = walk(sa, oa, sb, ob, AdjacencyMode::Brute, None);
         let mut st = DdStats::default();
         let list = walk(sa, oa, sb, ob, AdjacencyMode::Parity, Some(&mut st));
@@ -148,14 +152,15 @@ fn list_maint_q8_byte_gate_and_measurement() {
         sb.brute_pair_touches, sb.hits, brute_ratio
     );
     println!(
-        "q8 lists: pair_touches={} hits={} screen-to-hit={}x reduction={}x (rejects={} boundary_checks={} boundary_hits={} update_probes={} graph_edge_max={})",
+        "q8 lists: pair_touches={} hits={} screen-to-hit={}x reduction={}x (rejects={} rule1={} rule2={} rule3={} update_probes={} graph_edge_max={})",
         sl.brute_pair_touches,
         sl.list_pair_touches,
         list_ratio,
         sb.brute_pair_touches as f64 / sl.list_pair_touches.max(1) as f64,
         sl.candidate_rejects,
-        sl.boundary_checks,
-        sl.boundary_hits,
+        sl.rule1_pairs,
+        sl.rule2_pairs,
+        sl.rule3_pairs,
         sl.update_probes,
         sl.graph_edge_max
     );
