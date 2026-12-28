@@ -760,3 +760,56 @@ only need the relationships?" The honest split:
   model: the candidate-lattice size vs the vertex count. The 0/48
   says the naive candidate set was wrong, not that the lane is
   closed.
+
+## The nomenclature hierarchy + the OpenGL stack answer (2026-12-27, Patrick's)
+
+The hierarchy from the root, each object born from the previous:
+
+1. **The scenario** (sa, oa, sb, ob) — the four numbers; the root of
+   everything. It defines:
+2. **The polytope** — NS (the no-signaling set), the convex body.
+3. **The vertices** — the polytope's extreme points: the behaviors,
+   the strategy torus's points (4^4 = 256 at (2,4,2,4)); the
+   addressbook's addresses.
+4. **The modes** — the Fourier dual coordinates (the (fa, fb)
+   frequencies); the spectrum lives here; the subfield/ring laws
+   constrain which modes may carry energy.
+5. **The rays (the functionals)** — the exact value-functions over
+   the vertices, 49-wide at (2,4,2,4); the class's "gene expression"
+   (spike 007's reading). The facet law ties 4 to 3: the functional
+   vanishes exactly on its tight vertex set.
+6. **The faces / the facets** — the polytope's boundary pieces: a
+   vertex subset certified as a face; a facet = the codim-1 wall.
+7. **The group G** — the scenario's symmetry group (the party
+   digit-permutations and the phase rotations; |G(2,2,2,4)| =
+   2,654,208 = 16(7!)^2, kernel-checked).
+8. **The orbits** — the G-orbits of facets.
+9. **THE CLASSES = the facet-orbit representatives** — the census's
+   currency: 34 at (2,4,2,4). The class = the orbit-class of walls;
+   the nomenclature's root is the scenario, and "class" is
+   orbit-class shorthand. The mask = the representative's tight-vertex
+   snapshot; the stabilizer = the subgroup that fixes the
+   representative.
+
+The OpenGL stack question: pushing/popping transform matrices along
+the walk — does it only help find vertices, or classes? **The
+answer: it finds CLASSES, because the class IS the transform
+closure.** The orbit of a facet = its images under the group's
+transforms; a transform stack IS the group action enumerated. The
+walk finds one representative; the stack generates the orbit; the
+dedupe certificate is Theorem B (the marginal orbit signature); and
+the STABILIZER falls out of the stack itself: the transformations
+that map the object to itself are the stack subsequence that
+returns to the same frame — the OpenGL pop-to-same-view as the
+stabilizer witness.
+
+The certified precedent: the orbit-DD already runs this (the
+intermediate-ray explosion folded back by the orbit symmetry — the
+measured collapse x9.3, x24.3, x72.5 at q = 3, 4, 5, growing ~2.6x
+per rung). The nuance: the stack acts on the DUAL side (the rays and
+the modes, the 49-wide functionals) — the walk's cost is the ray
+enumeration, not the vertex list, so the stack folds the explosion
+where the explosion actually lives. The q12 implication: the
+collapse factor grows with the rung, so the stack's leverage is
+highest exactly where the wall is thickest — the hours-long q12 walk
+is the tail call the stack shortens.
