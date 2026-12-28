@@ -8,7 +8,9 @@
 //! `cargo run --features bevy --bin bevy-nca -- --preset worms`
 //! `cargo run --features bevy --bin bevy-nca -- --preset fabric --screenshot out/nca.png`
 //! `cargo run --features bevy --bin bevy-nca -- --preset worms --under-the-hood`
-//! (`H` toggles the under-the-hood panel: raw f32 state readback, stats, hex, row slice)
+//! `cargo run --features bevy --bin bevy-nca -- --preset worms --bare [--channel N]`
+//! (`B` toggles the bare grid: nearest-neighbour, no abs, no bloom, no tonemap, no dither;
+//!  `1`-`4` choose the channel in bare mode; `H` toggles the raw readback panel)
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
@@ -20,6 +22,7 @@ use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::core_pipeline::tonemapping::DebandDither;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
+use bevy::image::ImageSampler;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
@@ -27,8 +30,8 @@ use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
     BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
     BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
-    ComputePipelineDescriptor, PipelineCache, ShaderStages, StorageTextureAccess, TextureFormat,
-    TextureUsages,
+    ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages, StorageTextureAccess,
+    TextureDimension, TextureFormat, TextureUsages,
     binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
@@ -89,6 +92,13 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let chosen = choose(&arguments);
     let under_the_hood = arguments.iter().any(|a| a == "--under-the-hood");
+    let bare = arguments.iter().any(|a| a == "--bare");
+    let bare_channel = arguments
+        .windows(2)
+        .find(|w| w[0] == "--channel")
+        .and_then(|w| w[1].parse::<usize>().ok())
+        .filter(|channel| *channel < CHANNELS)
+        .unwrap_or(0);
     let shot = arguments
         .iter()
         .position(|a| a == "--screenshot")
@@ -129,11 +139,17 @@ fn main() {
         name: chosen.name.clone(),
         kernel: chosen.nca.clone(),
         under_the_hood,
+        bare,
+        bare_channel,
     })
     .insert_resource(InitialCells(initial_cells))
     .init_resource::<UnderHoodSeen>()
+    .init_resource::<BareSeen>()
     .add_systems(Startup, setup)
-    .add_systems(Update, (keys, tick, under_hood_view));
+    .add_systems(
+        Update,
+        (keys, tick, under_hood_view, bare_view, bare_camera),
+    );
     if let Some(path) = shot {
         app.insert_resource(Shot { path, frames: 0 })
             .add_systems(Update, take_shot);
@@ -151,6 +167,8 @@ struct Config {
     name: String,
     kernel: MultiNca,
     under_the_hood: bool,
+    bare: bool,
+    bare_channel: usize,
 }
 
 #[derive(Resource, Clone, ExtractResource)]
@@ -164,6 +182,15 @@ struct Paused(bool);
 struct Readout;
 
 #[derive(Component)]
+struct PlotSprite;
+
+#[derive(Component)]
+struct BareSprite;
+
+#[derive(Component)]
+struct InfoPanel;
+
+#[derive(Component)]
 struct UnderHoodPanel;
 
 #[derive(Component)]
@@ -171,6 +198,15 @@ struct UnderHoodText;
 
 #[derive(Resource, Default)]
 struct UnderHoodSeen(u64);
+
+#[derive(Resource)]
+struct BareImage(Handle<Image>);
+
+#[derive(Resource, Default)]
+struct BareSeen {
+    version: u64,
+    channel: usize,
+}
 
 /// The raw GPU state readback, shared from the render world to the UI.
 #[derive(Clone)]
@@ -210,6 +246,21 @@ fn setup(
         TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING;
     let plot = images.add(image);
 
+    let mut bare_image = Image::new(
+        Extent3d {
+            width: PIXELS,
+            height: PIXELS,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        vec![0u8; (PIXELS * PIXELS * 4) as usize],
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    bare_image.sampler = ImageSampler::nearest();
+    let bare = images.add(bare_image);
+    commands.insert_resource(BareImage(bare.clone()));
+
     let text = config.kernel.wgsl_module(PIXELS as usize);
     let shader = shaders.add(Shader::from_wgsl(text, "nca_kernel.wgsl"));
     commands.insert_resource(NcaShader(shader));
@@ -232,6 +283,17 @@ fn setup(
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 1.0),
+        PlotSprite,
+    ));
+    commands.spawn((
+        Sprite {
+            image: bare,
+            custom_size: Some(Vec2::splat(768.0)),
+            ..default()
+        },
+        Transform::from_xyz(0.0, 0.0, 1.5),
+        Visibility::Hidden,
+        BareSprite,
     ));
 
     commands
@@ -247,6 +309,7 @@ fn setup(
                 ..default()
             },
             BackgroundColor(Color::srgba(0.02, 0.025, 0.03, 0.86)),
+            InfoPanel,
         ))
         .with_children(|panel| {
             panel.spawn((
@@ -282,7 +345,7 @@ fn setup(
                 TextColor(Color::srgb(0.80, 0.85, 0.88)),
             ));
             panel.spawn((
-                Text::new("space    pause\nR        re-seed\nH        under the hood"),
+                Text::new("space    pause\nR        re-seed\nB        bare grid\n1-4      bare channel\nH        under the hood"),
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
                     font_size: FontSize::Px(13.0),
@@ -349,6 +412,19 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config:
     if keys.just_pressed(KeyCode::KeyH) {
         config.under_the_hood = !config.under_the_hood;
     }
+    if keys.just_pressed(KeyCode::KeyB) {
+        config.bare = !config.bare;
+    }
+    for (key, channel) in [
+        (KeyCode::Digit1, 0),
+        (KeyCode::Digit2, 1),
+        (KeyCode::Digit3, 2),
+        (KeyCode::Digit4, 3),
+    ] {
+        if keys.just_pressed(key) {
+            config.bare_channel = channel;
+        }
+    }
 }
 
 fn tick(
@@ -362,7 +438,14 @@ fn tick(
     }
     if let Ok(mut text) = readout.single_mut() {
         let state = if paused.0 { "paused" } else { "running" };
-        text.0 = format!("step {} · {state} · gpu f32", config.step);
+        text.0 = if config.bare {
+            format!(
+                "step {} · {state} · bare ch{} · no bloom/tonemap",
+                config.step, config.bare_channel
+            )
+        } else {
+            format!("step {} · {state} · gpu f32", config.step)
+        };
     }
 }
 
@@ -498,6 +581,89 @@ fn format_snapshot(snapshot: &RawSnapshot) -> String {
         "note: on-screen colours are clamp/abs → Rgba16Float → tonemap+bloom;\nthis panel is the state buffer read back, not the display."
     );
     out
+}
+
+fn bare_view(
+    config: Res<Config>,
+    bare_image: Res<BareImage>,
+    mut images: ResMut<Assets<Image>>,
+    mut seen: ResMut<BareSeen>,
+    mut plot_vis: Query<&mut Visibility, (With<PlotSprite>, Without<BareSprite>)>,
+    mut bare_vis: Query<&mut Visibility, (With<BareSprite>, Without<PlotSprite>)>,
+    mut info: Query<&mut Node, With<InfoPanel>>,
+) {
+    for mut node in &mut info {
+        node.display = if config.bare {
+            Display::None
+        } else {
+            Display::Flex
+        };
+    }
+    for mut visibility in &mut plot_vis {
+        *visibility = if config.bare {
+            Visibility::Hidden
+        } else {
+            Visibility::Visible
+        };
+    }
+    for mut visibility in &mut bare_vis {
+        *visibility = if config.bare {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+    if !config.bare {
+        return;
+    }
+    let guard = raw_snapshot().lock().expect("snapshot lock");
+    let Some(snapshot) = guard.as_ref() else {
+        return;
+    };
+    if seen.version == snapshot.version && seen.channel == config.bare_channel {
+        return;
+    }
+    seen.version = snapshot.version;
+    seen.channel = config.bare_channel;
+    if let Some(mut image) = images.get_mut(&bare_image.0) {
+        let cells = (PIXELS * PIXELS) as usize;
+        let mut data = vec![0u8; cells * 4];
+        for i in 0..cells {
+            let value = snapshot.cells[i * CHANNELS + config.bare_channel];
+            let gray = (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+            let base = i * 4;
+            data[base] = gray;
+            data[base + 1] = gray;
+            data[base + 2] = gray;
+            data[base + 3] = 255;
+        }
+        image.data = Some(data);
+    }
+}
+
+fn bare_camera(
+    config: Res<Config>,
+    mut bloom: Query<&mut Bloom>,
+    mut tonemap: Query<&mut Tonemapping>,
+    mut dither: Query<&mut DebandDither>,
+) {
+    for mut bloom in &mut bloom {
+        bloom.intensity = if config.bare { 0.0 } else { 0.22 };
+    }
+    for mut tonemapping in &mut tonemap {
+        *tonemapping = if config.bare {
+            Tonemapping::None
+        } else {
+            Tonemapping::AgX
+        };
+    }
+    for mut dither in &mut dither {
+        *dither = if config.bare {
+            DebandDither::Disabled
+        } else {
+            DebandDither::Enabled
+        };
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -730,11 +896,13 @@ fn readback_state(
     let (Some(config), Some(buffers), Some(flip)) = (config, buffers, flip) else {
         return;
     };
-    if !config.under_the_hood {
+    let active = config.under_the_hood || config.bare;
+    if !active {
         read.was_on = false;
         return;
     }
-    if read.was_on && read.tick % 20 != 0 {
+    let interval = if config.under_the_hood { 20 } else { 4 };
+    if read.was_on && read.tick % interval != 0 {
         read.tick += 1;
         return;
     }
