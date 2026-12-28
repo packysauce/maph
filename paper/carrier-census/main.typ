@@ -71,6 +71,7 @@ the cost retires, the proof completes — and the next rung judges.*
 
 #include "theorems/C-rydberg.typ"
 #include "theorems/I-vocabulary.typ"
+#include "theorems/L-profile.typ"
 
 == How expensive is the census?
 
