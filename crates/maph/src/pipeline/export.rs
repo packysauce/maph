@@ -431,5 +431,27 @@ pub fn gauss_lean() -> String {
     out.push_str("-- `gauss::SquaredModulusIsTheModulus` -- for all four characters.\n\n");
     out.push_str("-- The characters above are the input to that sum, and they are checked here.\n");
     out.push_str("end ProofCarry.Gauss\n");
+    out.push_str(&split_lean());
+    out
+}
+
+/// The N ≡ 1 (mod 8) total-split receipt for `Phi_8 = x^4 + 1`:
+/// `Z[zeta_8]/(N) = F_N^4` iff `x^4 + 1` has four roots mod `N` (for prime `N` this is `N ≡ 1 mod 8`).
+/// Lean re-checks the root lists at the two pinned total-split moduli, 17 and 137.
+pub fn split_lean() -> String {
+    let mut out = String::new();
+    out.push_str("namespace ProofCarry.Split\n\n");
+    out.push_str(
+        "-- The N mod 8 fork of Phi_8 = x^4 + 1: one machine for N == 2 (ramified), two for\n",
+    );
+    out.push_str(
+        "-- N == 3, 5, 7, and four for N == 1 (mod 8). The roots at the two pinned moduli are\n",
+    );
+    out.push_str("-- checked here by Lean's own kernel.\n\n");
+    out.push_str("def splitRoots (p : Nat) : List Nat :=\n");
+    out.push_str("  (List.range p).filter (fun r => (r ^ 4 + 1) % p == 0)\n\n");
+    out.push_str("theorem split_roots_17 : splitRoots 17 = [2, 8, 9, 15] := by decide\n\n");
+    out.push_str("theorem split_roots_137 : splitRoots 137 = [10, 41, 96, 127] := by decide\n\n");
+    out.push_str("end ProofCarry.Split\n");
     out
 }
