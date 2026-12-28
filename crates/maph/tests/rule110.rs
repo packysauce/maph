@@ -580,3 +580,102 @@ fn the_quotient_census_obeys_crt_for_coprime_moduli() {
         assert_eq!(sab, expected_sig, "N={}, w={w}: signature", a * b);
     }
 }
+
+fn quotient_mul(n: i64, a: [i64; 4], b: [i64; 4]) -> [i64; 4] {
+    [
+        a[0] * b[0] - (a[1] * b[3] + a[2] * b[2] + a[3] * b[1]),
+        a[0] * b[1] + a[1] * b[0] - (a[2] * b[3] + a[3] * b[2]),
+        a[0] * b[2] + a[1] * b[1] + a[2] * b[0] - a[3] * b[3],
+        a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0],
+    ]
+    .map(|v| v.rem_euclid(n))
+}
+
+fn quotient_rule(n: i64, l: [i64; 4], c: [i64; 4], r: [i64; 4]) -> [i64; 4] {
+    let cr = quotient_mul(n, c, r);
+    let lcr = quotient_mul(n, quotient_mul(n, l, c), r);
+    [
+        c[0] + r[0] - cr[0] - lcr[0],
+        c[1] + r[1] - cr[1] - lcr[1],
+        c[2] + r[2] - cr[2] - lcr[2],
+        c[3] + r[3] - cr[3] - lcr[3],
+    ]
+    .map(|v| v.rem_euclid(n))
+}
+
+fn quotient_closure(n: i64, w: usize, cap: usize) -> (Vec<Vec<[i64; 4]>>, usize, usize) {
+    let mut row = vec![[0i64, 0, 0, 0]; w];
+    row[w / 2] = [0, 1, 0, 0];
+    let mut states = Vec::new();
+    let mut seen = std::collections::HashMap::new();
+    for generation in 0..cap {
+        if let Some(&earlier) = seen.get(&row) {
+            return (states, earlier, generation - earlier);
+        }
+        seen.insert(row.clone(), generation);
+        states.push(row.clone());
+        let mut next = vec![[0i64, 0, 0, 0]; w];
+        for cell in 0..w {
+            next[cell] = quotient_rule(n, row[(cell + w - 1) % w], row[cell], row[(cell + 1) % w]);
+        }
+        row = next;
+    }
+    panic!("N={n}, w={w}: no closure inside {cap} generations");
+}
+
+fn quotient_signature(
+    states: &Vec<Vec<[i64; 4]>>,
+    t0: usize,
+    q: usize,
+    w: usize,
+) -> Option<(usize, usize)> {
+    for p in 1..q {
+        for d in 0..w {
+            if (0..q).all(|g| {
+                (0..w).all(|i| states[t0 + ((g + p) % q)][i] == states[t0 + g][(i + d) % w])
+            }) {
+                return Some((p, d));
+            }
+        }
+    }
+    None
+}
+
+/// The 2-adic tower of `Z[zeta_8]/(2^k)` keeps rigidity and doubles everything per lift:
+/// for each width, `period -> 2*period`, rotation period `p -> 2*p` and displacement
+/// `d -> 2*d mod w`, through N = 32. The doubling is not a constant winding kernel: the
+/// per-lap decoration varies state-to-state and cell-to-cell (measured), and only its
+/// base-periodic support with 2-torsion closes in two laps. Pinned rows:
+/// N=32, w=5 is (transient 14, period 480, signature (96, 3)); N=32, w=7 is
+/// (22, 26880, (3840, 1)).
+#[test]
+fn the_two_adic_tower_doubles_through_thirty_two() {
+    for &(w, expected_transient, expected_p, expected_d) in
+        &[(5usize, 14usize, 96usize, 3usize), (7, 22, 3840, 1)]
+    {
+        let mut previous: Option<(usize, usize, Option<(usize, usize)>)> = None;
+        for shift in 1..=5u32 {
+            let n = 1i64 << shift;
+            let (states, t0, q) = quotient_closure(n, w, 30_000);
+            let signature = quotient_signature(&states, t0, q, w);
+            if let Some((t_prev, q_prev, sig_prev)) = previous {
+                assert_eq!(q, q_prev * 2, "w={w}, N={n}: period doubles");
+                assert!(t0 <= 30_000);
+                let _ = t_prev;
+                let (p_prev, d_prev) = sig_prev.unwrap_or_else(|| panic!("N={}, rigid", n / 2));
+                let (p, d) = signature.unwrap_or_else(|| panic!("w={w}, N={n}: rigid"));
+                assert_eq!(p, p_prev * 2, "w={w}, N={n}: p doubles");
+                assert_eq!(d, (2 * d_prev) % w, "w={w}, N={n}: d doubles mod w");
+            }
+            previous = Some((t0, q, signature));
+        }
+        let (t0, q, signature) = previous.expect("five levels");
+        assert_eq!(t0, expected_transient, "w={w}, N=32: transient");
+        assert_eq!(q, 480 * if w == 7 { 56 } else { 1 }, "w={w}, N=32: period");
+        assert_eq!(
+            signature,
+            Some((expected_p, expected_d)),
+            "w={w}, N=32: signature"
+        );
+    }
+}
