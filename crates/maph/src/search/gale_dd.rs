@@ -469,6 +469,8 @@ fn gale_dual_dd_fixed<const W: usize>(
     holo: HoloPolicy,
     mut trace: Option<&mut Vec<Vec<Pow2Mask<W>>>>,
     delegate: Option<&dyn ScreenAdjDelegate>,
+    mode: AdjacencyMode,
+    mut stats: Option<&mut DdStats>,
 ) -> Result<GaleResult, String>
 where
     Words<W>: Pow2,
@@ -512,6 +514,14 @@ where
     let mut capped = false;
     let mask_bits = Pow2Mask::<W>::BITS;
     let started = std::time::Instant::now();
+    // ---- the list-DD state (Maintained/Parity modes) ----
+    // The maintained adjacency graph, in CURRENT pool-index space: `adj[i]`
+    // is the sorted list of pool indices adjacent to ray `i` under the
+    // certified coplanarity predicate at the graph's build time. Empty until
+    // the first cut's bootstrap.
+    let list_mode = mode != AdjacencyMode::Brute;
+    let mut adj: Vec<Vec<u32>> = Vec::new();
+    let mut graph_ready = false;
 
     for step in 0..k {
         let n_rays = masks.len();
@@ -550,15 +560,34 @@ where
         }
         let mut s_masks = vec![Pow2Mask::<W>::zero(); n_rays];
         let mut s_pool = vec![0i128; n_rays * m_base];
+        // `dst_of[i]` = the ray's new index after the popcount sort — the
+        // churn bridge's first half: the maintained graph rides the SAME
+        // permutation (no content hashes needed; the pool rebuild is the
+        // second half, with its own explicit map).
+        let mut dst_of = vec![0u32; n_rays];
         for i in 0..n_rays {
             let dst = counts[raw_pop[i]];
             counts[raw_pop[i]] += 1;
+            dst_of[i] = dst as u32;
             s_masks[dst] = masks[i];
             s_pool[dst * m_base..(dst + 1) * m_base]
                 .copy_from_slice(&pool[i * m_base..(i + 1) * m_base]);
         }
         masks = s_masks;
         pool = s_pool;
+        // The graph rides the permutation: remap every edge into the sorted
+        // index space, re-sorting each list (a permutation map is not
+        // monotone). No-op until the bootstrap.
+        if list_mode && graph_ready {
+            let mut s_adj: Vec<Vec<u32>> = vec![Vec::new(); n_rays];
+            for i in 0..n_rays {
+                s_adj[dst_of[i] as usize] = adj[i].iter().map(|&x| dst_of[x as usize]).collect();
+            }
+            for lst in &mut s_adj {
+                lst.sort_unstable();
+            }
+            adj = s_adj;
+        }
 
         // Pick the remaining equation minimising |P| * |N| (ties broken by |P| + |N|)
         let mut best_eq = 0usize;
@@ -652,7 +681,140 @@ where
         // bit-reproducible across the bridge). The exact i128 synthesis below
         // never crosses. No delegate, or a cut under the threshold: the inline
         // CPU path, byte-identical.
-        let adj_pairs: Vec<(usize, usize)> = match delegate {
+        //
+        // In the list modes the maintained lists REPLACE the brute screen
+        // (that replacement is the three-orders-of-magnitude point): the
+        // first cut bootstraps the full pairwise graph by the brute screen
+        // once, and every later cut nominates its pos-neg candidates from the
+        // lists and exact-verifies each one — so only a false-negative list
+        // edge could corrupt the walk, which the parity instrument and the
+        // byte gates certify against. The delegate's screen is bypassed in
+        // these modes.
+        let adj_pairs: Vec<(usize, usize)> = if list_mode {
+            if !graph_ready {
+                // THE BOOTSTRAP: the first cut computes the FULL pairwise
+                // adjacency by the brute screen once — the one O(n^2) spend
+                // the whole walk pays; from here the lists are maintained.
+                adj = brute_full_adjacency(
+                    &masks,
+                    n_rays,
+                    has_holo,
+                    max_u,
+                    &pop_end,
+                    &zero_bit32,
+                    rw_stride,
+                    n_real_words,
+                    last_word_mask,
+                );
+                graph_ready = true;
+            } else if mode == AdjacencyMode::Parity {
+                // THE SELF-PARITY GATE: the full brute oracle over the same
+                // pool, asserted EQUAL to the maintained graph as sets — per
+                // cut. A mismatch names the step and the offending edges and
+                // refuses to continue (the honest wall).
+                let oracle = brute_full_adjacency(
+                    &masks,
+                    n_rays,
+                    has_holo,
+                    max_u,
+                    &pop_end,
+                    &zero_bit32,
+                    rw_stride,
+                    n_real_words,
+                    last_word_mask,
+                );
+                let mut bad: Vec<(usize, Vec<u32>, Vec<u32>)> = Vec::new();
+                for i in 0..n_rays {
+                    if adj[i] != oracle[i] {
+                        let missing: Vec<u32> = oracle[i]
+                            .iter()
+                            .filter(|x| adj[i].binary_search(x).is_err())
+                            .copied()
+                            .collect();
+                        let extra: Vec<u32> = adj[i]
+                            .iter()
+                            .filter(|x| oracle[i].binary_search(x).is_err())
+                            .copied()
+                            .collect();
+                        bad.push((i, missing, extra));
+                    }
+                }
+                assert!(
+                    bad.is_empty(),
+                    "dd list-maint parity FAILED at step {}/{}: {} of {} rays differ; first offending ray {:?}",
+                    step + 1,
+                    k,
+                    bad.len(),
+                    n_rays,
+                    bad.first()
+                );
+            }
+
+            // The extraction: for each pos ray, its graph neighbours that sit
+            // in the neg bucket are the candidates; every candidate is then
+            // exact-verified by the SAME coplanarity test the brute screen
+            // runs, so a false-positive list edge costs one test and never
+            // reaches the pool. Pairs emitted sorted by (pi, ni) — the brute
+            // collect's order — keeping the pool's arrival order (and with it
+            // the whole walk's checkpoint) byte-reproducible.
+            let mut neg_idx_of = vec![u32::MAX; n_rays];
+            for (ni, &(i, _)) in neg.iter().enumerate() {
+                neg_idx_of[i] = ni as u32;
+            }
+            let mut scratch: Vec<usize> = Vec::with_capacity(mask_bits);
+            let mut hits: Vec<(usize, usize)> = Vec::new();
+            let mut cands = 0u128;
+            let mut rejects = 0u64;
+            for (pi, &(rp, _)) in pos.iter().enumerate() {
+                for &x in &adj[rp] {
+                    let ni = neg_idx_of[x as usize];
+                    if ni == u32::MAX {
+                        continue;
+                    }
+                    cands += 1;
+                    if pair_adjacent(
+                        &masks[rp],
+                        &masks[x as usize],
+                        rp,
+                        x as usize,
+                        has_holo,
+                        max_u,
+                        &pop_end,
+                        &zero_bit32,
+                        rw_stride,
+                        n_real_words,
+                        last_word_mask,
+                        &mut scratch,
+                    ) {
+                        hits.push((pi, ni as usize));
+                    } else {
+                        rejects += 1;
+                    }
+                }
+            }
+            hits.sort_unstable();
+            if let Some(s) = stats.as_deref_mut() {
+                s.brute_pair_touches += (pos.len() as u128) * (neg.len() as u128);
+                s.list_pair_touches += cands;
+                s.hits += hits.len() as u128;
+                s.candidate_rejects += rejects;
+                s.graph_edge_max = s.graph_edge_max.max(adj.iter().map(|l| l.len() as u64).sum::<u64>());
+            }
+            eprintln!(
+                "dd: list step {}/{} rays={} pos={} neg={} cands={} hits={} rejects={} edges={}",
+                step + 1,
+                k,
+                n_rays,
+                pos.len(),
+                neg.len(),
+                cands,
+                hits.len(),
+                rejects,
+                adj.iter().map(|l| l.len()).sum::<usize>()
+            );
+            hits
+        } else {
+            match delegate {
             Some(delegate) if (pos.len() as u128) * (neg.len() as u128) >= delegate.min_pairs() => {
                 let pos_refs: Vec<&[u64]> = pos_masks.iter().map(|m| &m.w[..]).collect();
                 let neg_refs: Vec<&[u64]> = neg_masks.iter().map(|m| &m.w[..]).collect();
@@ -768,6 +930,7 @@ where
                     local
                 })
                 .collect(),
+            }
         };
 
         // Synthesize next rays in exact i128 arithmetic — directly into

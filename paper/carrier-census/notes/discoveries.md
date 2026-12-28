@@ -1572,3 +1572,26 @@ The number layer's honest mapping:
   data = the fork test (the ring extension vs the possibly-
   transcendental 88%), now with the honest arithmetic the doc always
   claimed.
+
+## The construction in rationals (2026-12-27, Patrick's design)
+
+"the roots of unity, and from there we can construct all of the
+mathematics in rationals" — THE DESIGN, SIMPLER THAN MY COMPOSITUM
+ROUTE: the cyclotomic elements = the RATIONAL COORDINATE VECTORS in
+the power basis. zeta_12 satisfies Phi_12(x) = x^4 - x^2 + 1, so
+every Z[zeta_12] element = FOUR Fracs: (a0, a1, a2, a3) meaning
+a0 + a1 z + a2 z^2 + a3 z^3, all multiplication reduced by Phi_12.
+
+**The honest shape**: Cyclotomic<const N> = [Frac; phi(N)] + the
+const-fn reduction by Phi_N — the coefficients of the cyclotomic
+polynomials are const-computable, so the whole layer rides the house
+shape: const-generic, const-fn, exact, no floats, no new ring types.
+The "wild intra-zeta" medium at the width any classic algorithm
+wants.
+
+**The 0/48's final honest re-read**: the strikes ran SCALAR Fracs —
+single rationals, no extension structure at all. The failure was not
+the arithmetic being wrong; the zeta was ABSENT. The fraction lane
+never had a chance to hold a cyclotomic element because nothing in
+it knew zeta existed. The vector structure + the reduction rule =
+the entire missing piece.
