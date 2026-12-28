@@ -1302,3 +1302,49 @@ BIT-FOR-BIT vs the banked bell_2228 oracle, the walk+write 18.0s ->
   eventual q12 checkpoint is bit-reproducible when the walk relaunches
   on the fixed bridge (the sorted-pairs contract + the DD's
   determinism).
+
+## THE MINKOWSKI-WEYL PORT — kernel-checked (2026-12-27)
+
+The porter's receipt (e5619697): the Haskell-playground's outer-box
+deduction crossed into maph as TWO registry claims (the registry:
+321 -> 323):
+
+1. **TheOuterBoxCoverHolds** (the runtime checkpoint witness, two
+   instantiations): at the paper's outer-box scenario (the 2244
+   walk, 34 classes x 256 vertices) and the byte-verified 2228 rung
+   (the positive control with the stronger stored-ray check): every
+   certified wall admits EVERY local vertex (0 violations — the
+   L subseteq P half), the tight sets recompute 34/34 from the
+   nullity-1 ray reconstruction, and the rep-level escape set — the
+   Minkowski-Weyl contradiction's hunting ground — holds exactly 11
+   vertices, every one local: no non-local escape instance exists.
+2. **TheOuterBoxDeductionClosesAtTheCHSHScenario** (the CONST-CHECK
+   instantiation, the compiler grades the witness at build time): at
+   CHSH — the 24 NS extreme points (16 locals + 8
+   Popescu-Rohrlich boxes) x 24 certified walls — every local
+   strategy violates no wall and is tight on at least one CHSH wall,
+   every PR box strictly violates exactly one CHSH wall (slack -4 at
+   the doubled scale, COMPUTED by the const witness, not supplied!),
+   and the escape set is EMPTY: the intersection of the certified
+   walls IS the local polytope.
+
+**The Lean mirrors kernel-checked**: lake accepted the file, 54
+theorems, the grep proof in Generated.lean (the decide-closed props,
+the ob-prefixed helpers, every equation individually typed). The
+Minkowski-Weyl + the tight-face characterization carried as the
+honest assumption fields — the same split the playground's
+BellCompleteness.lean used. **The breakit falsifier: 5/5 broken
+variants killed, 0 toothless.**
+
+**The port's honest discoveries**: (a) the naive rep-level cover is
+FALSE at 2244 (the 11 escape vertices tight only on non-rep orbit
+members — the executed identity is the honest disjunction with the
+escape census carrying the teeth); (b) ANOTHER STALENESS FINDING:
+the 2244 checkpoint's stored out rays are stale-frame (58 of class
+0's 82 tight rows show nonzero dots against the current affine
+basis — the file predates a basis change); the witness never trusts
+stored ray vectors, the 2228 rung = the positive control where the
+stored rays DO recompute; (c) the stale 2222 was cross-validated
+against a FRESH core walk instead (2 classes, 24 facets, the tight
+sets matching exactly) — the fresh-walk-as-oracle pattern now proven
+for the stale-family receipts.
