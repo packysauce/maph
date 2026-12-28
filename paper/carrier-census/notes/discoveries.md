@@ -1396,3 +1396,49 @@ explosion cut's window):
   — DONE (the wrangle); (3) the explosion cut's orbit-fold — OPEN
   (the biggest single cost, ~13 min per walk); (4) the list-DD —
   OPEN (the three-orders-of-magnitude endgame).
+
+## The Susskind hunt (2026-12-27, Patrick's "that's us")
+
+The recent Susskind line (INSPIRE, Dec 2025 freshest):
+
+- **Dec 15, 2025**: "Where is the Entropy in DSSYK-de Sitter?
+  Correction to a Wrong Claim" (2512.13650) — the de Sitter
+  holography program via double-scaled SYK, still actively correcting
+  itself.
+- **Jan 2025 (JHEP)**: Sekino & Susskind, "Double-Scaled SYK, QCD,
+  and the Flat Space Limit of de Sitter Space" — the DSSYK as the
+  tractable model of de Sitter holography.
+- **The established AdS/CFT complexity context**: the CV conjecture
+  (complexity = the maximal-slice volume), the paradox that AdS/CFT
+  "performs tasks that exceed what quantum computers are expected to
+  manage" — the super-polynomial complexity question.
+
+**THE CS-HELP CALL, IDENTIFIED**: Aaronson & Susskind proved the
+holographic complexity really is super-polynomial CONDITIONALLY —
+assuming (1) the unitary implements a computationally universal
+cellular automaton, (2) PSPACE is not contained in PP/poly. The
+gravity claim hangs on a COMPLEXITY-CLASS SEPARATION — a pure
+theoretical-CS open problem. That is the "help from the computer
+scientists": the holographic program needs the complexity-theory
+separations to close its paradoxes. The computer scientists' home
+court, exactly.
+
+**The honest bridges to our machine** (the rummage list, ranked by
+reachability):
+(1) The KRYLOV complexity connection — the DSSYK program's tool is
+the Lanczos algorithm's operator growth; our machine's delta
+structure (the certified edges, the descent tree) is a
+Krylov-adjacent growth structure — the honest experiment: the
+Lanczos/Krylov reading of the machine's delta algebra on the
+certified data.
+(2) The QECC reading — the AdS holographic encoding = the quantum
+error-correcting code (the Preskill/Hayden line); our class masks =
+the run-structured codes; the boundary-encodes-bulk reading of the
+masks = the testable structural rhyme.
+(3) The circuit complexity of the classes — the holographic
+complexity = the geodesic distance from a reference state; our
+funnel depth (the Hamming layers to the noble gas) = the same-shaped
+measure — the honest question: is the census's depth ladder a
+complexity functional?
+The honest epistemic note: these are the structural rhymes, not
+derivations — the program's value = the instruments' portability.
