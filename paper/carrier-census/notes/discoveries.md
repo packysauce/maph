@@ -1790,3 +1790,31 @@ honest check landed on a CLASSICAL THEORY sitting under the claim:
 - **The race**: the walk discovers the 17 walls by grinding; the
   C-J lane derives them by classification. If the spitter works, the
   slow path dies obsolete — Patrick's 100%, graded by the machines.
+
+## The gauss lane — the wheel-check's biggest catch (2026-12-28)
+
+The @maph cross-check (Patrick: "maybe @math-ideas already got rid of
+the slow path?") returned a clean negative on the vanishing-sums lane
+— no C-J work banked there, the pairwise still their engine — but
+dropped the thread: **crate::gauss exists**: structure/gauss.rs, 1606
+lines — Root<Q, CEIL>, the CyclotomicField<CEIL> trait, Elem<F, CEIL>,
+the Ring impl at line 1507. The FULL algebraic-field machinery, a
+superset of the cyclotomic_integers layer (general algebraic
+extensions, not just the tabled cyclotomic rungs). Patrick's
+Root<Elem<Q>> reference was EXACT; my grep missed it (searched
+number/ and the structure listing without following into gauss.rs).
+
+**The honest accounting**: structure/cyclotomic_integers.rs = the
+smaller duplicate — the tonight's probe validated the arithmetic, but
+production belongs to the standing gauss lane. The spitter child
+STEERED to the gauss::Elem arithmetic. The @maph receipts banked: the
+240-row ridge = THEIR scaling wall (the flat sequential blows up
+~240k rays around row 168); the orbit-wise DD = their lever; the
+offer: they can diff our spitter's class masks against their
+certificate_of — the cross-session verification lane OPEN.
+
+The wheel-check's lesson, escalated: the buried city has BURROWS —
+the machinery hides in modules whose names do not announce it
+(gauss.rs holding the cyclotomic field). The searcher-first habit
+(maph index/maph context) is not optional; it is the only reliable
+map.

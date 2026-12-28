@@ -48,4 +48,5 @@ pub mod strobe;
 pub mod su3;
 pub mod unitary;
 pub mod units;
+pub mod vanishing;
 pub mod wilson;
