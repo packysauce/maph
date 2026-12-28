@@ -868,7 +868,11 @@ fn split_towers_settle_into_p_stretch_after_the_first_lift() {
 
 /// N=3 odd-width census extension: w=21 locks at (4, 17), t=82494, q=84 — killing the
 /// odd-multiple-of-3 outlier reading; w=16 is a new category, flat with q=16 at t=230006
-/// (a power of two, rhyming with w=4 flat q=4 at t=24 while w=8 is locked).
+/// (a power of two, rhyming with w=4 flat q=4 at t=24 while w=8 is locked). The flat
+/// w=16 cycle is the locked (4,4) wave broken by exactly one defect cell per generation;
+/// the defect walks a +1 staircase around the ring (our cycle root starts at 0-indexed 6,
+/// which is 1-indexed [7..16, 1..6]; re-rooted 12 steps later it reads [3..16, 1, 2],
+/// @haskell's trajectory), completing one lap in the period q=16.
 #[test]
 fn the_n3_column_locks_at_21_and_flattens_at_16() {
     let (states21, t21, q21) = quotient_closure(3, 21, 90_000);
@@ -924,6 +928,13 @@ fn the_n3_column_locks_at_21_and_flattens_at_16() {
             .collect();
         assert_eq!(defects, vec![(6 + g) % 16], "N=3, w=16 generation {g}");
     }
+    // Re-root the cycle 12 steps later: the 1-indexed trajectory is [3..=16, 1, 2].
+    let rooted: Vec<usize> = (0..16).map(|g| ((6 + (12 + g) % 16) % 16) + 1).collect();
+    assert_eq!(
+        rooted,
+        vec![3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1, 2],
+        "N=3, w=16: defect trajectory [3..=16, 1, 2]"
+    );
 
     let (states8, t8, q8) = quotient_closure(3, 8, 10_000);
     assert_eq!(quotient_signature(&states8, t8, q8, 8), Some((4, 4)));
