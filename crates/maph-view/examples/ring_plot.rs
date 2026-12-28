@@ -89,7 +89,7 @@ fn main() {
         [a, b, c, d] => (*a, *b, *c, *d),
         _ => (2, 2, 2, 4), // the rung where sqrt2 goes dark with four classes
     };
-    let report = walk_classes(sa, oa, sb, ob, 100_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, 100_000, HoloPolicy::Auto, None).expect("the walk");
     let vertices = behaviours(sa, oa, sb, ob);
     let (coords, _) = affine_coordinates(&vertices);
     let hom_rows: Vec<Vec<Frac>> = coords

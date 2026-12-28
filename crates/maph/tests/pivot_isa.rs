@@ -54,7 +54,7 @@ fn the_pivot_instruction_walks_the_chsh_scenario() {
     let rows = Rows::of_scenario(2, 2, 2, 2).expect("the scenario certifies");
     assert_eq!(rows.count(), 16, "the deterministic behaviours");
     assert_eq!(rows.width(), 9, "the homogeneous width: affine 8 plus one");
-    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto, None).expect("the walk");
     assert_eq!(report.facets, 24, "the CHSH polytope's facet census");
     assert_eq!(report.classes.len(), 2, "two classes: CHSH and positivity");
 
@@ -130,7 +130,7 @@ fn invalid_operands_are_refused_at_the_boundary() {
     assert!(Face::certify(&rows, vec![0, 1]).is_err());
 
     // a real facet, then the ridge contracts at the boundary
-    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto, None).expect("the walk");
     let face =
         Face::certify(&rows, verts_of(&chsh_rep(&report))).expect("the seed facet certifies");
 
@@ -173,7 +173,7 @@ fn the_pivot_crosses_real_ridges_of_a_non_simplex_facet() {
         15,
         "the homogeneous width: affine 14 plus one"
     );
-    let report = walk_classes(2, 2, 2, 3, 5_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(2, 2, 2, 3, 5_000, HoloPolicy::Auto, None).expect("the walk");
     assert_eq!(report.facets, 96, "the census's facet count");
     assert_eq!(report.classes.len(), 2, "the CHSH and positivity classes");
 
@@ -307,7 +307,7 @@ fn tour_classes(
     use_dd: bool,
 ) -> TourReceipt {
     let rows = Rows::of_scenario(sa, oa, sb, ob).expect("the scenario certifies");
-    let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto, None).expect("the walk");
     let class_canonicals: Vec<Vec<u64>> = report
         .masks
         .iter()
@@ -534,7 +534,7 @@ fn the_facet_ray_computes_and_recertifies() {
     // tight rows, re-certified by its own zero set — the ray's face IS the
     // facet, and the ray is positive at every vertex outside it
     let rows = Rows::of_scenario(2, 2, 2, 2).expect("the scenario certifies");
-    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(2, 2, 2, 2, 1_000, HoloPolicy::Auto, None).expect("the walk");
     let seed = Face::certify(&rows, verts_of(&chsh_rep(&report))).expect("the seed certifies");
     let (ray, den) = rows.facet_ray(seed.verts()).expect("the ray computes");
     assert!(den > 0, "the ray's denominator is positive");

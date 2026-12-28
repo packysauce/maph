@@ -45,7 +45,8 @@ fn export_the_tour() {
         (2, 2, 2, 4, 20_000),
     ] {
         let rows = Rows::of_scenario(sa, oa, sb, ob).expect("the scenario certifies");
-        let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto).expect("the walk");
+        let report =
+            walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto, None).expect("the walk");
         let class_canonicals: Vec<Vec<u64>> = report
             .masks
             .iter()

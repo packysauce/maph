@@ -57,7 +57,7 @@ fn main() {
         [a, b, c, d] => (*a, *b, *c, *d),
         _ => (2, 2, 2, 4),
     };
-    let report = walk_classes(sa, oa, sb, ob, 100_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, 100_000, HoloPolicy::Auto, None).expect("the walk");
     let total = oa.pow(sa as u32) * ob.pow(sb as u32);
     // the Eisenstein digit order for the Bob answers: the pairs
     // (b0, b1) in {0..q}^2 are the Eisenstein-lattice points b0 + w*b1;

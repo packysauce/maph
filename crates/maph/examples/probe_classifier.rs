@@ -15,7 +15,7 @@ use maph::search::integer_rows::dot_int;
 
 fn main() {
     let (sa, oa, sb, ob) = (2usize, 2usize, 2usize, 8usize);
-    let report = walk_classes(sa, oa, sb, ob, 200_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, 200_000, HoloPolicy::Auto, None).expect("the walk");
     println!(
         "the walk: {} facets in {} classes, {:.1}s",
         report.facets,

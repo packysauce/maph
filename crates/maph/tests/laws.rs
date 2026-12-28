@@ -40,7 +40,7 @@ const CHEAP: [(usize, usize, usize, usize); 5] = [
 const FULL: [(usize, usize, usize, usize); 2] = [(2, 3, 2, 4), (2, 2, 2, 6)];
 
 fn walk(s: (usize, usize, usize, usize)) -> maph::search::gale_dd::WalkReport {
-    walk_classes(s.0, s.1, s.2, s.3, 10_000_000, HoloPolicy::Auto)
+    walk_classes(s.0, s.1, s.2, s.3, 10_000_000, HoloPolicy::Auto, None)
         .expect("the walk is exact and the cheap rungs are uncapped")
 }
 

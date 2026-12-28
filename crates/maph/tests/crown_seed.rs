@@ -61,7 +61,7 @@ fn the_crown_walk_cost_is_measured() {
         return;
     }
     let t0 = std::time::Instant::now();
-    let report = walk_classes(2, 4, 2, 4, 20_000, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(2, 4, 2, 4, 20_000, HoloPolicy::Auto, None).expect("the walk");
     eprintln!(
         "crown walk (cap 20000): facets {} classes {} capped {} in {:?}",
         report.facets,

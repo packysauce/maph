@@ -40,7 +40,7 @@ struct Rung<const Q: usize> {
 }
 
 fn walk_rung<const Q: usize>(cap: usize) -> Rung<Q> {
-    let report = walk_classes(2, 2, 2, Q, cap, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(2, 2, 2, Q, cap, HoloPolicy::Auto, None).expect("the walk");
     let total = 4 * Q * Q;
     Rung {
         ids: report.classes.iter().map(|c| c.id).collect(),
