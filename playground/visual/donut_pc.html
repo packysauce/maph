@@ -79,7 +79,7 @@
 
 <main class="bench">
   <section class="pane">
-    <div class="phdr"><span>MODE TORUS (Z/2)² × (Z/q)² · WIREFRAME + SWEEP PLANE</span><span id="qtag">q = 8</span></div>
+    <div class="phdr"><span>MODE TORUS (Z/2)² × (Z/q)² · WIREFRAME + SWEEP PLANE</span><span id="qtag">the (2,4,2,4) machine · 256 vertices · 34 classes</span></div>
     <div class="cwrap">
       <canvas id="view"></canvas>
       <div class="pill" id="expr">—</div>
@@ -104,6 +104,12 @@
       </div>
       <div class="fine" id="dbgInstr" style="margin-top:6px"></div>
       <div class="fine" style="margin-top:6px">the ISA: the state = the 256-bit mask, the instruction = the delta (the moved bits, the gated derivative's edge), the execution = the XOR. The edges are the certified pair census; the step is exact.</div>
+    </div>
+
+    <div class="card">
+      <div class="chdr">THE HIERARCHY — YOU ARE HERE</div>
+      <div class="fine" id="hierList" style="line-height:1.6"></div>
+      <div class="fine" style="margin-top:6px; color:#55627a">each level is born from the one above; the class = the orbit-class of walls under the group. The live examples track the debugger.</div>
     </div>
 
 <div class="card">
@@ -734,6 +740,8 @@ window.__donut = {
       drawMask(st);
       $('dbgNorms').innerHTML = 'the norm inventory: ' + st.levels.join(', ') +
         '<br>the trail: ' + DB.history.map(function(h){ return 'c' + h; }).join(' &rarr; ');
+      window.DBG_HIER = { pc: DB.pc, m: st.m, levels: st.levels.join(', '), prim: !!st.prim };
+      window.dispatchEvent(new Event('dbg-move'));
       var es = edgesFrom(DB.pc);
       var html = '';
       for(var k = 0; k < Math.min(es.length, 6); k++){
@@ -853,5 +861,35 @@ window.__donut = {
   }, 300);
   draw();
 })();
+</script>
+<script>
+  // the hierarchy card: the nine levels, the live examples tracking the debugger
+  (function(){
+    var list = document.getElementById('hierList');
+    if(!list) return;
+    function bold(s){ return '<b style="color:var(--gold)">' + s + '</b>'; }
+    function render(){
+      var H = window.DBG_HIER || { pc: 0, m: '—', levels: '—', prim: false };
+      var rows = [
+        ['1 · THE SCENARIO', '(2, 4, 2, 4)', 'the four numbers at the root — the parties and the radices; everything below is derived'],
+        ['2 · THE POLYTOPE', 'NS', 'the no-signaling convex body — the torus surface you are orbiting'],
+        ['3 · THE VERTEX', '256 behaviors', 'the extreme points; the addressbook addresses — the lit cells on the sweep'],
+        ['4 · THE MODE', 'the rings', 'the Fourier dual — the sweep\u2019s circles are the modes; the radius capacity rules the rings'],
+        ['5 · THE RAY', 'the 49-wide functional', 'the descending plane IS the functional — the facet law: it vanishes exactly on its tight set'],
+        ['6 · THE FACET', 'c' + H.pc + '\u2019s wall', 'the codim-1 boundary: the tight vertices ' + H.m + ' lit'],
+        ['7 · THE GROUP', 'G — the symmetries', 'the digit permutations and the phase rotations; the orders kernel-checked (the stabiliser claims)'],
+        ['8 · THE ORBIT', 'the class\u2019s images', 'the size = |G| / |stabilizer|; the orbit-DD folds the ray explosion through this'],
+        ['9 · THE CLASS', bold('c' + H.pc), 'the orbit-class representative — ' + (H.prim ? 'primitive-only' : 'imprimitive blocks') + ', levels {' + H.levels + '} — the machine\u2019s currency']
+      ];
+      var html = '';
+      for(var i = 0; i < rows.length; i++){
+        html += '<div style="margin:2px 0">' + bold(rows[i][0]) + ' &nbsp;' + rows[i][1] +
+          '<br><span style="color:#55627a">' + rows[i][2] + '</span></div>';
+      }
+      list.innerHTML = html;
+    }
+    render();
+    window.addEventListener('dbg-move', render);
+  })();
 </script>
 </body>
