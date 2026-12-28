@@ -1136,3 +1136,24 @@ density ~4000/second at full clip):
   pass-start count (3 so far), not any single pass's clock. The
   single-hour scale accepted by Patrick; the completion notification
   brings the checkpoint and the P1-P6 oracle checks.
+
+## The fruit hunt — the per-cut split from the walk's own telemetry (2026-12-27)
+
+The wall-vs-GPU split per giant cut (the log's free profiler): MIXED
+— the GPU dominant on some cuts (the CPU 32-40%), the CPU-side
+eating 30-80% on others (the cuts 398/400/402/408: the CPU-side
+34-51s each). The async overlap visible (the negative CPU shares =
+the GPU work pipelined past the step's log line).
+
+**The fruit, ranked**: (1) THE INCREMENTAL MARSHALLING — the
+delegate re-marshals the entire 250K-ray mask set per cut; the ray
+set grows by ONE ray per step; the append-only GPU buffers cut the
+CPU cost at the root (the 82%-cut's fruit). (2) THE BUFFER POOL —
+the fresh MTLBuffer allocations per dispatch; the persistent pool
+removes the churn. Both: the marshalling-layer work, no kernel
+changes, no exactness risk, the A/B verifies. (3) THE EXPLOSION
+CUT'S SPECIAL PATH — 817.5 GPU-seconds on ONE transient step (the
+~10^12-pair space); the orbit-fold (the machine's tail call) is the
+designed-but-unwired instrument for exactly this. (4) THE SYNTHESIS
+— the ~120K adjacent pairs x the exact i128 = the hard fruit; the
+exactness contract lives there; parity-gated project, not a tweak.
