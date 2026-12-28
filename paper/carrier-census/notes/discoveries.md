@@ -1076,3 +1076,34 @@ the 34 classes — one table away); (4) the Wigner reading (the
 masks as the negativity regions — testable on the existing masks);
 (5) the stabilizer-formalism rhyme (the row-words fff0/ffff have
 Pauli-X-string shapes — a theorem or a coincidence).
+
+## THE GPU BRIDGE — the parity receipt (2026-12-27)
+
+The walk-side bridge landed (0eeda049) and the acceptance is
+bit-for-bit: the GPU-assisted q8 walk reproduced the banked
+bell_2228_classes.masks BYTE-FOR-BYTE (11 classes, 129,096 facets,
+the masks in order) in 18.0s vs the CPU's 467.9s — 26x. The GPU
+engaged every cut (the parity instrument forced min_pairs=1); the
+largest q8 pair space 6.53e7 in 0.7s.
+
+The design: ScreenAdjDelegate in the core (the dependency arrow the
+only legal way), GpuScreenAdj in the quarantine crate, the regime
+switch at 10^8 pairs (the measured crossover — the q8 walk stays CPU
+under the default; the q12 giant cuts engage), the arrival order
+preserved (the sorted pairs = the CPU rayon order — the checkpoint
+bit-reproducible), the i128 synthesis CPU-unconditional, the
+hologram convention pinned with the honest refusal at W=2.
+
+**THE STALE-CHECKPOINT FINDING**: the banked
+cert/bell_2222_classes.masks does NOT match the current core's walk
+(the representatives differ: ffcc/35ac vs the banked 5c3a/ff55) —
+the family checkpoints other than bell_2228 may share the staleness;
+they are NOT byte oracles for the current code. bell_2228 verified
+byte-for-byte tonight. The cause unstudied (the emission order? the
+representative selection?) — a real ledger item, not swept.
+
+**THE Q12 GPU WALK LAUNCHED** (the parent's green light): the step-409
+explosion zone that killed the CPU walk's grind dispatched to Metal —
+the walk cruised past it; step 424/507 at 54.5s. The checkpoint:
+cert/bell_2212_17classes.masks. The oracle's P1-P6 checks fire on
+landing.
