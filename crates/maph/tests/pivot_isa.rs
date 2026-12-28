@@ -307,7 +307,7 @@ fn tour_classes(
     use_dd: bool,
 ) -> TourReceipt {
     let rows = Rows::of_scenario(sa, oa, sb, ob).expect("the scenario certifies");
-    let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto).expect("the walk");
+    let report = walk_classes(sa, oa, sb, ob, ray_cap, HoloPolicy::Auto, None).expect("the walk");
     let class_canonicals: Vec<Vec<u64>> = report
         .masks
         .iter()
