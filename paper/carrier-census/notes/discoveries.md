@@ -1263,3 +1263,42 @@ the centerpiece VERIFIED IN COMPUTATION:
   const-Rust claim (the prime-indicator mechanism in lean(body));
   (3) the Gauss-sum laws on the checkpoint spectra (the modes'
   character sums vs the sqrt-q Weil bounds — testable tonight).
+
+## THE MARSHALLING WRANGLE — 320x (2026-12-27)
+
+The wrangler's receipt (6117d9c2): the marshal layer 539.9ms -> 1.7ms
+per giant-q12-shaped bench cut = **320.3x**; the q8 hybrid walk
+BIT-FOR-BIT vs the banked bell_2228 oracle, the walk+write 18.0s ->
+13.5s. The design discovery that reshaped the task:
+
+- **The append-only design is honestly IMPOSSIBLE**: the DD rebuilds
+  the ray pool EVERY cut (the pos/neg rays dropped, one synthesized
+  ray per adjacent pair appended — the membership churns both ways:
+  594K -> 538K -> 782K -> 671K -> 795K across cuts 420-429) and the
+  popcount bucket-sort permutes ALL indices every step. The honest
+  persistence boundary: WITHIN the cut (marshal each stream once,
+  reuse across all windows/chunks) and ACROSS cuts only the BUFFERS
+  are reused (the per-size MTLBuffer free-list pool), never the
+  bytes.
+- **The zero-copy screen-to-adjacency handoff**: the screen's emit
+  uint4(pi, ni, uPop, 0) is byte-for-byte the adj kernel's input —
+  the candidates hand off by buffer offset (256-byte aligned), never
+  re-marshalled. **Only the adjacent pairs are ever read back
+  (hundreds of thousands), never the candidates (billions)** — the
+  host-side share that ate 30-80% of the giant cuts collapses to
+  ~milliseconds.
+- The public one-shot functions untouched as the A/B reference; the
+  delegate sorts pairs as before (the checkpoint bit-reproducible);
+  the q12-level receipt = the equivalence instrument (the identical
+  adjacent sets, 574 = 574, on the q12-shaped fixture).
+- **LEDGER FLAG (the wrangler's honest observation, unstudied)**: the
+  adj dispatch's cfg hasHolo lane stays 0 (the old driver's value) —
+  the adjacency's zBits scan never reads the hologram word's
+  zeroBit32 rows. Self-consistent within the bridge (q8 holo-free;
+  the q12 walk GPU-adjacent on every engaged cut), but a CPU-vs-GPU
+  adj divergence under has_holo on OTHER inputs is a real open item.
+- The q12 checkpoint: never written (the walk died by the parent's
+  SIGTERM at step 429, cuts reaching 12.8B pairs at gpu=676s); the
+  eventual q12 checkpoint is bit-reproducible when the walk relaunches
+  on the fixed bridge (the sorted-pairs contract + the DD's
+  determinism).
