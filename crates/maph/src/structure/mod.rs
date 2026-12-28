@@ -13,6 +13,7 @@ pub mod complex;
 pub mod contextuality;
 pub mod cord;
 pub mod couplings;
+pub mod cyclotomic_integers;
 pub mod family;
 pub mod flow;
 #[cfg(feature = "std")]
@@ -48,4 +49,5 @@ pub mod strobe;
 pub mod su3;
 pub mod unitary;
 pub mod units;
+pub mod vanishing;
 pub mod wilson;

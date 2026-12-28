@@ -31,6 +31,7 @@
 
 pub mod adm;
 pub mod arrangement;
+pub mod bell;
 pub mod block;
 pub mod census;
 pub mod certificate;
@@ -56,6 +57,7 @@ pub mod periodic;
 pub mod pivot;
 pub mod pivot_isa;
 pub mod quotient;
+pub mod spitter;
 pub mod ternary;
 pub mod theorems;
 pub mod wide;

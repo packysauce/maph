@@ -145,6 +145,7 @@ fn the_radius5_ring_lights_at_q16() {
         q,
         100_000,
         maph::search::gale_dd::HoloPolicy::Auto,
+        None,
     )
     .expect("the q=16 walk");
     eprintln!("the walk found {} class masks", report.masks.len());

@@ -1076,3 +1076,745 @@ the 34 classes — one table away); (4) the Wigner reading (the
 masks as the negativity regions — testable on the existing masks);
 (5) the stabilizer-formalism rhyme (the row-words fff0/ffff have
 Pauli-X-string shapes — a theorem or a coincidence).
+
+## THE GPU BRIDGE — the parity receipt (2026-12-27)
+
+The walk-side bridge landed (0eeda049) and the acceptance is
+bit-for-bit: the GPU-assisted q8 walk reproduced the banked
+bell_2228_classes.masks BYTE-FOR-BYTE (11 classes, 129,096 facets,
+the masks in order) in 18.0s vs the CPU's 467.9s — 26x. The GPU
+engaged every cut (the parity instrument forced min_pairs=1); the
+largest q8 pair space 6.53e7 in 0.7s.
+
+The design: ScreenAdjDelegate in the core (the dependency arrow the
+only legal way), GpuScreenAdj in the quarantine crate, the regime
+switch at 10^8 pairs (the measured crossover — the q8 walk stays CPU
+under the default; the q12 giant cuts engage), the arrival order
+preserved (the sorted pairs = the CPU rayon order — the checkpoint
+bit-reproducible), the i128 synthesis CPU-unconditional, the
+hologram convention pinned with the honest refusal at W=2.
+
+**THE STALE-CHECKPOINT FINDING**: the banked
+cert/bell_2222_classes.masks does NOT match the current core's walk
+(the representatives differ: ffcc/35ac vs the banked 5c3a/ff55) —
+the family checkpoints other than bell_2228 may share the staleness;
+they are NOT byte oracles for the current code. bell_2228 verified
+byte-for-byte tonight. The cause unstudied (the emission order? the
+representative selection?) — a real ledger item, not swept.
+
+**THE Q12 GPU WALK LAUNCHED** (the parent's green light): the step-409
+explosion zone that killed the CPU walk's grind dispatched to Metal —
+the walk cruised past it; step 424/507 at 54.5s. The checkpoint:
+cert/bell_2212_17classes.masks. The oracle's P1-P6 checks fire on
+landing.
+
+## The Metal spy receipt (2026-12-27, during the q12 GPU walk)
+
+The xctrace Metal System Trace attached to the LIVE q12 walk
+(12s window, 252MB; the first 45s attempt = 5GB — the dispatch
+density ~4000/second at full clip):
+
+- **The device: M4 Max.**
+- **46,882 command-buffer submissions in the window** — the regime
+  switch engages EARLIER than the giant cuts: at ~40K-ray pools the
+  pair space already crosses the 10^8 threshold, so the screen's
+  windowed dispatches (32M pairs per dispatch, 30-80 per cut) fire
+  across hundreds of engaged cuts.
+- **The encode overhead ~12-30 microseconds per encoder** — ~5% of
+  the window; the batching amortizes it into noise against the
+  17-56s GPU cut times.
+- **The CPU% dropped 133% -> 11.9% when the giant region began** —
+  the smoking gun: the work moved to Metal. The per-cut gpu=X lines
+  in the walk log = the free profiler (the in-process telemetry the
+  bridge emits); the xctrace adds the buffer-traffic view for the
+  next tuning round (the window sizes, the threshold retune).
+- The trace's exit(0) toc field = the capture's end status, NOT the
+  process (the false alarm resolved by ps: the walk alive at step
+  403, the 843M-pair cut resolved in 20.5s on the GPU).
+- The honest ETA correction: the laddered DD = multiple sequential
+  passes, each resetting the step clock; the global progress = the
+  pass-start count (3 so far), not any single pass's clock. The
+  single-hour scale accepted by Patrick; the completion notification
+  brings the checkpoint and the P1-P6 oracle checks.
+
+## The fruit hunt — the per-cut split from the walk's own telemetry (2026-12-27)
+
+The wall-vs-GPU split per giant cut (the log's free profiler): MIXED
+— the GPU dominant on some cuts (the CPU 32-40%), the CPU-side
+eating 30-80% on others (the cuts 398/400/402/408: the CPU-side
+34-51s each). The async overlap visible (the negative CPU shares =
+the GPU work pipelined past the step's log line).
+
+**The fruit, ranked**: (1) THE INCREMENTAL MARSHALLING — the
+delegate re-marshals the entire 250K-ray mask set per cut; the ray
+set grows by ONE ray per step; the append-only GPU buffers cut the
+CPU cost at the root (the 82%-cut's fruit). (2) THE BUFFER POOL —
+the fresh MTLBuffer allocations per dispatch; the persistent pool
+removes the churn. Both: the marshalling-layer work, no kernel
+changes, no exactness risk, the A/B verifies. (3) THE EXPLOSION
+CUT'S SPECIAL PATH — 817.5 GPU-seconds on ONE transient step (the
+~10^12-pair space); the orbit-fold (the machine's tail call) is the
+designed-but-unwired instrument for exactly this. (4) THE SYNTHESIS
+— the ~120K adjacent pairs x the exact i128 = the hard fruit; the
+exactness contract lives there; parity-gated project, not a tweak.
+
+## The adjacency question — the two structures (2026-12-27, Patrick's memory)
+
+"didn't we not have to hunt for adjacent pairs — enumerate them from
+the geometric relationships?" — the honest map:
+
+- **The certified machine's edges**: the class-level adjacency = the
+  certified pair census, banked, no hunting. TRUE at the machine
+  level.
+- **The DD's ray-level adjacency**: what the giant cuts screen. The
+  classic cdd/Fukuda DD MAINTAINS the adjacency lists incrementally
+  (the new ray's partners derived from the previous lists + the
+  crossing rule); ours brute-screens pos x neg per cut with the
+  certified union-popcount filter — the dumb-parallel choice that
+  made the GPU bridge possible.
+- **The waste**: step 426 screened 12.7B pairs for 356,660 adjacent
+  — a 36,000x screen-to-hit ratio. The list maintenance touches the
+  ~356K: the three-orders-of-magnitude fruit, bigger than the
+  marshalling wrangling.
+- **The catches**: the incremental lists = serial-ish, the
+  crossing-rule bookkeeping = where DD implementations breed bugs;
+  the bucket-structure enumeration (the zeroBit32 table) doesn't
+  dodge the quadratic (the |p n n| per pair = the union's cost).
+- **The verdict**: the brute screen on Metal = what gets q12 home;
+  the list-maintenance DD = the endgame (the parity-gated project,
+  the q8 byte-for-byte instrument as the gate) — the next walk twice
+  as fast (the marshalling) vs a thousand times faster (the lists).
+
+## The recursive-torus question (2026-12-27, Patrick's)
+
+"just go one level deeper, calculate the rotate torus' points, apply
+the stacked parent transform, and be done with it — the vertices at
+least" — CONFIRMED, and already standing: every walk pass opens with
+rays=576 — THE RECURSIVELY-GENERATED VERTEX SET (the child rings'
+points stacked through the parent transforms = the product lattice,
+4 x 144 = 576). The OpenGL reading is exact; the donut PC's visual
+truth is the seed row of every walk.
+
+**The boundary**: the facets (the classes) are the convex hull's
+boundary — the emergent global structure that does NOT decompose as
+per-party products. That is the Bell program's content: the walls
+are the objects that cannot be written as products of local pieces.
+
+**The measured ceiling of the recursion**: the FFFT ceiling — 37%.
+The stacked-transform recursion IS the separable lane; it gets the
+vertices and 37% of the deeper structure free. The 63% = the
+cross-terms (the J-block the 0/48 strikes kept missing) — the
+structure that exists only as a relationship between parties. The
+hunt is for the 63% that refuses to factor — the walls that don't
+factor are the ones separating quantum mechanics from classical.
+
+## The Minkowski-Weyl port, located (2026-12-27, Patrick's memory)
+
+"we already did a minkowski type thing — is that still in haskell?"
+— CONFIRMED: the outer-box proof in the Haskell playground's paper
+(paper/sections/04-outer-box.typ) runs on Minkowski-Weyl — the
+contradiction argument: the too-small known polytope forces a vertex
+whose every tight wall is non-local, impossible for L. Formalized in
+pure Lean (zero Mathlib, the kernel-checked deduction, zero
+sorryAx), with the Minkowski-Weyl vertex-existence + the tight-face
+characterization as honest STRUCTURE FIELDS (assumed, the deduction
+proven).
+
+**NOT in maph** (zero hits in the crates). The port = the
+maph-lowering move: the deduction as a registry claim carrying the
+Minkowski-Weyl field as the honest assumption, the Lean mirror in
+Generated.lean, the zero-drift discipline. QUEUED. The poetry: the
+outer-box deduction and the DD walk = the same fact in two languages
+— the theory says "a vertex we can't account for exists"; the walk
+finds which ones exist.
+
+## The zeta rummage (2026-12-27, Patrick's spidey sense)
+
+Dusting off Riemann zeta / Dirichlet zeroes against the machine —
+the centerpiece VERIFIED IN COMPUTATION:
+
+- **The birth law IS a prime-summatory function**: c(q) = 2 + sum
+  (p+1)/2 over the odd primes p < q — 6/6 MATCH at the certified
+  rungs (2,2,4,4,7,7,11 at q=2..8), q=12 -> 17 falls out untouched.
+  The class-count sequence = a Chebyshev-psi cousin, and
+  prime-summatory functions are EXPLICITLY controlled by the zeta
+  zeroes through the explicit formula (psi(x) = x - sum_rho x^rho/rho
+  - ...). The machine's growth curve = the zeta zeroes' oscillation
+  wearing our clothes; the silent rungs = the zero-driven
+  irregularity structure.
+- **The modes ARE the Dirichlet characters**: the mode lattice = the
+  character group of (Z/2)^2 x (Z/q)^2; the transform = the
+  character evaluation; the FFFT already computes the finite
+  character sums. The new object: the TOWER ZETA,
+  Z_machine(t) = sum (c(q)-2) t^q = 1/2 sum_p (p+1) t^(p+1) / (1-t)
+  — factored honestly through the prime-indicator series.
+- **The honest inversion**: the Weil/Deligne rationality does NOT
+  hold — the primes in the birth law break rationality outright. The
+  machine's zeta is not the Weil kind; it has the Riemann zeta's own
+  prime structure embedded in its growth. That is the interesting
+  part, not a deficiency.
+- **The zeroes-rhyme**: our functionals' zeroes = the masks (finite,
+  certified); the L-zeroes = RH's mystery. Same shape of object
+  (the vanishing loci of the character-weighted sums), different
+  scale and epistemic status — flagged as untested depth.
+- **The experiments, ranked**: (1) the explicit-formula reading of
+  the birth law (the deviation from the smooth part; the rung
+  granularity = the honest limitation); (2) the tower zeta as the
+  const-Rust claim (the prime-indicator mechanism in lean(body));
+  (3) the Gauss-sum laws on the checkpoint spectra (the modes'
+  character sums vs the sqrt-q Weil bounds — testable tonight).
+
+## THE MARSHALLING WRANGLE — 320x (2026-12-27)
+
+The wrangler's receipt (6117d9c2): the marshal layer 539.9ms -> 1.7ms
+per giant-q12-shaped bench cut = **320.3x**; the q8 hybrid walk
+BIT-FOR-BIT vs the banked bell_2228 oracle, the walk+write 18.0s ->
+13.5s. The design discovery that reshaped the task:
+
+- **The append-only design is honestly IMPOSSIBLE**: the DD rebuilds
+  the ray pool EVERY cut (the pos/neg rays dropped, one synthesized
+  ray per adjacent pair appended — the membership churns both ways:
+  594K -> 538K -> 782K -> 671K -> 795K across cuts 420-429) and the
+  popcount bucket-sort permutes ALL indices every step. The honest
+  persistence boundary: WITHIN the cut (marshal each stream once,
+  reuse across all windows/chunks) and ACROSS cuts only the BUFFERS
+  are reused (the per-size MTLBuffer free-list pool), never the
+  bytes.
+- **The zero-copy screen-to-adjacency handoff**: the screen's emit
+  uint4(pi, ni, uPop, 0) is byte-for-byte the adj kernel's input —
+  the candidates hand off by buffer offset (256-byte aligned), never
+  re-marshalled. **Only the adjacent pairs are ever read back
+  (hundreds of thousands), never the candidates (billions)** — the
+  host-side share that ate 30-80% of the giant cuts collapses to
+  ~milliseconds.
+- The public one-shot functions untouched as the A/B reference; the
+  delegate sorts pairs as before (the checkpoint bit-reproducible);
+  the q12-level receipt = the equivalence instrument (the identical
+  adjacent sets, 574 = 574, on the q12-shaped fixture).
+- **LEDGER FLAG (the wrangler's honest observation, unstudied)**: the
+  adj dispatch's cfg hasHolo lane stays 0 (the old driver's value) —
+  the adjacency's zBits scan never reads the hologram word's
+  zeroBit32 rows. Self-consistent within the bridge (q8 holo-free;
+  the q12 walk GPU-adjacent on every engaged cut), but a CPU-vs-GPU
+  adj divergence under has_holo on OTHER inputs is a real open item.
+- The q12 checkpoint: never written (the walk died by the parent's
+  SIGTERM at step 429, cuts reaching 12.8B pairs at gpu=676s); the
+  eventual q12 checkpoint is bit-reproducible when the walk relaunches
+  on the fixed bridge (the sorted-pairs contract + the DD's
+  determinism).
+
+## THE MINKOWSKI-WEYL PORT — kernel-checked (2026-12-27)
+
+The porter's receipt (e5619697): the Haskell-playground's outer-box
+deduction crossed into maph as TWO registry claims (the registry:
+321 -> 323):
+
+1. **TheOuterBoxCoverHolds** (the runtime checkpoint witness, two
+   instantiations): at the paper's outer-box scenario (the 2244
+   walk, 34 classes x 256 vertices) and the byte-verified 2228 rung
+   (the positive control with the stronger stored-ray check): every
+   certified wall admits EVERY local vertex (0 violations — the
+   L subseteq P half), the tight sets recompute 34/34 from the
+   nullity-1 ray reconstruction, and the rep-level escape set — the
+   Minkowski-Weyl contradiction's hunting ground — holds exactly 11
+   vertices, every one local: no non-local escape instance exists.
+2. **TheOuterBoxDeductionClosesAtTheCHSHScenario** (the CONST-CHECK
+   instantiation, the compiler grades the witness at build time): at
+   CHSH — the 24 NS extreme points (16 locals + 8
+   Popescu-Rohrlich boxes) x 24 certified walls — every local
+   strategy violates no wall and is tight on at least one CHSH wall,
+   every PR box strictly violates exactly one CHSH wall (slack -4 at
+   the doubled scale, COMPUTED by the const witness, not supplied!),
+   and the escape set is EMPTY: the intersection of the certified
+   walls IS the local polytope.
+
+**The Lean mirrors kernel-checked**: lake accepted the file, 54
+theorems, the grep proof in Generated.lean (the decide-closed props,
+the ob-prefixed helpers, every equation individually typed). The
+Minkowski-Weyl + the tight-face characterization carried as the
+honest assumption fields — the same split the playground's
+BellCompleteness.lean used. **The breakit falsifier: 5/5 broken
+variants killed, 0 toothless.**
+
+**The port's honest discoveries**: (a) the naive rep-level cover is
+FALSE at 2244 (the 11 escape vertices tight only on non-rep orbit
+members — the executed identity is the honest disjunction with the
+escape census carrying the teeth); (b) ANOTHER STALENESS FINDING:
+the 2244 checkpoint's stored out rays are stale-frame (58 of class
+0's 82 tight rows show nonzero dots against the current affine
+basis — the file predates a basis change); the witness never trusts
+stored ray vectors, the 2228 rung = the positive control where the
+stored rays DO recompute; (c) the stale 2222 was cross-validated
+against a FRESH core walk instead (2 classes, 24 facets, the tight
+sets matching exactly) — the fresh-walk-as-oracle pattern now proven
+for the stale-family receipts.
+
+## The slow paths removed (2026-12-27, Patrick's order)
+
+"remove the slow paths so we don't go down those roads again":
+
+- **The probe verb DELETED** (the CLI arm + the help row): the
+  count-only serial DD was the road that ground ~1 core for over an
+  hour per giant cut, twice. The walk verb + the GPU bridge = the
+  instruments; the count-only mode lives on inside the laddered walk
+  where it belongs.
+- **The walk verb's scale guardrail, LIVE-verified both directions**:
+  scenarios above 256 vertices (the q8/q2244 line) refuse with the
+  honest message naming the closed road and the GPU bridge
+  (crates/maph-gpu/examples/q12_gpu_walk.rs); at or below, the CPU
+  walk runs (the CI's territory — the Linux runners can't Metal, the
+  core-only gate needs the CPU path).
+- **The one-shot dispatch functions doc-marked as the reference
+  pattern** (the slow road, kept for ab.rs and the parity tests; the
+  walk path = GpuScreenAdj::run, 320x measured).
+- The honest boundary stated in the guardrail's own comment: the CPU
+  path is the fallback (the CI, the core-only gate), not the enemy —
+  the roads closed are the ENTRY POINTS that invited the grind.
+
+## The v2 spy receipt — the wrangle visible in the trace (2026-12-27)
+
+The xctrace capture DURING the q12 v2 walk's giant region (the
+explosion cut's window):
+
+- **The dispatch density dropped ~16x**: 2,965 command-buffer
+  completions in the 12s window vs the pre-wrangle run's ~47,000 —
+  the marshal-once session + the windowed batching consolidated the
+  dispatches. THE WRANGLE'S RECEIPT, visible in the trace itself.
+- The encoder-count table: 2,965 completions; the encoders-list
+  table near-empty (the encodes amortized into the bigger buffers);
+  the GPU-state interval parse hit its honest limit (the table mixes
+  timestamp and duration semantics — the deep interval accounting
+  needs the proper Instruments export or the MTLCounter programmatic
+  sampling, the named next-level spy).
+- The walk: step 409 = the explosion cut (the 9.94M rays) — the
+  ~13-minute monster GPU cut per the v1's 817s measurement; the
+  marshalling 320x helps the CPU side, the kernel time on the
+  ~10^12-pair space = the remaining cost = THE ORBIT-FOLD's fruit
+  (the designed-but-unwired instrument for exactly this cut).
+- The fruit status after the spy: (1) the incremental marshalling —
+  DONE (the wrangle, 320x, the trace-confirmed); (2) the buffer pool
+  — DONE (the wrangle); (3) the explosion cut's orbit-fold — OPEN
+  (the biggest single cost, ~13 min per walk); (4) the list-DD —
+  OPEN (the three-orders-of-magnitude endgame).
+
+## The Susskind hunt (2026-12-27, Patrick's "that's us")
+
+The recent Susskind line (INSPIRE, Dec 2025 freshest):
+
+- **Dec 15, 2025**: "Where is the Entropy in DSSYK-de Sitter?
+  Correction to a Wrong Claim" (2512.13650) — the de Sitter
+  holography program via double-scaled SYK, still actively correcting
+  itself.
+- **Jan 2025 (JHEP)**: Sekino & Susskind, "Double-Scaled SYK, QCD,
+  and the Flat Space Limit of de Sitter Space" — the DSSYK as the
+  tractable model of de Sitter holography.
+- **The established AdS/CFT complexity context**: the CV conjecture
+  (complexity = the maximal-slice volume), the paradox that AdS/CFT
+  "performs tasks that exceed what quantum computers are expected to
+  manage" — the super-polynomial complexity question.
+
+**THE CS-HELP CALL, IDENTIFIED**: Aaronson & Susskind proved the
+holographic complexity really is super-polynomial CONDITIONALLY —
+assuming (1) the unitary implements a computationally universal
+cellular automaton, (2) PSPACE is not contained in PP/poly. The
+gravity claim hangs on a COMPLEXITY-CLASS SEPARATION — a pure
+theoretical-CS open problem. That is the "help from the computer
+scientists": the holographic program needs the complexity-theory
+separations to close its paradoxes. The computer scientists' home
+court, exactly.
+
+**The honest bridges to our machine** (the rummage list, ranked by
+reachability):
+(1) The KRYLOV complexity connection — the DSSYK program's tool is
+the Lanczos algorithm's operator growth; our machine's delta
+structure (the certified edges, the descent tree) is a
+Krylov-adjacent growth structure — the honest experiment: the
+Lanczos/Krylov reading of the machine's delta algebra on the
+certified data.
+(2) The QECC reading — the AdS holographic encoding = the quantum
+error-correcting code (the Preskill/Hayden line); our class masks =
+the run-structured codes; the boundary-encodes-bulk reading of the
+masks = the testable structural rhyme.
+(3) The circuit complexity of the classes — the holographic
+complexity = the geodesic distance from a reference state; our
+funnel depth (the Hamming layers to the noble gas) = the same-shaped
+measure — the honest question: is the census's depth ladder a
+complexity functional?
+The honest epistemic note: these are the structural rhymes, not
+derivations — the program's value = the instruments' portability.
+
+## The universality probe — the GF(2)-rank of the machine (2026-12-27)
+
+"oh you mean like the donut pc is a cellular automaton?" — THE
+PROBE RUN, the number banked:
+
+- The 34 certified masks (the donut PC data, the clean parse): the
+  class-mask span = GF(2)-rank 33 of 256 (the census's own
+  dimensionality); the delta span (the pairwise XORs, the machine's
+  linear reach) = rank **32 of 256 = 12%**.
+- **The linear (XOR) layer covers 12% of the state space's
+  directions** — the Clifford-class reading is bounded; the deltas
+  can never reach 88% of the masks by composition. The non-linear
+  territory: 224 dimensions — the mode radii, the selection
+  functions, the antipode collapse.
+- **The architecture rhyme with quantum universality**: universality
+  = the Clifford gates (the linear, simulable) + one non-Clifford
+  ingredient; our machine = the linear core (12%) + the non-linear
+  bulk (88%) — THE SAME ARCHITECTURE SHAPE. The 0/48 exact-strike
+  failures, the J-block, the 63% that refuses to factor = the same
+  88% seen from different sides.
+- The Aaronson-Susskind assumption (1) (the computationally
+  universal cellular automaton) lands on our machine's face: the
+  honest verdict = the linear core is far from universal; the
+  universality question lives in the non-linear layers' composition
+  reach — the delta-monoid closure census = the named next probe
+  (the bigger instrument, the same spirit).
+
+## The int-to-float question (2026-12-27, Patrick's analogy)
+
+"is the 88% analogous to needing to switch from ints to floats?" —
+the honest NO, with the flip:
+
+- The non-linearity is not irrationality: every known non-linear
+  layer (the radii, the selections, the antipode collapse) is
+  integer-honest. The 0/48 strikes failed IN THE CURRENT RING — the
+  missing form may live in a bigger one.
+- The quantum rhyme points the same way: the Clifford+T universality
+  was achieved WITHOUT floats — the T gate lives in Z[zeta_8] (the
+  algebraic integers, the exact synthesis). Universality is an
+  algebraic-integer phenomenon, not a float phenomenon.
+- **The machine already made the move**: the modes live in Z[i] (the
+  4th roots); q12 IS the 12th roots — Z[zeta_12] is a strictly
+  bigger ring, and the scenario itself demands the extension. The
+  ModP/CRT lane = the computational vehicle, the exactness contract
+  intact.
+- Where floats honestly live: the performance lane (the FFFT Double
+  scar = the lesson banked). Floats preview; the exact ring decides.
+- **The honest fork, testable**: extend the exact lane to
+  Z[zeta_12] and re-run the J-block strikes. Hitting = the
+  "ints to algebraic ints" answer (no floats required). Still
+  missing = the 88% promotes to possibly-transcendental territory —
+  the most interesting result of the year either way.
+
+## The Root lane revelation (2026-12-27, Patrick's correction)
+
+"we have infinitely sized rings via Root<Elem<Q>>" — CONFIRMED, and
+my prescription to build the Z[zeta_12] lane was stale on arrival:
+the number layer's algebraic machinery exists (Root<Q>, Chi<Q>,
+Root<Q, CEIL>, the divisibility structure documented in index.rs's
+own words: "Root<4> sits inside Root<8> because 4 divides 8, a
+subfield and not a summand").
+
+**THE REVELATION — the grep's empty result**: the search lanes
+(theorems.rs, gale_dd.rs, the strike code) have ZERO Root usage. The
+0/48 exact-strike scar was a FRACTION-LANE scar — the algebraic
+lane was NEVER TRIED for the J-block. The fork test (the ring
+extension vs the possibly-transcendental 88%) is not "buildable" —
+it is READY: the J-block strikes re-instantiated in Root<Elem<Q>>
+against the certified data. Hitting = the 0/48 re-scoped as the
+Q-lane's 0/48 and the 88% starts yielding to the algebraic lane.
+Still missing in the bigger ring = the possibly-transcendental fork
+sharpens. Either way: the cheapest big experiment on the board, the
+lane exists, the data banked, the oracle byte-verified. QUEUED AS
+THE NEXT STRIKE SESSION.
+
+## The tapeworm's doubling + the architecture directive (2026-12-27, Patrick's two thoughts)
+
+**Thought 1 — the tapeworm's doubling, answered**: the automata are
+demo-scene compressed (4 numbers -> the state space = the
+self-hosting instruction set, the deltas as the bits at various
+points of the representation). The doubling operation the tapeworm
+expects = THE POWER-OF-2 RADIX CLIMB: q = 2, 4, 8 = 2^1, 2^2, 2^3;
+the state space = 2^(6q-3) bits, so at the radix-doubling rungs the
+state space = 2^(6*2^k - 3) — DOUBLE-EXPONENTIAL in the ladder's
+depth, far past the superpolynomial bar the Aaronson-Susskind
+theorem needs. The subtlety banked: q12 = the NON-doubling rung
+(1.5x) = the control experiment — if the tapeworm demands the
+doubling, the composite-radix rungs should show the strain (the
+structure fighting the composite radix). We are walking that strain
+now.
+
+**Thought 2 — the architecture directive, banked as standing law**:
+everything const generic / const fn, geometric algebra and
+Root<Elem<Q>> wherever possible — so the intra-zeta arithmetic (the
+character sums, the L-values, the explicit-formula machinery) becomes
+the medium classic algorithms run on, not a special case. Two notes:
+(a) the GA wing = genuinely new (the multivectors over the exact
+rings, the wedge products riding Root, the new number-layer module
+in the house pattern); (b) "intra-zeta" = the better name for what
+the FFFT always was (a character-sum machine) and what the tower
+zeta just named (the family). The consequence: every classic
+algorithm touching a ring = the candidate for the exact-zeta
+treatment.
+
+## The Root-lane archaeology (2026-12-27, executing the strikes)
+
+The number layer's honest mapping:
+
+- **RootOfUnity<N, K>** (circle/symbol.rs): the ANGLE type — the
+  const-fn arithmetic on turn-fractions (multiply: (k*m + j*n)/(n*m)
+  reduced; power: the angle multiplies, the whole turns vanish;
+  reflect). Exact, type-level, const-callable. The phase lane.
+- **The phasor lane**: the value arithmetic for the 4th roots (Z[i] —
+  the gauss3 example's medium).
+- **THE HONEST GAP**: the Z[zeta_12] ELEMENT arithmetic — the value
+  layer for the 12th roots — does not exist. The rung12.rs doc says
+  "certify every strike over Q(zeta_12)" while the code imports Frac
+  and runs the rationals: the 0/48 scar = the fraction lane wearing a
+  cyclotomic label. The doc-vs-code gap = CONFIRMED IN THE FILE.
+- **The design for the gap**: zeta_12's field = Q(i, sqrt(-3)) — the
+  compositum of the 4th and the 3rd roots; Z[zeta_12] = the quadratic
+  extension over Z[i]. The honest implementation: the two-level
+  value layer — the phasor (Z[i]) plus one quadratic step (the
+  sqrt(-3) coefficients over the Z[i]) — the const-generic shape, the
+  house pattern, the exactness contract intact.
+- The strikes re-instantiated in that layer against the certified
+  data = the fork test (the ring extension vs the possibly-
+  transcendental 88%), now with the honest arithmetic the doc always
+  claimed.
+
+## The construction in rationals (2026-12-27, Patrick's design)
+
+"the roots of unity, and from there we can construct all of the
+mathematics in rationals" — THE DESIGN, SIMPLER THAN MY COMPOSITUM
+ROUTE: the cyclotomic elements = the RATIONAL COORDINATE VECTORS in
+the power basis. zeta_12 satisfies Phi_12(x) = x^4 - x^2 + 1, so
+every Z[zeta_12] element = FOUR Fracs: (a0, a1, a2, a3) meaning
+a0 + a1 z + a2 z^2 + a3 z^3, all multiplication reduced by Phi_12.
+
+**The honest shape**: Cyclotomic<const N> = [Frac; phi(N)] + the
+const-fn reduction by Phi_N — the coefficients of the cyclotomic
+polynomials are const-computable, so the whole layer rides the house
+shape: const-generic, const-fn, exact, no floats, no new ring types.
+The "wild intra-zeta" medium at the width any classic algorithm
+wants.
+
+**The 0/48's final honest re-read**: the strikes ran SCALAR Fracs —
+single rationals, no extension structure at all. The failure was not
+the arithmetic being wrong; the zeta was ABSENT. The fraction lane
+never had a chance to hold a cyclotomic element because nothing in
+it knew zeta existed. The vector structure + the reduction rule =
+the entire missing piece.
+
+## The cyclotomic sweep — the buried city (2026-12-27, Patrick's dumb grep)
+
+"grep for more cyclotomic words — we have rings too" — THE HARVEST:
+
+- **ring.rs**: the generic Ring trait, its doc ANTICIPATING the
+  cyclotomic entries ("a group like SU(3) needs entries in Z[w]...
+  the operations are named here, once, and both kinds of scalar
+  implement them") — the plug-in point for the Cyclotomic layer was
+  designed in.
+- **progression.rs**: THE DIRICHLET CHARACTER MACHINERY STANDING —
+  character::ModFour ("the character chi mod 4 picks out a class"),
+  ChiValue (1, 0, -1, 0), Orthogonal ("the classes' characters are
+  orthogonal"), and THE SHRINKING SERIES — the L-function lane's
+  seed, kernel-checked. ModFour -> ModTwelve = a ladder rung, not a
+  new invention.
+- **tower.rs**: the Gaussian-packing experiments banked, including
+  the honest failure (GaussianPackingMixesTheSlots, "the trick that
+  does not").
+- **inert.rs**: the Kronecker machinery.
+- **circle/**: the angle-type lane (symbol/turn/exp).
+
+**The design update**: the Cyclotomic<const N> layer = [Frac; phi(N)]
++ the Phi_N const-fn reduction (the banked design) IMPLEMENTS the
+standing Ring trait; the character machinery extends ModFour ->
+ModTwelve; the tower-zeta claim has a HOME (the standing series
+lane). The build = the assembly of the standing pieces, not a new
+island. The wheel-check pays again.
+
+## THE CYCLOTOMIC LAYER — alive (2026-12-27)
+
+structure/cyclotomic.rs: Cyclotomic<const N> = the [Frac; phi(N)]
+rational coordinates + the Phi_N const-fn reduction, the Ring trait
+plugged in (the ring.rs doc's Z[w] anticipation finally hosted). The
+probe's receipts (cyclotomic_probe.rs): z^3 = (0,0,0,1) = i, z^4 =
+(-1,0,1,0) = zeta_3, z^6 = -1, z^9 = -i, z^12 = 1 — THE TOWER
+CLOSES, every power exact, the halves honest, the Ring plug agreeing
+with the direct arithmetic. One bug caught in the landing (the ONE
+living in the a3 slot instead of the constant — the power ladder
+shifted off it until the identity sat right). The ModTwelve rung +
+the registry claims = the next edits; the rung-12 strikes in this
+lane = the fork test now executable.
+
+## The Mod<N> generic character (2026-12-27, Patrick's ask)
+
+"can we make a Mod<N> trait instead of one-off numbers" — DONE, and
+the honest discovery along the way: the generic machinery was already
+standing in two halves — Principal<const Q> (the generic-character
+TYPE pattern) and kronecker(d, n) (the generic quadratic character as
+the const-fn). The missing piece = twelve lines of glue:
+
+- **Mod<const N>** (character.rs): the Kronecker values bound to the
+  modulus as the type parameter — the Principal's shape, the
+  Kronecker's arithmetic. Mod<12> = an instantiation, not a one-off.
+- **The probe's honest catch — the conductor lesson**: the raw
+  Kronecker mod 4 = the IMPRIMITIVE lift ((3/4) = (3/2)^2 = +1, not
+  the primitive chi_4's -1). The primitive quadratic character has
+  conductor 4 and the conductor machinery = the next rung. The probe
+  asserts the honest values and says so in its own words.
+- **The receipts**: chi_12 = the twist of chi_4 and chi_3 (the
+  coprime-moduli multiply law, sampled on every coprime class),
+  multiplicativity holds, the coprime classes picked out. Mod<N> is
+  the pattern.
+
+## The fruit board, reshaped by measurement (2026-12-28)
+
+Both children delivered the verdicts that reshape it:
+
+1. **THE DEDUP FRUIT: KILLED HONESTLY.** The explosion pool = 9,941,399
+   / 9,941,399 byte-distinct — ZERO exact duplicates. The orbit probe:
+   the pool NOT G-stable (|G| = 3.67e18, 26 generators, Schreier-Sims);
+   the honest collapse ~1.1x (near-uniform) to <=2x (the short-word
+   local-twin artifact, decaying with mixing). The full Schreier-tree
+   canonicalization over a 3.67e18 group is NOT justified for a <=2x
+   collapse. **The 817.5s monster cut stays honest.** The
+   reconciliation: v2's own rerun of the same deterministic cut =
+   449.3s (the marshalling wrangle's shadow!), the screen 10.88B pairs
+   -> 6,422,276 adjacent.
+2. **THE LIST-DD PROTOTYPE: ALL GATES GREEN — the byte-prize reached
+   at q8 — and the honest wall banked with data.** The maintained
+   adjacency = byte-identical to the banked bell_2228 at 211/211 cuts
+   (rejects=0!), the self-parity instrument green through 18.8k-ray
+   degenerate pools, the churn bridge = two explicit index maps (no
+   content hashes). **The wall**: the parity instrument caught the
+   naive Fukuda crossing-rule copy WRONG under degeneracy — the
+   RESURRECTION CASE (two synthesized rays' sole witness dropped, the
+   pair BECAME adjacent); the certified repair prices the
+   exactification at O(|Z|^2 + hits*|Z|), and the NS walk's pools are
+   massively degenerate (|Z| = most of the pool) — the exactification
+   loses to the brute screen at every measured rung. **The 36,000x
+   q12 fruit = gated on the RESURRECTION THEORY** — a cheap exact
+   characterization of which survivor pairs' witness sets change when
+   crossing rays drop — now precisely characterized by the banked
+   counterexample at three rungs.
+3. The fruit board now: the marshalling DONE (320x, trace-confirmed);
+   the dedup DEAD (0% dups); the orbit-fold DEAD for this cut (<=2x,
+   the machinery not justified); the list-DD = the parity-certified
+   machinery WAITING on the resurrection theory; the resurrection
+   theory = THE named open problem.
+
+## Why the pairwise when we can generate? (2026-12-28, Patrick's standing question)
+
+The four-layer honest answer:
+
+1. **What generates**: the vertices (the product, spittable), the
+   modes, the separable 37%, the class COUNT (the birth law). What
+   never has: the walls' placement — the facets are the emergent
+   global structure, the Bell program's honest content.
+2. **The screen = the discovery procedure**, not the shape
+   computation: the adjacency certificates build the face lattice; it
+   is expensive because it refuses to assume the walls.
+3. **The instinct was tried tonight, twice**: the dedup (0%
+   duplicates — the rays genuinely distinct), the orbit-fold (<=2x vs
+   the 3.67e18 group — dead), the list-DD (byte-perfect, gated on the
+   resurrection theory — the cheap-knowledge question named with a
+   banked counterexample).
+4. **The goal state**: the generation theory that makes the census
+   generative instead of enumerative = the resurrection theory + the
+   ring extension + the checkpoint's own verdict (the first job of a
+   generation theory: predict the 17 classes being observed). The
+   pairwise = the best known discovery procedure for structure we
+   cannot yet generate. The x-ray machine versus the blueprint: we
+   have the blueprint for the room, not for the walls.
+
+## Do the sweep's torii create the facets? (2026-12-28, Patrick's)
+
+Yes-with-precision:
+
+1. **The circles are the facets' continuous ancestors**: the descending
+   plane traces the functional's zero-locus on the torus; the facet's
+   mask = the combinatorial shadow (the vertex-discretized circles).
+   The certified ring structure (the Pythagorean radii, the mode
+   rings) = the torus's own circles — the masks are unions of
+   ring-segments at the lattice points. One object, two resolutions.
+2. **One orientation at a time**: the sweep's plane = one functional's
+   altitude family (the circles resize and re-thread but stay one
+   wall's anatomy); the census = the OTHER orientations (which planes
+   produce closed walls). The torii create a facet's anatomy; the
+   census = the atlas of which anatomies exist.
+3. **The generation question answered geometrically**: the walls'
+   geometry lives in the torus's circle structure, which the
+   certified ring arithmetic generates; the screens discover which
+   intersections CLOSE into walls. The theory connecting them — the
+   ring arithmetic predicting which circles close — = the same
+   generation theory the resurrection strikes grope toward. The
+   torii show the walls are there; the screens find them; the theory
+   would predict them.
+
+## The slow path, re-checked (2026-12-28, Patrick's 100%)
+
+"we don't need this slow path — check the recent conversation" — the
+honest re-read: the night's kills (the dedup 0%, the orbit <=2x, the
+list-DD's degenerate-pool wall) killed the COMBINATORIAL shortcuts.
+None tested Patrick's claim: the functionals are ARITHMETIC objects —
+cyclotomic-coordinate vectors, generable from the ring structure —
+and the pairwise discovery is redundant because the walls' equations
+can be WRITTEN from the arithmetic. The 0/48 strikes that seemingly
+killed arithmetic generation ran scalar rationals with no zeta — the
+lane that could not hold the answer even if it lived there.
+
+**The claim is untested, not contradicted.** The fork test (the
+strikes in the Cyclotomic layer vs the certified functionals) is the
+trial: hits = the walk becomes the confirmation and the slow path
+dies obsolete; misses = the checkpoint names what the arithmetic
+lacks. The kernels grade it either way — the honesty lives in the
+machines, and the ceremony is retired.
+
+## THE ANSWER-SPITTER'S LANE — the vanishing sums (2026-12-28, Patrick's program)
+
+"we don't need the walks if we know how to spit out the answer" — the
+honest check landed on a CLASSICAL THEORY sitting under the claim:
+
+- **The certified functionals = small-integer combinations of roots of
+  unity**: the alphabet {−3..3}, 45% zeros, the widths 4-29 nonzero
+  over the 49 mode columns (verified from the checkpoint). At every
+  tight vertex, the sum VANISHES — the tight sets ARE vanishing
+  sums.
+- **The classical lane**: Conway-Jones (the trigonometric Diophantine
+  classification of the vanishing sums of the roots of unity), the
+  Lam-Leung extensions, the Krausz-Parry line — the families of
+  rotated minimal sums, actively extended. The structure we keep
+  rediscovering (the runs, the ring-segments, the antipode collapse)
+  = the C-J families' structure showing through.
+- **The answer-spitter's design**: (1) enumerate the C-J families at
+  the scenario's mode count (NO pairwise); (2) assign families to mode
+  positions (the group action prunes); (3) evaluate the zero-set over
+  the vertices — the tight mask falls out; (4) certify with the
+  convexity check. GENERATION, not discovery.
+- **The honest limitation**: C-J's clean classification = the short
+  sums; our widest facets run ~29 nonzero — the longer-sum extensions
+  and the modular filters (the Lam-Leung bounds) = the enumeration's
+  honest instruments. The walk demotes to the grading machine.
+- **The race**: the walk discovers the 17 walls by grinding; the
+  C-J lane derives them by classification. If the spitter works, the
+  slow path dies obsolete — Patrick's 100%, graded by the machines.
+
+## The gauss lane — the wheel-check's biggest catch (2026-12-28)
+
+The @maph cross-check (Patrick: "maybe @math-ideas already got rid of
+the slow path?") returned a clean negative on the vanishing-sums lane
+— no C-J work banked there, the pairwise still their engine — but
+dropped the thread: **crate::gauss exists**: structure/gauss.rs, 1606
+lines — Root<Q, CEIL>, the CyclotomicField<CEIL> trait, Elem<F, CEIL>,
+the Ring impl at line 1507. The FULL algebraic-field machinery, a
+superset of the cyclotomic_integers layer (general algebraic
+extensions, not just the tabled cyclotomic rungs). Patrick's
+Root<Elem<Q>> reference was EXACT; my grep missed it (searched
+number/ and the structure listing without following into gauss.rs).
+
+**The honest accounting**: structure/cyclotomic_integers.rs = the
+smaller duplicate — the tonight's probe validated the arithmetic, but
+production belongs to the standing gauss lane. The spitter child
+STEERED to the gauss::Elem arithmetic. The @maph receipts banked: the
+240-row ridge = THEIR scaling wall (the flat sequential blows up
+~240k rays around row 168); the orbit-wise DD = their lever; the
+offer: they can diff our spitter's class masks against their
+certificate_of — the cross-session verification lane OPEN.
+
+The wheel-check's lesson, escalated: the buried city has BURROWS —
+the machinery hides in modules whose names do not announce it
+(gauss.rs holding the cyclotomic field). The searcher-first habit
+(maph index/maph context) is not optional; it is the only reliable
+map.

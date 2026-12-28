@@ -703,3 +703,43 @@ impl<const A: usize> ValuesAreSigns<A> {
         3
     }
 }
+
+/// The quadratic character mod `N`, generic: the Kronecker symbol bound
+/// to the modulus as the type parameter. The values are {−1, 0, +1} —
+/// the principal shape's pattern with the Kronecker's arithmetic, so
+/// `Mod<12>` is an instantiation, not a one-off. This is the rung the
+/// character lane's own doc asked for: the non-principal characters
+/// need a sign, and the Kronecker *is* the sign, computed.
+///
+/// The honest scope: one character per modulus (the quadratic one — the
+/// Kronecker). The full character group mod N has phi(N) members; the
+/// enumeration is the next rung, and the twist machinery in kronecker.rs
+/// already carries its composition law.
+pub struct Mod<const N: usize>;
+
+impl<const N: usize> Mod<N> {
+    /// The character, provided the modulus makes sense.
+    pub const fn new() -> Self {
+        assert!(N >= 1, "a character needs a modulus of at least one");
+        Self
+    }
+
+    /// The value at `a`: the Kronecker symbol (a/N). Zero on the
+    /// non-coprimes (the Kronecker does this by construction), sign on
+    /// the coprimes.
+    pub const fn value(&self, a: usize) -> i64 {
+        crate::structure::kronecker::kronecker(a as i64, N as i64)
+    }
+
+    /// The modulus.
+    pub const fn modulus(&self) -> usize {
+        N
+    }
+}
+
+impl<const N: usize> Copy for Mod<N> {}
+impl<const N: usize> Clone for Mod<N> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}

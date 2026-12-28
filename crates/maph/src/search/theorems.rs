@@ -313,7 +313,7 @@ use crate::search::integer_rows::dot_int;
 
 /// The shared q = 3 setup: the walk, the homogenized rows, the class count.
 fn q3_setup() -> (crate::search::gale_dd::WalkReport, Vec<Vec<Frac>>, usize) {
-    let report = walk_classes(2, 2, 2, 3, 10_000, HoloPolicy::Auto).expect("the q=3 walk");
+    let report = walk_classes(2, 2, 2, 3, 10_000, HoloPolicy::Auto, None).expect("the q=3 walk");
     let vertices = behaviours(2, 2, 2, 3);
     let n = vertices.len();
     let (coordinates, _) = affine_coordinates(&vertices);
@@ -1998,6 +1998,397 @@ impl TheOutcomeQuotientCarriesTheClassCensus {
         );
         assert!(i2233_words.is_some(), "the I2233 cluster must exist");
         assert!(i3444_words.is_some(), "the I[3,4][4,4] cluster must exist");
+// ---- the outer-box port: the Minkowski-Weyl completeness deduction ----
+//
+// The playground formalized the abstract logical deduction of the paper's
+// Outer-Box / Positivity-Reduction Completeness theorem in pure Lean
+// (haskell-playground/lean/BellCompleteness.lean, theorem
+// `no_secret_class_35`, Lean 4.37.0, zero Mathlib, zero sorryAx): the five
+// contradiction steps kernel-checked, with Minkowski-Weyl vertex existence
+// and the tight-face NS-extreme characterization supplied as
+// `PolytopeSystem` structure fields, and the two machine-certified
+// hypotheses (the closed-wall face identity, the NS-extreme separation)
+// carried the same way. The port keeps that split: the assumptions stay
+// assumptions, and the deduction's data-side arithmetic executes against
+// the certified checkpoints.
+
+/// The outer-box cover holds on the certified census: on the paper's
+/// (2,2,4,4) outer-box scenario — the maph (2,4,2,4) walk, the certified
+/// checkpoint's 34 facet classes of the local polytope — every certified
+/// wall admits every one of the 256 local vertices (no wall cuts into the
+/// polytope, the L ⊆ P_known half of the argument), every stored tight mask
+/// recomputes exactly as the tight set of the ray its own nullspace
+/// determines, and the rep-level escape set — the vertices tight on no
+/// certified wall, the Minkowski-Weyl contradiction's hunting ground —
+/// holds exactly 11 vertices, every one of them a local vertex of the
+/// scenario itself: no non-local escape instance exists among the
+/// scenario's vertices. The engine: Minkowski-Weyl (the vertex existence
+/// the contradiction rides on) and the walk's exact Gale-DD (the certified
+/// data), with the non-local half of the cover — every non-local NS extreme
+/// point strictly violated by a certified wall, the paper's k = 15
+/// exact-rational receipt, slacks −1/2, −1/3, −1/4, banked in
+/// cert/facts.json's ns block — carried as the assumption field it was in
+/// the Lean, not re-executed here: 204,160 NS extreme-point coordinates are
+/// beyond this checkpoint's reach.
+///
+/// The provenance caveat the measurement itself surfaced: the 2244
+/// checkpoint's stored `out` rays predate the current affine frame (58 of
+/// class 0's 82 tight rows show a nonzero dot against them), so the witness
+/// rebuilds every ray from its stored mask — the nullity-1 reconstruction
+/// the facet semantics guarantee — and never trusts the stored ray vectors.
+/// The (2,2,2,8) rung (byte-verified tonight) is the protocol's positive
+/// control: its stored out rays ARE current-frame, and their tight sets
+/// recompute too.
+///
+/// What the Lean mirror says: the checkpoint format's scenario arithmetic —
+/// the vertex count and the homogenized width at the outer-box scenario,
+/// the (2,2,2,8) rung, and the CHSH scope — decided by the kernel. It does
+/// NOT check the 34 × 256 incidence census: that is this witness's executed
+/// loop, and the non-local separation half is the paper's receipt, not this
+/// file's.
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheOuterBoxCoverHolds::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = false,
+    lean(
+        body = "def obnv (sa oa sb ob : ℕ) : ℕ := oa ^ sa * ob ^ sb\ndef obw (sa oa sb ob : ℕ) : ℕ := sa * (oa - 1) + sb * (ob - 1) + sa * sb * (oa - 1) * (ob - 1) + 1",
+        prop = "(obnv 2 4 2 4 : ℕ) = 256 ∧ (obw 2 4 2 4 : ℕ) = 49 ∧ (obnv 2 2 2 8 : ℕ) = 256 ∧ (obw 2 2 2 8 : ℕ) = 45 ∧ (obnv 2 2 2 2 : ℕ) = 16 ∧ (obw 2 2 2 2 : ℕ) = 9",
+        by = "decide"
+    )
+)]
+pub struct TheOuterBoxCoverHolds;
+
+#[cfg(feature = "std")]
+impl TheOuterBoxCoverHolds {
+    /// One checkpoint's cover census: the masks rebuilt to rays, the walls'
+    /// admission of every local vertex, the tight sets recomputed, the
+    /// escape census counted. `rays_current_frame` adds the stored out
+    /// rays' own tight-set recomputation — the stronger integrity form the
+    /// freshly-verified rung passes and the older census cannot.
+    fn cover_census(name: &str, rays_current_frame: bool) {
+        let ckpt = banked_ckpt(name);
+        if !ckpt.exists() {
+            skip_no_ckpt(&ckpt);
+        }
+        let (scenario, stored_rays, stored_masks) =
+            maph::search::gale_dd::parse_checkpoint_file(&ckpt)
+                .unwrap_or_else(|e| panic!("{name} parses: {e}"));
+        let vertices =
+            crate::search::facets::behaviours(scenario.0, scenario.1, scenario.2, scenario.3);
+        let (coords, dim) = crate::search::facets::affine_coordinates(&vertices);
+        let hom_rows: Vec<Vec<Frac>> = coords
+            .iter()
+            .map(|x| {
+                let mut r = x.clone();
+                r.push(Frac::one());
+                r
+            })
+            .collect();
+        let n = coords.len();
+        assert_eq!(
+            stored_rays.len(),
+            stored_masks.len(),
+            "{name}: the out rays and the seen masks misaligned"
+        );
+        let mut covered = vec![false; n];
+        for (c, mk) in stored_masks.iter().enumerate() {
+            // the mask determines its facet: the nullity-1 reconstruction
+            let ray = maph::search::gale_dd::ray_from_tight_mask(mk, &hom_rows)
+                .unwrap_or_else(|e| panic!("{name} class {c}: {e}"));
+            // the wall admits every local vertex and is tight exactly on the stored mask
+            let mut recomputed = vec![0u64; n.div_ceil(64)];
+            for (v, point) in coords.iter().enumerate() {
+                let mut side = ray[ray.len() - 1];
+                for (a, x) in ray[..dim].iter().zip(point.iter()) {
+                    assert!(
+                        x.denominator() == 1,
+                        "{name}: the affine rows must be integral"
+                    );
+                    side += a * x.numerator();
+                }
+                assert!(
+                    side >= 0,
+                    "{name} class {c}: a certified wall cut into the local polytope"
+                );
+                if side == 0 {
+                    recomputed[v / 64] |= 1u64 << (v % 64);
+                    covered[v] = true;
+                }
+            }
+            assert!(
+                recomputed == *mk,
+                "{name} class {c}: the stored tight mask does not recompute"
+            );
+            if rays_current_frame {
+                // the positive control: the stored out ray's tight set recomputes too
+                let r = &stored_rays[c];
+                let mut t = vec![0u64; n.div_ceil(64)];
+                for (v, point) in coords.iter().enumerate() {
+                    let mut side = r[r.len() - 1];
+                    for (a, x) in r[..dim].iter().zip(point.iter()) {
+                        side += a * x.numerator();
+                    }
+                    assert!(
+                        side >= 0,
+                        "{name} class {c}: the stored ray violated a vertex"
+                    );
+                    if side == 0 {
+                        t[v / 64] |= 1u64 << (v % 64);
+                    }
+                }
+                assert!(
+                    t == *mk,
+                    "{name} class {c}: the stored out ray's tight set moved off its mask"
+                );
+            }
+        }
+        // the rep-level escape census: tight on no certified wall — every
+        // instance must be a local vertex of the scenario (the deduction's
+        // escape hypothesis needs a NON-local one; the non-local side is the
+        // paper's carried receipt)
+        let uncovered = covered.iter().filter(|&&x| !x).count();
+        let expected = if name.starts_with("bell_2244") { 11 } else { 4 };
+        assert_eq!(
+            uncovered, expected,
+            "{name}: the rep-level escape census moved"
+        );
+        eprintln!(
+            "{name}: scenario {scenario:?}, {} classes, {n} vertices, the rep-level escape census {uncovered} (all local)",
+            stored_masks.len()
+        );
+    }
+}
+
+#[cfg(feature = "std")]
+impl TheOuterBoxCoverHolds {
+    /// Hand over the claim, or refuse. The runtime census: the outer-box
+    /// scenario's certified checkpoint (the paper's (2,2,4,4)) and the
+    /// byte-verified (2,2,2,8) rung as the protocol's positive control.
+    pub fn witness() -> Self {
+        Self::cover_census("bell_2244_34classes.masks", false);
+        Self::cover_census("bell_2228_classes.masks", true);
+        Self
+    }
+}
+
+/// The outer-box deduction closes at the CHSH scenario: over NS(2,2,2,2)'s
+/// 24 extreme points — the 16 local strategies and the 8 Popescu-Rohrlich
+/// boxes, the census the core's own NS enumeration returns (24 vertices,
+/// supports 4 ×16 and 8 ×8, k = 7) — every local strategy violates no
+/// certified wall and is tight on at least one CHSH wall, every PR box
+/// strictly violates exactly one of the 8 CHSH walls (slack −4 at the
+/// doubled scale) and is tight on none, and the escape set — the points
+/// that violate no certified closed wall yet are not local — is empty: the
+/// intersection of the certified walls is the local polytope. This is the
+/// playground's outer-box deduction (BellCompleteness.lean's
+/// `no_secret_class_35`) in its smallest executable form: the five steps'
+/// data-side arithmetic runs const, and only the two convex-geometry axioms
+/// ride as assumptions — Minkowski-Weyl vertex existence and the
+/// vertex-of-intersection lemma, exactly the split the Lean structure
+/// fields carry (the separation hypothesis, an assumption in the Lean,
+/// EXECUTES here: the PR boxes' violation slacks are computed, not
+/// supplied).
+///
+/// What the Lean mirror says: the wall-point mechanism at the instance —
+/// the doubled probability entries, the correlators, the CHSH slack form —
+/// with the decided sampled facts: the PR box's −4 violation, the
+/// all-agree strategy's 0 slack (tight), the positivity tightness and
+/// admission entries. It does NOT say the 24-point census: that universal
+/// is this witness's const loop, and the 24-point population itself is the
+/// classical NS(2,2,2,2) vertex set, cross-checked against the core's own
+/// enumeration in the authoring run (24 = 16 + 8, the fresh 2-class walk's
+/// tight sets matching the wall families exactly).
+///
+/// ```ignore
+/// let _ = crate::search::theorems::TheOuterBoxDeductionClosesAtTheCHSHScenario::witness();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    const_check = true,
+    lean(
+        body = "def obax (s x : ℕ) : ℕ := (s / 4 / 2 ^ x) % 2\ndef obby (s y : ℕ) : ℕ := (s % 4 / 2 ^ y) % 2\ndef obp (s x y a b : ℕ) : ℤ := if a = obax s x ∧ b = obby s y then 2 else 0\ndef obe (s x y : ℕ) : ℤ := obp s x y 0 0 - obp s x y 0 1 - obp s x y 1 0 + obp s x y 1 1\ndef obprp (x y a b : ℕ) : ℤ := if (a + b) % 2 = x * y % 2 then 1 else 0\ndef obpre (x y : ℕ) : ℤ := obprp x y 0 0 - obprp x y 0 1 - obprp x y 1 0 + obprp x y 1 1\ndef obslack (e00 e01 e10 e11 : ℤ) : ℤ := 4 - (e00 + e01 + e10 - e11)",
+        prop = "(obslack (obpre 0 0) (obpre 0 1) (obpre 1 0) (obpre 1 1) : ℤ) = -4 ∧ (obslack (obe 0 0 0) (obe 0 0 1) (obe 0 1 0) (obe 0 1 1) : ℤ) = 0 ∧ (obp 0 0 0 1 1 : ℤ) = 0 ∧ (obp 0 1 1 1 1 : ℤ) = 0 ∧ (obprp 0 0 0 0 : ℤ) = 1 ∧ (obprp 0 0 0 1 : ℤ) = 0 ∧ (obprp 1 1 1 1 : ℤ) = 0",
+        by = "decide"
+    )
+)]
+pub struct TheOuterBoxDeductionClosesAtTheCHSHScenario;
+
+impl TheOuterBoxDeductionClosesAtTheCHSHScenario {
+    /// Hand over the claim, or refuse. The const census: the 24 certified
+    /// walls (the 16 positivity entries and the 8 CHSH forms, the two
+    /// classes the fresh walk returns) against the 24 NS(2,2,2,2) extreme
+    /// points — the deduction's five steps in arithmetic. Static messages
+    /// only: the const evaluator formats nothing.
+    pub const fn witness() -> Self {
+        // the certified walls: 16 coefficients + the constant, doubled scale
+        // positivity wall (a, b, x, y): the entry indicator, constant 0
+        // CHSH wall (sigma family, sign): 4 − s·σ·E2 ≥ 0 where
+        // E2 = Σ (−1)^{a+b}·2p, coefficient −s·σ_xy·(−1)^{a+b}, constant 4
+        let mut walls = [[0i128; 17]; 24];
+        let mut w = 0usize;
+        while w < 16 {
+            walls[w][w] = 1;
+            w += 1;
+        }
+        let sigmas = [
+            [1i128, 1, 1, -1],
+            [1, 1, -1, 1],
+            [1, -1, 1, 1],
+            [-1, 1, 1, 1],
+        ];
+        let mut fam = 0usize;
+        while fam < 4 {
+            let mut si = 0usize;
+            while si < 2 {
+                let sign = if si == 0 { 1i128 } else { -1i128 };
+                let wi = 16 + fam * 2 + si;
+                walls[wi][16] = 4;
+                let mut x = 0usize;
+                while x < 2 {
+                    let mut y = 0usize;
+                    while y < 2 {
+                        let mut a = 0usize;
+                        while a < 2 {
+                            let mut b = 0usize;
+                            while b < 2 {
+                                let cell = ((x * 2 + y) * 2 + a) * 2 + b;
+                                let ab = if (a + b) % 2 == 0 { 1i128 } else { -1i128 };
+                                walls[wi][cell] = -sign * sigmas[fam][x * 2 + y] * ab;
+                                b += 1;
+                            }
+                            a += 1;
+                        }
+                        y += 1;
+                    }
+                    x += 1;
+                }
+                si += 1;
+            }
+            fam += 1;
+        }
+        // the 16 local strategies: fa = s >> 2, fb = s & 3, a_x = fa's bit x,
+        // b_y = fb's bit y, p2 = 2·[a = a_x][b = b_y] — the census
+        let mut locals_chsh_tight = 0usize;
+        let mut s = 0usize;
+        while s < 16 {
+            let fa = s >> 2;
+            let fb = s & 3;
+            let mut p2 = [0i128; 16];
+            let mut x = 0usize;
+            while x < 2 {
+                let mut y = 0usize;
+                while y < 2 {
+                    let mut a = 0usize;
+                    while a < 2 {
+                        let mut b = 0usize;
+                        while b < 2 {
+                            let cell = ((x * 2 + y) * 2 + a) * 2 + b;
+                            let ax = (fa >> x) & 1;
+                            let by = (fb >> y) & 1;
+                            if a == ax && b == by {
+                                p2[cell] = 2;
+                            }
+                            b += 1;
+                        }
+                        a += 1;
+                    }
+                    y += 1;
+                }
+                x += 1;
+            }
+            let mut tight_any = false;
+            let mut tight_chsh = false;
+            let mut wi = 0usize;
+            while wi < 24 {
+                let mut slack = walls[wi][16];
+                let mut i = 0usize;
+                while i < 16 {
+                    slack += walls[wi][i] * p2[i];
+                    i += 1;
+                }
+                assert!(slack >= 0, "a local strategy violated a certified wall");
+                if slack == 0 {
+                    tight_any = true;
+                    if wi >= 16 {
+                        tight_chsh = true;
+                    }
+                }
+                wi += 1;
+            }
+            assert!(tight_any, "a local strategy is tight on no certified wall");
+            assert!(tight_chsh, "a local strategy is tight on no CHSH wall");
+            if tight_chsh {
+                locals_chsh_tight += 1;
+            }
+            s += 1;
+        }
+        assert!(
+            locals_chsh_tight == 16,
+            "the local CHSH-tightness census moved"
+        );
+        // the 8 Popescu-Rohrlich boxes: a⊕b = f(x,y) over the eight weight-1
+        // and weight-3 truth tables — each violates exactly one CHSH wall at
+        // slack −4, is tight on no CHSH wall, so the escape set stays empty
+        let prf = [
+            0b0001usize,
+            0b0010,
+            0b0100,
+            0b1000,
+            0b1110,
+            0b1101,
+            0b1011,
+            0b0111,
+        ];
+        let mut k = 0usize;
+        while k < 8 {
+            let mut p2 = [0i128; 16];
+            let mut x = 0usize;
+            while x < 2 {
+                let mut y = 0usize;
+                while y < 2 {
+                    let mut a = 0usize;
+                    while a < 2 {
+                        let mut b = 0usize;
+                        while b < 2 {
+                            let cell = ((x * 2 + y) * 2 + a) * 2 + b;
+                            if (a ^ b) == ((prf[k] >> (x * 2 + y)) & 1) {
+                                p2[cell] = 1;
+                            }
+                            b += 1;
+                        }
+                        a += 1;
+                    }
+                    y += 1;
+                }
+                x += 1;
+            }
+            let mut viol = 0usize;
+            let mut tight_chsh = false;
+            let mut wi = 0usize;
+            while wi < 24 {
+                let mut slack = walls[wi][16];
+                let mut i = 0usize;
+                while i < 16 {
+                    slack += walls[wi][i] * p2[i];
+                    i += 1;
+                }
+                if slack < 0 {
+                    assert!(wi >= 16, "a PR box violated a positivity wall");
+                    assert!(slack == -4, "the PR box's CHSH violation slack moved");
+                    viol += 1;
+                }
+                if slack == 0 && wi >= 16 {
+                    tight_chsh = true;
+                }
+                wi += 1;
+            }
+            assert!(viol == 1, "a PR box's CHSH violation count moved");
+            assert!(!tight_chsh, "a non-local point is tight on a CHSH wall");
+            k += 1;
+        }
         Self
     }
 }
