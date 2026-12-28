@@ -1998,6 +1998,10 @@ impl TheOutcomeQuotientCarriesTheClassCensus {
         );
         assert!(i2233_words.is_some(), "the I2233 cluster must exist");
         assert!(i3444_words.is_some(), "the I[3,4][4,4] cluster must exist");
+        Self
+    }
+}
+
 // ---- the outer-box port: the Minkowski-Weyl completeness deduction ----
 //
 // The playground formalized the abstract logical deduction of the paper's

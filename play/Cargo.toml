@@ -8,7 +8,7 @@ default-run = "maph-play"
 [workspace]
 
 [dependencies]
-maph = { path = "../crates/maph", default-features = false, features = ["std", "registry"] }
+maph = { path = "../crates/maph", default-features = false, features = ["std", "registry", "search"] }
 maph-macros = { path = "../crates/maph-macros" }
 naga = { version = "30", features = ["wgsl-in"] }
 png = "0.18"

@@ -22,7 +22,7 @@ use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 
-use bevy::asset::{AssetMetaCheck, AssetPlugin};
+use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
@@ -32,8 +32,8 @@ use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_resource::{
     BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
     BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
-    ComputePipelineDescriptor, PipelineCache, ShaderStages,
-    binding_types::{storage_buffer, storage_buffer_read_only},
+    ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages, TextureDimension,
+    TextureFormat, binding_types::{storage_buffer, storage_buffer_read_only},
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
