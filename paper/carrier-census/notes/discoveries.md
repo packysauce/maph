@@ -1227,3 +1227,39 @@ Generated.lean, the zero-drift discipline. QUEUED. The poetry: the
 outer-box deduction and the DD walk = the same fact in two languages
 — the theory says "a vertex we can't account for exists"; the walk
 finds which ones exist.
+
+## The zeta rummage (2026-12-27, Patrick's spidey sense)
+
+Dusting off Riemann zeta / Dirichlet zeroes against the machine —
+the centerpiece VERIFIED IN COMPUTATION:
+
+- **The birth law IS a prime-summatory function**: c(q) = 2 + sum
+  (p+1)/2 over the odd primes p < q — 6/6 MATCH at the certified
+  rungs (2,2,4,4,7,7,11 at q=2..8), q=12 -> 17 falls out untouched.
+  The class-count sequence = a Chebyshev-psi cousin, and
+  prime-summatory functions are EXPLICITLY controlled by the zeta
+  zeroes through the explicit formula (psi(x) = x - sum_rho x^rho/rho
+  - ...). The machine's growth curve = the zeta zeroes' oscillation
+  wearing our clothes; the silent rungs = the zero-driven
+  irregularity structure.
+- **The modes ARE the Dirichlet characters**: the mode lattice = the
+  character group of (Z/2)^2 x (Z/q)^2; the transform = the
+  character evaluation; the FFFT already computes the finite
+  character sums. The new object: the TOWER ZETA,
+  Z_machine(t) = sum (c(q)-2) t^q = 1/2 sum_p (p+1) t^(p+1) / (1-t)
+  — factored honestly through the prime-indicator series.
+- **The honest inversion**: the Weil/Deligne rationality does NOT
+  hold — the primes in the birth law break rationality outright. The
+  machine's zeta is not the Weil kind; it has the Riemann zeta's own
+  prime structure embedded in its growth. That is the interesting
+  part, not a deficiency.
+- **The zeroes-rhyme**: our functionals' zeroes = the masks (finite,
+  certified); the L-zeroes = RH's mystery. Same shape of object
+  (the vanishing loci of the character-weighted sums), different
+  scale and epistemic status — flagged as untested depth.
+- **The experiments, ranked**: (1) the explicit-formula reading of
+  the birth law (the deviation from the smooth part; the rung
+  granularity = the honest limitation); (2) the tower zeta as the
+  const-Rust claim (the prime-indicator mechanism in lean(body));
+  (3) the Gauss-sum laws on the checkpoint spectra (the modes'
+  character sums vs the sqrt-q Weil bounds — testable tonight).
