@@ -875,3 +875,32 @@ sequence, the OEIS near-miss):
   encyclopedia is the mex/partition accumulation; the birth law's
   distinguishing feature against all of them is the antipode
   collapse priced into the pair count.
+
+## The Metal question for the sweeps (2026-12-27, Patrick's)
+
+"Are those sweeps metal-izable?" — the state:
+
+- **Rung 1 already ported**: gale_metal.rs — the DD cut loop's
+  SCREEN kernel (the candidate-pair filter opening every cut), the
+  #[metal]-tagged const fn core shared by the CPU path, the tests,
+  and the GPU lowering; validated against the Pebble reference on
+  classes #6/#8. The exactness contract survives: the kernel works
+  on the SUPPORT MASKS (the pow2-aligned bitsets + the hologram
+  word) — the u64 popcount/unions are exact integer ops,
+  Metal-native; the i128/rationals stay CPU-side.
+- **The open measurement**: the deep steps' heavy tail = the
+  coplanarity/adjacency work BEYOND the screen. Whether Metal pays
+  there is workload-shaped (the skill's rule: re-measure per kernel,
+  never reuse the number). The instrument: the prefix A/B — run the
+  DD to step N, take the genuine intermediate state, feed both
+  engines the next real cut, sweep EVERY cut (the pool sizes swing
+  orders of magnitude across the run: small at the ends, giant
+  mid-run; the crossover verdict needs the whole distribution).
+- **The measured crossover precedent**: the popcount-union screen
+  crossover sits between 10^8 and 10^9 pairs — below it the CPU's
+  tight loop wins, above it the GPU takes over at ~10x. The DD's
+  cut pools need the same measurement.
+- **Spike 010 candidate**: the cut-sweep A/B on the q12 probe's real
+  intermediate states — the per-cut pool sizes, both engines'
+  timings, the verdict per cut. The walk currently grinding is the
+  data producer the A/B needs.
