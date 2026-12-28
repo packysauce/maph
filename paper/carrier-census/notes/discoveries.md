@@ -1761,3 +1761,32 @@ trial: hits = the walk becomes the confirmation and the slow path
 dies obsolete; misses = the checkpoint names what the arithmetic
 lacks. The kernels grade it either way — the honesty lives in the
 machines, and the ceremony is retired.
+
+## THE ANSWER-SPITTER'S LANE — the vanishing sums (2026-12-28, Patrick's program)
+
+"we don't need the walks if we know how to spit out the answer" — the
+honest check landed on a CLASSICAL THEORY sitting under the claim:
+
+- **The certified functionals = small-integer combinations of roots of
+  unity**: the alphabet {−3..3}, 45% zeros, the widths 4-29 nonzero
+  over the 49 mode columns (verified from the checkpoint). At every
+  tight vertex, the sum VANISHES — the tight sets ARE vanishing
+  sums.
+- **The classical lane**: Conway-Jones (the trigonometric Diophantine
+  classification of the vanishing sums of the roots of unity), the
+  Lam-Leung extensions, the Krausz-Parry line — the families of
+  rotated minimal sums, actively extended. The structure we keep
+  rediscovering (the runs, the ring-segments, the antipode collapse)
+  = the C-J families' structure showing through.
+- **The answer-spitter's design**: (1) enumerate the C-J families at
+  the scenario's mode count (NO pairwise); (2) assign families to mode
+  positions (the group action prunes); (3) evaluate the zero-set over
+  the vertices — the tight mask falls out; (4) certify with the
+  convexity check. GENERATION, not discovery.
+- **The honest limitation**: C-J's clean classification = the short
+  sums; our widest facets run ~29 nonzero — the longer-sum extensions
+  and the modular filters (the Lam-Leung bounds) = the enumeration's
+  honest instruments. The walk demotes to the grading machine.
+- **The race**: the walk discovers the 17 walls by grinding; the
+  C-J lane derives them by classification. If the spitter works, the
+  slow path dies obsolete — Patrick's 100%, graded by the machines.
