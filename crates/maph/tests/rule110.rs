@@ -737,6 +737,104 @@ fn the_three_adic_lift_decorates_every_state() {
     assert!(!constant, "the decoration is not a fixed winding step");
 }
 
+/// The lift law: for every rigid tower transition with stretch L, the period and the
+/// rotation period scale (`q -> L*q`, `p -> L*p`) and the displacement rotates
+/// (`d -> L*d mod w`). The 2-adic's clean `d -> 2d mod w` is the L = 2 special case, and
+/// the "erratic" split-lift d is fully determined by the stretch -- there is no
+/// d-irregularity, only stretch irregularity. Verified across the 3-adic (w = 7, 10, 11,
+/// through N = 81) and the 7-adic (w = 5, through N = 343) towers. N = 2401 at w = 5
+/// (q = 1317120, signature (263424, 1), transient 3010 -- unchanged from N = 7 through
+/// N = 2401) stays oracle-only: the closure needs 1.3M states of memory.
+#[test]
+fn the_lifted_signature_is_the_stretch_times_the_base() {
+    let chains: &[(usize, &[(i64, usize, usize, usize)])] = &[
+        (
+            7usize,
+            &[
+                (3i64, 56usize, 8usize, 6usize),
+                (9, 168, 24, 4),
+                (27, 504, 72, 5),
+                (81, 1512, 216, 1),
+            ],
+        ),
+        (
+            10,
+            &[
+                (3, 20, 4, 6),
+                (9, 120, 24, 6),
+                (27, 360, 72, 8),
+                (81, 1080, 216, 4),
+            ],
+        ),
+        (
+            11,
+            &[
+                (3, 44, 4, 7),
+                (9, 264, 24, 9),
+                (27, 792, 72, 5),
+                (81, 2376, 216, 4),
+            ],
+        ),
+        (
+            5,
+            &[
+                (7, 80, 16, 4),
+                (49, 26880, 5376, 4),
+                (343, 188160, 37632, 3),
+            ],
+        ),
+    ];
+    for &(w, levels) in chains {
+        let mut previous: Option<(usize, usize, usize)> = None;
+        for &(n, expected_q, expected_p, expected_d) in levels {
+            let (states, t0, q) = quotient_closure(n, w, 200_000);
+            let (p, d) = quotient_signature(&states, t0, q, w).expect("the chain is rigid");
+            assert_eq!(
+                (q, p, d),
+                (expected_q, expected_p, expected_d),
+                "w={w}, N={n}"
+            );
+            if let Some((q_prev, p_prev, d_prev)) = previous {
+                let stretch = q / q_prev;
+                assert_eq!(
+                    q,
+                    stretch * q_prev,
+                    "w={w}, N={n}: period scales by the stretch"
+                );
+                assert_eq!(
+                    p,
+                    stretch * p_prev,
+                    "w={w}, N={n}: rotation period scales by the stretch"
+                );
+                assert_eq!(
+                    d,
+                    (stretch * d_prev) % w,
+                    "w={w}, N={n}: d is the stretch times the base, mod w"
+                );
+            }
+            previous = Some((q, p, d));
+        }
+    }
+}
+
+/// Flat first lifts are deeply flat: at the would-be predicted lifted signature
+/// (stretch * p_base, stretch * d_base mod w), not ONE state of the cycle satisfies the
+/// rotation. Measured by the oracle as 0 of 60 (N=25, w=4), 0 of 120 (N=25, w=6) and
+/// 0 of 960 (N=9, w=5); the smallest case is asserted here. The rigidity flip at first
+/// lifts is categorical, not a near-miss boundary.
+#[test]
+fn flat_first_lifts_are_deeply_flat() {
+    let (states, t0, q) = quotient_closure(25, 4, 4000);
+    // base N=5, w=4: signature (6, 2); stretch L = 5 -> would-be (30, 10 mod 4 = 2)
+    let agreeing = (0..q)
+        .filter(|&g| (0..4).all(|i| states[t0 + ((g + 30) % q)][i] == states[t0 + g][(i + 2) % 4]))
+        .count();
+    assert_eq!(
+        agreeing, 0,
+        "not one state cooperates with the would-be rotation"
+    );
+}
+
 /// Split-prime towers: after the irregular first lift, every further lift stretches the period
 /// by exactly the prime. Predictions (stated before running) hit 5/5:
 /// N=27 w=10 -> 360 rigid (72, 8); w=11 -> 792 rigid (72, 5); w=12 -> 216 flat;
