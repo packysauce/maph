@@ -79,6 +79,92 @@ fn the_cyclotomic_arithmetic_is_arithmetic() {
     assert_eq!(power.as_rational(), Some(-1));
 }
 
+/// A general element from its four coordinates over the zeta_8 basis `1, z, z^2, z^3`.
+fn zeta8_element(a: [i64; 4]) -> Elem<Root<8>> {
+    let mut element = Elem::<Root<8>>::one().scale(a[0]);
+    for (k, coordinate) in a.iter().enumerate().skip(1) {
+        element = element.add(&Elem::<Root<8>>::root(k).scale(*coordinate));
+    }
+    element
+}
+
+/// The phase moves are coordinate shifts: multiplying by zeta_8 is `(-a3, a0, a1, a2)`, by
+/// zeta_8^2 it is `(-a2, -a3, a0, a1)`, by zeta_8^3 `(-a1, -a2, -a3, a0)`, and zeta_8^4 is
+/// plain negation. No coordinate is ever multiplied, so magnitudes never grow, and eight
+/// phase moves return the exact input -- the closure and boundedness receipts for stepping
+/// a phase lattice in fixed-width integers, which is why the phase move is the honest
+/// first step off f32. Exhaustive over every element of `[-2, 2]^4`.
+#[test]
+fn the_phase_moves_are_coordinate_shifts() {
+    let zeta = Elem::<Root<8>>::root(1);
+    for a0 in -2i64..=2 {
+        for a1 in -2i64..=2 {
+            for a2 in -2i64..=2 {
+                for a3 in -2i64..=2 {
+                    let x = zeta8_element([a0, a1, a2, a3]);
+                    let label = format!("a = [{a0}, {a1}, {a2}, {a3}]");
+
+                    let moved = x.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            moved.coefficient(0),
+                            moved.coefficient(1),
+                            moved.coefficient(2),
+                            moved.coefficient(3)
+                        ],
+                        [-a3, a0, a1, a2],
+                        "x * zeta, {label}"
+                    );
+
+                    let squared = moved.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            squared.coefficient(0),
+                            squared.coefficient(1),
+                            squared.coefficient(2),
+                            squared.coefficient(3)
+                        ],
+                        [-a2, -a3, a0, a1],
+                        "x * zeta^2, {label}"
+                    );
+
+                    let cubed = squared.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            cubed.coefficient(0),
+                            cubed.coefficient(1),
+                            cubed.coefficient(2),
+                            cubed.coefficient(3)
+                        ],
+                        [-a1, -a2, -a3, a0],
+                        "x * zeta^3, {label}"
+                    );
+
+                    let fourth = cubed.multiply(&zeta);
+                    assert_eq!(
+                        [
+                            fourth.coefficient(0),
+                            fourth.coefficient(1),
+                            fourth.coefficient(2),
+                            fourth.coefficient(3)
+                        ],
+                        [-a0, -a1, -a2, -a3],
+                        "x * zeta^4, {label}"
+                    );
+
+                    // eight phase moves close: the orbit of any element is exactly
+                    // eight steps, with no growth anywhere along it
+                    let mut orbit = x;
+                    for _ in 0..8 {
+                        orbit = orbit.multiply(&zeta);
+                    }
+                    assert!(orbit.same(&x), "T^8, {label}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn conjugation_is_the_inverse_and_fixes_the_whole_numbers() {
     for _ in 0..1 {
