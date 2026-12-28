@@ -904,3 +904,30 @@ sequence, the OEIS near-miss):
   intermediate states — the per-cut pool sizes, both engines'
   timings, the verdict per cut. The walk currently grinding is the
   data producer the A/B needs.
+
+## The Metal genericity + the wiring audit (2026-12-27, Patrick's challenge)
+
+"The metal should be generic — every scenario benefits. If it's
+already metalized, why are we only on 12 cores?" — the audit:
+
+- **The screen kernel is built, tested, and NOT wired**: zero call
+  sites in gale_dd.rs — the production cut loop runs its own inline
+  CPU screen. The Metal dispatch lives in the maph-gpu quarantine
+  crate (the Linux-CI-safe exclusion, the skill's discipline); the
+  integration rung was deferred, not forgotten.
+- **The width is the genericity gap**: no const W on the kernel
+  emission — the per-scenario mask word-count should ride ONE
+  const-generic kernel (the standing const-generics rule), from
+  (2,2,2,2)'s 1-word masks to q12's 9-word.
+- **The wiring is gated on the A/B** (the skill's rule): the
+  crossover precedent 10^8-10^9 pairs for the popcount-union screen;
+  the verdict needs every cut swept (the pools swing orders of
+  magnitude across a run). Spike 010's program: (1) the const-W
+  pass, (2) the prefix A/B on the q12 walk's real intermediate
+  states, (3) the feature-gated wiring through maph-gpu only if the
+  A/B says the GPU wins the giant cuts — regime-switched, never
+  unconditional, the CPU path the default, the parity tests the
+  gate.
+- **Why 12 cores is the right baseline**: the grinding q12 probe IS
+  the A/B's data producer — its per-cut states are the genuine
+  intermediate inputs both engines need.
