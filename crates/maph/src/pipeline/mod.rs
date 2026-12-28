@@ -10,6 +10,8 @@ pub mod body;
 pub mod breakit;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod cells;
+#[cfg(feature = "std")]
+pub mod donut;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod em;
 #[cfg(all(feature = "std", feature = "registry"))]
@@ -30,6 +32,8 @@ pub mod lean_expr;
 pub mod ledger;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod lower;
+#[cfg(feature = "std")]
+pub mod nca;
 #[cfg(feature = "std")]
 pub mod nodegraph;
 pub mod preview;

@@ -56,6 +56,7 @@ pub mod orbits;
 pub mod periodic;
 pub mod pivot;
 pub mod pivot_isa;
+pub mod quotient;
 pub mod spitter;
 pub mod ternary;
 pub mod theorems;

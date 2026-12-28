@@ -1,0 +1,712 @@
+//! The donut PC on the donut torus: the certified (2,4,2,4) class machine
+//! running live in a Bevy window, exact end to end.
+//!
+//! The machine (`maph::pipeline::donut`) walks the 34 certified class masks
+//! on the CPU with integer XORs; the GPU applies the same delta to a 16x16
+//! vec4 f32 state buffer (channel 0 = the bit, channel 1 = the bit this
+//! step moved, channel 2 = the class / 34 — the MultiNca layout); every
+//! frame the state is read back and compared against the CPU machine,
+//! bit for bit. The VERIFY line on the panel is the accuracy receipt:
+//! `mask 256/256 OK` means the pixels on screen are the certified mask, not
+//! a rendering of it. If a frame ever disagrees (a dropped delta, a reset
+//! race), the CPU rewrites the state buffer and the panel says so — the
+//! window cannot drift from the mathematics it displays.
+//!
+//! `cargo run --features bevy --bin bevy-donut`
+//! `cargo run --features bevy --bin bevy-donut -- --screenshot out/donut.png`
+//! (`space` play/pause · `right`/`left` step forward/back · `R` reset to
+//! class 0 · the panel is always on)
+
+use std::borrow::Cow;
+use std::fmt::Write as _;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, mpsc};
+
+use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
+use bevy::camera::Hdr;
+use bevy::core_pipeline::schedule::camera_driver;
+use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
+use bevy::image::ImageSampler;
+use bevy::prelude::*;
+use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
+use bevy::render::render_resource::{
+    BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
+    BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
+    ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages, TextureDimension,
+    TextureFormat, binding_types::{storage_buffer, storage_buffer_read_only},
+};
+use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
+use bevy::render::{Render, RenderApp, RenderSystems};
+use bevy::shader::Shader;
+
+use maph::pipeline::donut::{Machine, Mask, CELLS, SIDE, WORDS, bit, popcount, primitive};
+
+/// The torus side the window shows; the machine's own [`SIDE`].
+const PIXELS: u32 = SIDE as u32;
+/// Auto-run advances one class every N frames.
+const RUN_EVERY: u32 = 14;
+
+/// The WGSL step: out[i] = (xor(bit, delta), delta, class/34, moved). The
+/// XOR of two 0/1 values is |a - b| — exact in f32, no branch, no drift.
+const STEP_WGSL: &str = r#"
+@group(0) @binding(0) var<storage, read_write> state: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read> delta: array<f32>;
+@group(0) @binding(2) var<storage, read> params: array<vec4<f32>>;
+@compute @workgroup_size(16, 16)
+fn step(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let i = gid.y * 16u + gid.x;
+    let current = state[i];
+    let d = delta[i];
+    let class = params[0].x;
+    let classes = params[0].y;
+    let moved = params[0].w;
+    state[i] = vec4<f32>(abs(current.x - d), d, class / classes, moved);
+}
+"#;
+
+/// Where the certified checkpoint lives (the same file the web page's
+/// emitter reads; `DONUT_CHECKPOINT` overrides).
+fn checkpoint_path() -> String {
+    std::env::var("DONUT_CHECKPOINT")
+        .unwrap_or_else(|_| "/Users/packy/haskell-playground/cert/bell_2244_34classes.masks".into())
+}
+
+/// The host-side machine: the CPU's exact state, one frame ahead of the GPU's.
+struct Host {
+    machine: Machine,
+    /// Each class's exact norms and primitive flag, for the panel.
+    facts: Vec<(Vec<i128>, bool)>,
+    class: usize,
+    step: u64,
+    running: bool,
+    delta: Mask,
+    expected: Mask,
+}
+
+impl Host {
+    fn load() -> Self {
+        let path = checkpoint_path();
+        let (scenario, rays, masks) = maph::search::gale_dd::parse_checkpoint_file(
+            std::path::Path::new(&path),
+        )
+        .unwrap_or_else(|e| panic!("the donut checkpoint ({path}): {e}"));
+        let machine = Machine::new([scenario.0, scenario.1, scenario.2, scenario.3], masks)
+            .expect("the checkpoint is a machine");
+        let facts = rays
+            .iter()
+            .map(|ray| {
+                (
+                    maph::pipeline::donut::norms(ray, machine.scenario),
+                    primitive(ray, machine.scenario),
+                )
+            })
+            .collect();
+        let expected = machine.state(0);
+        Self {
+            machine,
+            facts,
+            class: 0,
+            step: 0,
+            running: true,
+            delta: [0; WORDS],
+            expected,
+        }
+    }
+
+    /// Execute one edge: the CPU moves exactly, the GPU gets the delta.
+    fn execute(&mut self, to: usize) {
+        self.delta = self.machine.delta(self.class, to);
+        let mut state = self.machine.state(self.class);
+        maph::pipeline::donut::step(&mut state, &self.delta);
+        debug_assert_eq!(state, self.machine.state(to), "the CPU step is exact");
+        self.class = to;
+        self.expected = self.machine.state(to);
+        self.step += 1;
+    }
+
+    fn step_forward(&mut self) {
+        let to = self.machine.program(self.class);
+        self.execute(to);
+    }
+
+    fn step_backward(&mut self) {
+        let to = if self.class == 0 {
+            self.machine.len() - 1
+        } else {
+            self.class - 1
+        };
+        self.execute(to);
+    }
+
+    fn reset(&mut self) {
+        self.class = 0;
+        self.step = 0;
+        self.delta = [0; WORDS];
+        self.expected = self.machine.state(0);
+    }
+}
+
+/// The frame the render world acts on, extracted every frame.
+#[derive(Resource, Clone, ExtractResource)]
+#[extract_app(RenderApp)]
+struct Frame {
+    /// One f32 (0.0/1.0) per cell: the delta being executed this frame.
+    delta: Vec<f32>,
+    class: f32,
+    classes: f32,
+    step: f32,
+    moved: f32,
+    /// The CPU's expected state, one f32 per cell. The render world writes
+    /// this on init and on heal, so the GPU state is only ever this or one
+    /// exact delta away from it.
+    expected: Vec<f32>,
+}
+
+#[derive(Resource, Clone, ExtractResource)]
+#[extract_app(RenderApp)]
+struct DonutName(String);
+
+#[derive(Resource)]
+struct Shot {
+    path: String,
+    frames: u32,
+}
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let shot = arguments
+        .iter()
+        .position(|a| a == "--screenshot")
+        .and_then(|i| arguments.get(i + 1))
+        .cloned();
+
+    let host = Host::load();
+    let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
+    let frame = frame_of(&host);
+
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "maph · donut PC · certified class machine".into(),
+                    resolution: (1024u32, 1024u32).into(),
+                    ..default()
+                }),
+                ..default()
+            })
+            .set(AssetPlugin {
+                meta_check: AssetMetaCheck::Never,
+                ..default()
+            }),
+        FeathersPlugins,
+        DonutPlugin,
+    ))
+    .insert_resource(UiTheme(create_dark_theme()))
+    .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
+    .insert_resource(DonutName(name))
+    .insert_resource(HostResource(host))
+    .insert_resource(frame)
+    .add_systems(Startup, setup)
+    .add_systems(Update, (advance, keys, panel, image_from_readback));
+    if let Some(path) = shot {
+        app.insert_resource(Shot { path, frames: 0 })
+            .add_systems(Update, take_shot);
+    }
+    app.run();
+}
+
+/// The host wrapped for the schedule (Bevy systems want a Resource).
+#[derive(Resource)]
+struct HostResource(Host);
+
+/// Rebuild the extracted frame from the host's exact state.
+fn frame_of(host: &Host) -> Frame {
+    let mut delta = vec![0f32; CELLS];
+    let mut moved = 0f32;
+    for cell in 0..CELLS {
+        let d = (host.delta[cell / 64] >> (cell % 64)) & 1 == 1;
+        delta[cell] = f32::from(d);
+        moved += f32::from(d);
+    }
+    let expected = (0..CELLS).map(|cell| f32::from(bit(&host.expected, cell))).collect();
+    Frame {
+        delta,
+        class: host.class as f32,
+        classes: host.machine.len() as f32,
+        step: host.step as f32,
+        moved,
+        expected,
+    }
+}
+
+#[derive(Component)]
+struct DonutPanelText;
+
+#[derive(Resource)]
+struct DonutImage(Handle<Image>);
+
+/// The GPU readback shared from the render world to the UI.
+#[derive(Clone)]
+struct Readback {
+    version: u64,
+    step: u64,
+    class: usize,
+    bits: Vec<bool>,
+    moved: Vec<bool>,
+    /// The match verdict: how many of the 256 cells agree with the CPU.
+    matches: usize,
+    healed: bool,
+}
+
+static READBACK: OnceLock<Mutex<Option<Readback>>> = OnceLock::new();
+static READBACK_VERSION: AtomicU64 = AtomicU64::new(0);
+
+fn readback_slot() -> &'static Mutex<Option<Readback>> {
+    READBACK.get_or_init(|| Mutex::new(None))
+}
+
+fn setup(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut shaders: ResMut<Assets<Shader>>,
+    assets: Res<AssetServer>,
+) {
+    let mut image = Image::new(
+        Extent3d {
+            width: PIXELS,
+            height: PIXELS,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        vec![0u8; (PIXELS * PIXELS * 4) as usize],
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = ImageSampler::nearest();
+    let sprite = images.add(image);
+    commands.insert_resource(DonutImage(sprite));
+
+    let shader = shaders.add(Shader::from_wgsl(Cow::from(STEP_WGSL), "donut_step.wgsl"));
+    commands.insert_resource(DonutShader(shader));
+
+    commands.spawn((Camera2d, Hdr));
+
+    commands.spawn((
+        Sprite {
+            image: sprite,
+            custom_size: Some(Vec2::splat(640.0)),
+            ..default()
+        },
+        Transform::from_xyz(160.0, 0.0, 1.0),
+    ));
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(830),
+                top: px(22),
+                width: px(180),
+                padding: UiRect::all(px(10)),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(6),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.02, 0.025, 0.03, 0.9)),
+        ))
+        .with_children(|panel| {
+            panel.spawn((
+                Text::new("maph · donut pc"),
+                TextFont {
+                    font: assets.load(bevy::feathers::constants::fonts::BOLD).into(),
+                    font_size: FontSize::Px(16.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.62, 0.90, 0.92)),
+            ));
+            panel.spawn((
+                Text::new("waiting for GPU readback…"),
+                TextFont {
+                    font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
+                    font_size: FontSize::Px(11.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.80, 0.85, 0.88)),
+                DonutPanelText,
+            ));
+        });
+
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(22),
+            bottom: px(22),
+            ..default()
+        },
+        Text::new("space play/pause · ← → step · R reset"),
+        TextFont {
+            font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
+            font_size: FontSize::Px(12.0),
+            ..default()
+        },
+        TextColor(Color::srgb(0.48, 0.58, 0.62)),
+    ));
+}
+
+fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
+    let host = &mut host.0;
+    if keys.just_pressed(KeyCode::Space) {
+        host.running = !host.running;
+    }
+    if keys.just_pressed(KeyCode::KeyR) {
+        host.reset();
+    }
+    if keys.just_pressed(KeyCode::ArrowRight) {
+        host.step_forward();
+    }
+    if keys.just_pressed(KeyCode::ArrowLeft) {
+        host.step_backward();
+    }
+}
+
+/// The host's Update: run the program, then rebuild the extracted frame.
+fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: Local<u32>) {
+    let host = &mut host.0;
+    if host.running {
+        *tick += 1;
+        if *tick >= RUN_EVERY {
+            *tick = 0;
+            host.step_forward();
+        }
+    }
+    *frame = frame_of(host);
+}
+
+// ---------------------------------------------------------------------------
+// Render world: one state buffer, the delta buffer, one dispatch, one readback
+// ---------------------------------------------------------------------------
+
+#[derive(Resource, Clone, ExtractResource)]
+#[extract_app(RenderApp)]
+struct DonutShader(Handle<Shader>);
+
+struct DonutPlugin;
+
+impl Plugin for DonutPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((
+            ExtractResourcePlugin::<Frame>::default(),
+            ExtractResourcePlugin::<DonutShader>::default(),
+            ExtractResourcePlugin::<DonutName>::default(),
+        ));
+        let render_app = app.sub_app_mut(RenderApp);
+        render_app
+            .add_systems(
+                Render,
+                init_pipeline.run_if(not(resource_exists::<DonutPipeline>)),
+            )
+            .add_systems(Render, upload_frame.in_set(RenderSystems::Prepare))
+            .add_systems(Render, bind.in_set(RenderSystems::PrepareBindGroups))
+            .add_systems(RenderGraph, dispatch.before(camera_driver))
+            .add_systems(Render, readback.in_set(RenderSystems::Cleanup));
+    }
+}
+
+#[derive(Resource)]
+struct DonutPipeline {
+    layout: BindGroupLayoutDescriptor,
+    step: CachedComputePipelineId,
+    state: Buffer,
+    delta: Buffer,
+    params: Buffer,
+    staging: Buffer,
+}
+
+fn init_pipeline(
+    mut commands: Commands,
+    pipeline_cache: Res<PipelineCache>,
+    shader: Option<Res<DonutShader>>,
+    frame: Option<Res<Frame>>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+) {
+    let (Some(shader), Some(frame)) = (shader, frame) else {
+        return;
+    };
+    let layout = BindGroupLayoutDescriptor::new(
+        "donut",
+        &BindGroupLayoutEntries::sequential(
+            ShaderStages::COMPUTE,
+            (
+                storage_buffer::<[f32; 4]>(false),
+                storage_buffer_read_only::<f32>(false),
+                storage_buffer_read_only::<[f32; 4]>(false),
+            ),
+        ),
+    );
+    let step = pipeline_cache.queue_compute_pipeline(ComputePipelineDescriptor {
+        label: Some(Cow::from("donut_step")),
+        layout: vec![layout.clone()],
+        shader: shader.0.clone(),
+        entry_point: Some(Cow::from("step")),
+        ..default()
+    });
+    let cells = (CELLS * 4) as u64;
+    let words = (CELLS * core::mem::size_of::<f32>()) as u64;
+    let buffer = |label: &'static str, size: u64, usage: BufferUsages| {
+        device.create_buffer(&BufferDescriptor {
+            label: Some(label),
+            size,
+            usage,
+            mapped_at_creation: false,
+        })
+    };
+    let state = buffer(
+        "donut.state",
+        cells,
+        BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+    );
+    // The initial state is the CPU's class 0, written once here; every
+    // later change to it is either the GPU's own exact delta or the heal.
+    let initial: Vec<u8> = frame.expected.iter().flat_map(|v| v.to_le_bytes()).collect();
+    queue.write_buffer(&state, 0, &initial);
+    commands.insert_resource(DonutPipeline {
+        layout,
+        step,
+        state,
+        delta: buffer(
+            "donut.delta",
+            words,
+            BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        ),
+        params: buffer(
+            "donut.params",
+            16,
+            BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        ),
+        staging: buffer(
+            "donut.readback",
+            cells,
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ),
+    });
+}
+
+/// Upload this frame's delta + params (the state buffer only ever changes
+/// through the GPU's own step or the heal).
+fn upload_frame(
+    frame: Option<Res<Frame>>,
+    pipeline: Option<Res<DonutPipeline>>,
+    queue: Res<RenderQueue>,
+) {
+    let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
+        return;
+    };
+    let delta_bytes: Vec<u8> = frame.delta.iter().flat_map(|v| v.to_le_bytes()).collect();
+    queue.write_buffer(&pipeline.delta, 0, &delta_bytes);
+    let params: Vec<u8> = [frame.class, frame.classes, frame.step, frame.moved]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    queue.write_buffer(&pipeline.params, 0, &params);
+}
+
+#[derive(Resource)]
+struct DonutBind {
+    group: BindGroup,
+    step: CachedComputePipelineId,
+}
+
+fn bind(
+    mut commands: Commands,
+    pipeline: Option<Res<DonutPipeline>>,
+    pipeline_cache: Res<PipelineCache>,
+    device: Res<RenderDevice>,
+) {
+    let Some(pipeline) = pipeline else {
+        return;
+    };
+    let Some(layout) = pipeline_cache.get_bind_group_layout(&pipeline.layout) else {
+        return;
+    };
+    let group = device.create_bind_group(
+        None,
+        &layout,
+        &BindGroupEntries::sequential((
+            pipeline.state.as_entire_binding(),
+            pipeline.delta.as_entire_binding(),
+            pipeline.params.as_entire_binding(),
+        )),
+    );
+    commands.insert_resource(DonutBind {
+        group,
+        step: pipeline.step,
+    });
+}
+
+fn dispatch(
+    mut context: RenderContext,
+    bind: Option<Res<DonutBind>>,
+    pipeline_cache: Res<PipelineCache>,
+) {
+    let Some(bind) = bind else {
+        return;
+    };
+    let Some(step) = pipeline_cache.get_compute_pipeline(bind.step) else {
+        return;
+    };
+    let mut pass = context
+        .command_encoder()
+        .begin_compute_pass(&ComputePassDescriptor::default());
+    pass.set_bind_group(0, &bind.group, &[]);
+    pass.set_pipeline(step);
+    pass.dispatch_workgroups(1, 1, 1);
+}
+
+/// Read the state back and check it against the CPU's expected mask. On a
+/// mismatch: heal (rewrite the state buffer from `expected`) and say so.
+fn readback(
+    frame: Option<Res<Frame>>,
+    pipeline: Option<Res<DonutPipeline>>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+) {
+    let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
+        return;
+    };
+    let bytes = (CELLS * 4) as u64;
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_buffer_to_buffer(&pipeline.state, 0, &pipeline.staging, 0, bytes);
+    queue.submit(Some(encoder.finish()));
+
+    let slice = pipeline.staging.slice(..);
+    let (tx, rx) = mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = tx.send(result);
+    });
+    if device.poll(wgpu::PollType::wait_indefinitely()).is_err() {
+        return;
+    }
+    if rx.recv().is_err() {
+        return;
+    }
+    let Ok(mapped) = slice.get_mapped_range() else {
+        return;
+    };
+    let values: Vec<f32> = mapped
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+    drop(mapped);
+    pipeline.staging.unmap();
+
+    let mut matches = 0usize;
+    let mut bits = vec![false; CELLS];
+    let mut moved = vec![false; CELLS];
+    for cell in 0..CELLS {
+        let gpu_bit = values[cell * 4] > 0.5;
+        let cpu_bit = frame.expected[cell] > 0.5;
+        bits[cell] = gpu_bit;
+        moved[cell] = values[cell * 4 + 1] > 0.5;
+        if gpu_bit == cpu_bit {
+            matches += 1;
+        }
+    }
+    let healed = matches < CELLS;
+    if healed {
+        let bytes: Vec<u8> = frame.expected.iter().flat_map(|v| v.to_le_bytes()).collect();
+        queue.write_buffer(&pipeline.state, 0, &bytes);
+    }
+    let version = READBACK_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
+    *readback_slot().lock().expect("readback lock") = Some(Readback {
+        version,
+        step: frame.step as u64,
+        class: frame.class as usize,
+        bits,
+        moved,
+        matches,
+        healed,
+    });
+}
+
+// ---------------------------------------------------------------------------
+// The UI: the image is the readback; the panel is the verdict
+// ---------------------------------------------------------------------------
+
+fn image_from_readback(donut_image: Res<DonutImage>, mut images: ResMut<Assets<Image>>) {
+    let guard = readback_slot().lock().expect("readback lock");
+    let Some(readback) = guard.as_ref() else {
+        return;
+    };
+    let Some(mut image) = images.get_mut(&donut_image.0) else {
+        return;
+    };
+    let mut data = Vec::with_capacity(CELLS * 4);
+    for cell in 0..CELLS {
+        let (r, g, b) = if readback.moved[cell] {
+            (98u8, 227u8, 255u8) // cyan: the bit this step moved
+        } else if readback.bits[cell] {
+            (255u8, 212u8, 121u8) // gold: a lit vertex of the class
+        } else {
+            (11u8, 17u8, 30u8) // void
+        };
+        data.extend_from_slice(&[r, g, b, 255]);
+    }
+    image.data = Some(data);
+}
+
+fn panel(
+    mut texts: Query<&mut Text, With<DonutPanelText>>,
+    host: Option<Res<HostResource>>,
+    name: Res<DonutName>,
+) {
+    let guard = readback_slot().lock().expect("readback lock");
+    let Some(readback) = guard.as_ref() else {
+        return;
+    };
+    let mut out = String::new();
+    let _ = writeln!(out, "{}", name.0);
+    let verdict = if readback.healed {
+        format!(
+            "VERIFY mask {}/{} — healed, GPU rewritten",
+            readback.matches, CELLS
+        )
+    } else {
+        format!("VERIFY mask {}/{} OK", readback.matches, CELLS)
+    };
+    let _ = writeln!(out, "{verdict}");
+    let _ = writeln!(
+        out,
+        "class {} / {} · step {}",
+        readback.class,
+        host.as_ref().map_or(0, |h| h.0.machine.len()),
+        readback.step
+    );
+    if let Some(host) = host.as_ref() {
+        let (norms, prim) = &host.0.facts[readback.class];
+        let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
+        let shown: Vec<i128> = norms.iter().take(8).copied().collect();
+        let _ = writeln!(out, "norms: {shown:?}");
+        let _ = writeln!(out, "primitive: {prim}");
+    }
+    let _ = writeln!(out, "gold = lit vertex · cyan = moved this step");
+    if let Ok(mut text) = texts.single_mut() {
+        text.0 = out;
+    }
+}
+
+fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
+    shot.frames += 1;
+    if shot.frames == 150 {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(shot.path.clone()))
+            .observe(
+                |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
+                    exit.write(AppExit::Success);
+                },
+            );
+    }
+}
