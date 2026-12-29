@@ -7,7 +7,7 @@
   html, body { margin: 0; height: 100%; background: #06070b; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
 </style>
-<link rel="modulepreload" href="/bevy-donut-7ab5796ddf924179.js" crossorigin="anonymous" integrity="sha384-12sSJW1NrrEYLQX18x20hDbZ3upu9+qegeDHZhNNVJ9hzda6t67tk3OgwD/vK8Al"><link rel="preload" href="/bevy-donut-7d02dd504995c247_bg.wasm" crossorigin="anonymous" integrity="sha384-42h9q9/ujT7eMLLGJYgSh001RKWh0ldNLp8df722gSkDxk88/xIuVTZLDLgWfSwU" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/bevy-donut-0c11b4b7db250bde.js" crossorigin="anonymous" integrity="sha384-nm09l+VynbbevlKK9DQLEScnsdnkyMwjkalW25o6cyjOKPYwv2WUCUuG/nqm2Gzu"><link rel="preload" href="/bevy-donut-5068e8fccbe06b07_bg.wasm" crossorigin="anonymous" integrity="sha384-9sxjP7PH/iwwLTDg3zJqPSVrSaC9yfd/G9xSinLJPSe8pBhyOJYxpdHQnxS4JVe2" as="fetch" type="application/wasm"></head>
 <body>
 <div id="boot" style="position:fixed;left:8px;top:8px;z-index:9;color:#9aa;font:12px monospace;background:#06070bcc;padding:4px 6px">booting…</div>
 <canvas id="bevy"></canvas>
@@ -20,14 +20,14 @@
 </script>
 
 <script type="module">
-import init, * as bindings from '/bevy-donut-7ab5796ddf924179.js';
+import init, * as bindings from '/bevy-donut-0c11b4b7db250bde.js';
 
 window.wasmBindings = bindings;
 
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: '/bevy-donut-7d02dd504995c247_bg.wasm' });
+    wasm = await init({ module_or_path: '/bevy-donut-5068e8fccbe06b07_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;

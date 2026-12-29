@@ -211,7 +211,7 @@ pub enum Mode {
 /// The certified checkpoint, inlined for the web (a browser has no
 /// filesystem) and read from disk on the native targets.
 #[cfg(target_arch = "wasm32")]
-const CHECKPOINT_TEXT: &str = include_str!("../assets/bell_2244_34classes.masks");
+const CHECKPOINT_TEXT: &str = include_str!("../../../assets/bell_2244_34classes.masks");
 
 impl Host {
     pub fn load() -> Self {

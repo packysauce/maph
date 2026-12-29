@@ -3,10 +3,115 @@ name = "maph-view"
 version = "0.1.0"
 edition = "2024"
 
-[dependencies]
 # the core stays dependency-free; this sibling carries the rendering —
 # png now, bevy when the gallery wants engine-grade — the user's own
 # line: the mathematical core, then the other crates import whatever
 # silliness they want
-maph = { path = "../maph" }
+[dependencies]
+maph = { path = "../maph", default-features = false, features = ["std", "registry", "search"] }
+maph-macros = { path = "../maph-macros" }
+naga = { version = "30", features = ["wgsl-in"] }
 png = "0.18"
+pollster = "0.4"
+serde_json = "1"
+wgpu = "30"
+
+[dependencies.bevy]
+version = "0.20"
+optional = true
+default-features = false
+features = [
+    "std",
+    "async_executor",
+    "default_app",
+    "2d_bevy_render",
+    "ui",
+    "bevy_feathers",
+    "keyboard",
+    "bevy_winit",
+    "bevy_window",
+
+    "png",
+    "bevy_post_process",
+    "tonemapping_luts",
+    "zstd_rust",
+    "x11",
+    "wayland",
+    "bevy_remote",
+]
+
+# webgl2 and webgpu are mutually exclusive in bevy: the native builds
+# take webgl2, the web builds take webgpu — storage buffers are the
+# whole substrate of the compute kernels, and webgl2 has none.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.bevy]
+version = "0.20"
+features = ["webgl2"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.bevy]
+version = "0.20"
+features = ["webgpu"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# pinned to the CLI: the skew is real but the 0.2.130 failure we hit
+# was actually the workspace's global target-cpu=native leaking into
+# wasm (see ../../.cargo/config.toml) — kept anyway so the CLI and the
+# crate cannot drift apart silently.
+wasm-bindgen = "=0.2.121"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "Location", "HtmlElement"] }
+
+[features]
+# `#[maph]` writes its registry rows behind `#[cfg(feature = "registry")]`, and that cfg is read in the crate that
+# *writes* the claim, not in `maph`. Declaring it here is what makes the editor's statement a row in this binary's
+# registry; without it the statement is still a compile-time check and a test, and the row is silently absent.
+default = ["registry"]
+bevy = ["dep:bevy"]
+bevy3d = ["bevy", "bevy/3d_bevy_render"]
+glyphs = ["bevy", "bevy/3d_bevy_render"]
+registry = []
+
+[[bin]]
+name = "bevy-play"
+path = "src/bin/bevy_play/main.rs"
+required-features = ["bevy"]
+
+[[bin]]
+name = "bevy-glyphs"
+path = "src/bin/bevy_glyphs/main.rs"
+required-features = ["glyphs"]
+
+[[bin]]
+name = "bevy-graph"
+path = "src/bin/bevy_graph/main.rs"
+required-features = ["bevy"]
+
+[[bin]]
+name = "bevy-em"
+path = "src/bin/bevy_em/main.rs"
+required-features = ["bevy"]
+
+[[bin]]
+name = "bevy-em3"
+path = "src/bin/bevy_em3/main.rs"
+required-features = ["bevy"]
+
+[[bin]]
+name = "bevy-donut"
+path = "src/bin/bevy_donut/main.rs"
+required-features = ["bevy3d"]
+
+[[bin]]
+name = "bevy-nca"
+path = "src/bin/bevy_nca/main.rs"
+required-features = ["bevy"]
+
+[[bin]]
+name = "nca-verify"
+path = "src/bin/nca_verify/main.rs"
+
+[[bin]]
+name = "maph-play"
+path = "src/bin/maph_play/main.rs"
+
+[[bin]]
+name = "pack-web"
+path = "src/bin/pack_web/main.rs"
