@@ -30,6 +30,8 @@ pub mod lean;
 pub mod lean_expr;
 #[cfg(feature = "std")]
 pub mod ledger;
+#[cfg(feature = "std")]
+pub mod link;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod lower;
 #[cfg(feature = "std")]
