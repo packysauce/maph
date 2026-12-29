@@ -189,6 +189,13 @@ fn describe(doc: &Doc, node: u32) -> (String, String) {
             Source::Fixed(value) => {
                 body.push_str(&format!("{}  = {value}\n", input.name));
             }
+            Source::FixedFloat(bits) => {
+                let value = f32::from_bits(bits);
+                body.push_str(&format!("{}  = {value}\n", input.name));
+            }
+            Source::Parameter { ref name, .. } => {
+                body.push_str(&format!("{}  <- ({name})\n", input.name));
+            }
         }
     }
     if let Some(kind) = kind {

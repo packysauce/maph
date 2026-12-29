@@ -243,6 +243,8 @@ pub fn rebuild(
             let source = match input.source {
                 Source::Back { node, .. } => format!("<- #{node}"),
                 Source::Fixed(value) => format!("= {value}"),
+                Source::FixedFloat(bits) => format!("= {}", f32::from_bits(bits)),
+                Source::Parameter { ref name, .. } => format!("<- ({name})"),
             };
             commands.spawn((
                 Node {

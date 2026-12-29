@@ -24,12 +24,24 @@ const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 fn b64(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
         out.push(B64[(n >> 18) as usize & 63] as char);
         out.push(B64[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { B64[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { B64[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            B64[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            B64[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -50,7 +62,9 @@ fn strip_link_tags(html: &str, needle: &str) -> String {
     let mut rest = html;
     while let Some(start) = rest.find("<link") {
         let after = &rest[start..];
-        let Some(end_rel) = after.find('>') else { break };
+        let Some(end_rel) = after.find('>') else {
+            break;
+        };
         let tag = &after[..=end_rel];
         if tag.contains(needle) {
             out.push_str(&rest[..start]);
@@ -109,9 +123,14 @@ fn main() {
         .unwrap_or_else(|e| panic!("read dist index.html: {e}"));
     let js_name = {
         // the import reads  import init, * as bindings from './NAME.js';
-        let i = html.find("import init").expect("no import init in boot script");
+        let i = html
+            .find("import init")
+            .expect("no import init in boot script");
         let seg = &html[i..];
-        let fi = seg.find("from '").or_else(|| seg.find("from \"")).expect("no from after import init");
+        let fi = seg
+            .find("from '")
+            .or_else(|| seg.find("from \""))
+            .expect("no from after import init");
         let open = seg.as_bytes()[fi + 5] as char;
         let rest = &seg[fi + 6..];
         let end = rest.find(open).expect("unterminated import path");
@@ -127,7 +146,10 @@ fn main() {
     let wasm_url = format!("data:application/wasm;base64,{}", b64(&wasm));
 
     html = strip_link_tags(&html, "preload");
-    for (name, url) in [(&js_name, glue_url.as_str()), (&wasm_name, wasm_url.as_str())] {
+    for (name, url) in [
+        (&js_name, glue_url.as_str()),
+        (&wasm_name, wasm_url.as_str()),
+    ] {
         let quoted = format!("'./{name}'");
         let quoted_abs = format!("'/{name}'");
         let bare = format!("'{name}'");
@@ -152,5 +174,10 @@ fn main() {
 
     fs::write(out, &html).unwrap_or_else(|e| panic!("write {}: {e}", out.display()));
     let mb = fs::metadata(out).unwrap().len() as f64 / 1e6;
-    println!("packed {} ({mb:.1} MB) [{} {}]", out.display(), js_name, wasm_name);
+    println!(
+        "packed {} ({mb:.1} MB) [{} {}]",
+        out.display(),
+        js_name,
+        wasm_name
+    );
 }
