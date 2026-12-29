@@ -254,6 +254,12 @@ fn main() {
         .cloned();
 
     let mut app = App::new();
+    // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
+    // window live — entities, components, resources, no restarts.
+    app.add_plugins((
+        bevy::remote::RemotePlugin::default(),
+        bevy::remote::http::RemoteHttpPlugin::default(),
+    ));
     app.add_plugins((
         DefaultPlugins
             .set(WindowPlugin {

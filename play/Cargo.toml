@@ -37,6 +37,7 @@ features = [
     "zstd_rust",
     "x11",
     "wayland",
+    "bevy_remote",
 ]
 
 [features]

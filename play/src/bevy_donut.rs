@@ -604,6 +604,12 @@ fn main() {
         ));
     let _ = GAUGE_SURFACE_SHADER.set(gauge_shader);
 
+    // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
+    // window live — entities, components, resources, no restarts.
+    app.add_plugins((
+        bevy::remote::RemotePlugin::default(),
+        bevy::remote::http::RemoteHttpPlugin::default(),
+    ));
     app.add_plugins((
         MaterialPlugin::<NcaSurfaceMaterial>::default(),
         MaterialPlugin::<GaugeSurfaceMaterial>::default(),
