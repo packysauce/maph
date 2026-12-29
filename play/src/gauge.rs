@@ -9,9 +9,9 @@
 //! The register discipline is the FPGA one: data registers hold state
 //! (uploaded once at setup), controls ride in their own register.
 
-use std::sync::OnceLock;
 use std::borrow::Cow;
 use std::fmt::Write as _;
+use std::sync::OnceLock;
 
 use bevy::asset::Asset;
 use bevy::prelude::*;
@@ -28,7 +28,6 @@ use maph::pipeline::link::{
 };
 
 use crate::DonutName;
-
 
 /// The wedge's opening: toroidal angles [0, CUT) hold no medium — the
 /// marcher skips them and the two cut faces sit at 0 and CUT·2π.
@@ -547,7 +546,10 @@ pub fn spawn_gauge(
         ladder_start.push(field.len());
         field.extend(means);
     }
-    eprintln!("[gauge ladder] offsets {:?} coherence{coherence_note}", ladder_start);
+    eprintln!(
+        "[gauge ladder] offsets {:?} coherence{coherence_note}",
+        ladder_start
+    );
     let field_buffer = buffers.add(ShaderBuffer::from(field.clone()));
     let gauge_handle = gauge_materials.add(GaugeSurfaceMaterial {
         field: field_buffer.clone(),
