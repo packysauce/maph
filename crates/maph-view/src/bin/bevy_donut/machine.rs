@@ -1,12 +1,12 @@
 //! The certified machine and its render plumbing: the CPU's exact
-//! state, the GPU kernels, the readback contract, the dots.
+//! state, the GPU kernels, the readback contract.
 //!
 //! This is the donut PC's runtime — everything the views draw from.
 //! The shell (window, camera orbit, panel, keys, geometry, spawn) stays
 //! in the crate root; this module owns state and computation: Host,
 //! Frame, the step/evolve WGSL, the pipeline (init, bind, dispatch),
 //! the readback contract (both the machine's and the NCA's), and the
-//! dot painting. The register discipline again: the state buffers are
+//! painting. The register discipline again: the state buffers are
 //! uploaded once at setup and only deltas move through the machine.
 
 use std::borrow::Cow;
@@ -38,8 +38,6 @@ use bevy::shader::{Shader, ShaderRef};
 
 use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
 use maph::pipeline::nca::{MultiField, MultiNca};
-
-use crate::{DonutPanelText, Shot, tape_positions, torus_point, vertex_angles, vertex_phase};
 
 const RUN_EVERY: u32 = 14;
 
@@ -461,23 +459,6 @@ pub fn readback_slot() -> &'static Mutex<Option<Readback>> {
 #[derive(Resource, Clone, ExtractResource)]
 #[extract_app(RenderApp)]
 pub struct DonutPlot(pub Handle<Image>);
-
-/// One vertex dot: its certified vertex index and its phase color.
-#[derive(Component)]
-pub struct Dot {
-    pub vertex: usize,
-    pub phase: usize,
-}
-
-/// The shared dot mesh handles and the dot entities, so the frame system
-/// can repaint them from the verified readback.
-#[derive(Resource)]
-pub struct DotMaterials {
-    pub lit: Vec<Handle<StandardMaterial>>,
-    pub hot: Vec<Handle<StandardMaterial>>,
-    pub dim: Handle<StandardMaterial>,
-    pub entities: Vec<Entity>,
-}
 
 /// The surface's material and state-buffer handles, so the frame system
 /// can repaint the canvas from the verified NCA readback.
@@ -1163,34 +1144,4 @@ pub fn readback_nca(
         step: frame.step as u64,
         cells,
     });
-}
-
-// ---------------------------------------------------------------------------
-// The UI: the dots are the readback; the panel is the verdict
-// ---------------------------------------------------------------------------
-
-/// Repaint the 256 vertex dots from the verified readback: lit vertices
-/// glow in their phase color, the bits this step moved flash white-hot,
-/// the void stays dim.
-pub fn update_dots(dots: Res<DotMaterials>, mut commands: Commands, mut current: Local<u64>) {
-    let guard = readback_slot().lock().expect("readback lock");
-    let Some(readback) = guard.as_ref() else {
-        return;
-    };
-    if *current == readback.version {
-        return;
-    }
-    *current = readback.version;
-    for (index, &entity) in dots.entities.iter().enumerate() {
-        let material = if readback.moved[index] {
-            dots.hot[0].clone()
-        } else if readback.bits[index] {
-            let phase = index / (SIDE * 4);
-            let phase = (phase % 2) + 2 * ((phase / 4) % 2);
-            dots.lit[phase].clone()
-        } else {
-            dots.dim.clone()
-        };
-        commands.entity(entity).insert(MeshMaterial3d(material));
-    }
 }

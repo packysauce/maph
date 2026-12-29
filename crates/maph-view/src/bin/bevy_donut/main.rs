@@ -8,14 +8,12 @@
 //! step moved, channel 2 = the class / 34 — the MultiNca layout); every
 //! frame the state is read back and compared against the CPU machine,
 //! bit for bit. The VERIFY line on the panel is the accuracy receipt:
-//! `mask 256/256 OK` means the glowing dots on the donut are the certified
 //! mask, not a rendering of it. If a frame ever disagrees (a dropped delta,
 //! a reset race), the CPU rewrites the state buffer and the panel says so —
 //! the window cannot drift from the mathematics it displays.
 //!
 //! The torus is the tape: the vertex index is an 8-bit word `a1 a0 b1 b0`
 //! over `Z/4` (the de Bruijn graph `B(4, 4)`, `number::de_bruijn`'s own
-//! framing of the behaviour space), and the 256 dots sit at their word's
 //! position in the de Bruijn cycle — the shift order where consecutive
 //! words share three of four letters — wound on the donut as a (16, 1)
 //! coil, 16 poloidal laps per toroidal lap. Gold = lit vertex, white-hot =
@@ -275,7 +273,6 @@ fn main() {
             keys,
             orbit,
             panel,
-            update_dots,
             paint_surface,
             surface_visibility,
             gauge_drift,
@@ -297,12 +294,6 @@ struct DonutPanelText;
 /// The web page's donut radii and its four (Z/2)² phase colors.
 const R_MAJOR: f32 = 1.0;
 const R_TUBE: f32 = 0.42;
-const PHASE_COLORS: [(f32, f32, f32); 4] = [
-    (0.384, 0.890, 1.000), // cyan
-    (1.000, 0.831, 0.475), // gold
-    (0.424, 0.941, 0.710), // mint
-    (1.000, 0.420, 0.545), // rose
-];
 
 /// The vertex's position on the tape: the word's index in the de Bruijn
 /// cycle (`number::de_bruijn_sequence::<4, 4>`), the order where
@@ -336,13 +327,6 @@ fn vertex_angles(vertex: usize) -> (f32, f32) {
 
 /// Alice's (Z/2)² phase: each answer taken mod 2, the pair indexing the
 /// four phase colors.
-fn vertex_phase(vertex: usize) -> usize {
-    let fa = vertex / (SIDE * 4);
-    let fa0 = fa % 4;
-    let fa1 = fa / 4;
-    (fa0 % 2) + 2 * (fa1 % 2)
-}
-
 /// A point on the torus surface, the web page's `tp(u, v)` with the donut
 /// axis on Bevy's Y (so the height of a point is the tube's sine).
 fn torus_point(u: f32, v: f32) -> Vec3 {
@@ -412,58 +396,6 @@ fn setup(
         },
     ));
 
-    // The 256 vertex dots: one shared low-poly sphere, ten shared
-    // materials (four lit phases, four white-hot moved, one dim void, one
-    // backside dim), one entity per certified vertex.
-    let dot = meshes.add(Sphere::new(0.032).mesh().uv(12, 6));
-    let mut lit = Vec::with_capacity(4);
-    let mut hot = Vec::with_capacity(4);
-    for &(r, g, b) in PHASE_COLORS.iter() {
-        lit.push(materials.add(StandardMaterial {
-            base_color: Color::srgb(r, g, b),
-            emissive: LinearRgba::rgb(r * 1.6, g * 1.6, b * 1.6),
-            unlit: true,
-            ..default()
-        }));
-        hot.push(materials.add(StandardMaterial {
-            base_color: Color::srgb(0.95, 0.98, 1.0),
-            emissive: LinearRgba::rgb(2.2, 2.4, 2.6),
-            unlit: true,
-            ..default()
-        }));
-    }
-    let dim = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.055, 0.075, 0.11),
-        emissive: LinearRgba::rgb(0.05, 0.07, 0.10),
-        unlit: true,
-        ..default()
-    });
-    let mut dots = Vec::with_capacity(CELLS);
-    for vertex in 0..CELLS {
-        let (u, v) = vertex_angles(vertex);
-        let phase = vertex_phase(vertex);
-        // Lift the dot a touch off the surface along its normal, so the
-        // textured surface (opaque in the NCA mode) cannot bury it.
-        let point = torus_point(u, v);
-        let centre = Vec3::new(R_MAJOR * u.cos(), 0.0, R_MAJOR * u.sin());
-        let lifted = point + (point - centre).normalize() * 0.02;
-        let entity = commands
-            .spawn((
-                Mesh3d(dot.clone()),
-                MeshMaterial3d(lit[phase].clone()),
-                Transform::from_translation(lifted),
-                Dot { vertex, phase },
-            ))
-            .id();
-        dots.push(entity);
-    }
-    commands.insert_resource(DotMaterials {
-        lit,
-        hot,
-        dim,
-        entities: dots,
-    });
-
     // The torus surface: a parametrized grid mesh whose UVs are the
     // machine grid's (column -> u angle, row -> v angle), painted by the
     // surface shader — the NCA state buffer bound directly, no texture,
@@ -471,7 +403,7 @@ fn setup(
 
     // The wireframe: the axis, 16 meridians, 16 orbits — the page's
     // scaffold — plus the tape itself: the de Bruijn coil through all 256
-    // positions, the filament the dots ride.
+    // positions, the de Bruijn coil.
     let wire = wireframe_mesh(meshes.as_mut());
     let wire_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.30, 0.42, 0.62),
@@ -608,7 +540,7 @@ fn setup_surface(
 
 /// Show the surface the mode names: the NCA texture in texture mode,
 /// the gauge field in gauge mode, neither in the lap/evolve modes
-/// (the certified dots carry those).
+/// (the certified phase carries those).
 fn surface_visibility(
     host: Option<Res<HostResource>>,
     mut nca: Query<&mut Visibility, (With<NcaSurface>, Without<GaugeSurface>, Without<GaugeSlice>)>,
@@ -708,7 +640,7 @@ fn surface_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
 }
 
 /// The tape as one LineList filament: the (16, 1) coil through all 256
-/// de Bruijn positions, the curve the vertex dots ride.
+/// de Bruijn positions.
 fn tape_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
     let mut positions: Vec<[f32; 3]> = Vec::with_capacity(CELLS * 2);
     for position in 0..CELLS {

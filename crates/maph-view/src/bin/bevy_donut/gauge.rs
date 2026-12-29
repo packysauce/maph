@@ -471,7 +471,6 @@ fn block_circular_means(phase: &[f32], side: usize, block: usize) -> Vec<f32> {
 /// stack each frame. 16 bytes per material per frame; the field RAM
 /// is never touched after setup.
 pub fn gauge_drift(
-    time: Res<Time>,
     cameras: Query<&Transform, With<Camera3d>>,
     mut surfaces: ResMut<Assets<GaugeSurfaceMaterial>>,
     mut slices: ResMut<Assets<GaugeSliceMaterial>>,
@@ -480,7 +479,11 @@ pub fn gauge_drift(
         return;
     };
     let c = cam.translation;
-    let drift = time.elapsed_secs() / 40.0;
+    // The palette is pinned: hue_drift stays 0, so colour moves only when the
+    // field's own phases move. The old wall-clock rotation was paint — a global
+    // phase rotation, the one transformation U(1) says is nothing — and the
+    // field RAM is a certified snapshot until the dynamics are wired in.
+    let drift = 0.0;
     for (_, material) in surfaces.iter_mut() {
         material.params.hue_drift = drift;
         material.params.cam_x = c.x;
