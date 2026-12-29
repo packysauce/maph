@@ -115,16 +115,19 @@ fn convolve(left: &[[i128; POLY]], right: &[[i128; POLY]], n: usize) -> Vec<[i12
 }
 
 /// The 2x2 torus has four plaquettes and eight links; each link carries a
-/// phase and each plaquette reads four of them with signs. The plaquette
-/// phase at `(x, y)` is `R(x,y) + U(x,y) - R(x+1,y) - U(x,y+1)` mod N.
+/// phase and each plaquette reads four of them with signs. The TRUE unit
+/// cell at `(x, y)` reads `R(x,y) + U(x+1,y) - R(x,y+1) - U(x,y)` mod N:
+/// bottom edge forward, right edge forward, top edge backward, left edge
+/// backward — a connected counterclockwise face on any lattice, not just
+/// the 2x2 where an earlier diagonal reading also closed.
 ///
 /// Link slots: the first four are the right links, the last four the up
 /// links, both in row-major 2x2.
 fn plaquette_phase(phases: &[usize; 8], x: usize, y: usize, n: usize) -> usize {
     let raw = phases[y * 2 + x]
-        .wrapping_add(phases[4 + y * 2 + x])
-        .wrapping_sub(phases[y * 2 + (x + 1) % 2])
-        .wrapping_sub(phases[4 + ((y + 1) % 2) * 2 + x]);
+        .wrapping_add(phases[4 + y * 2 + (x + 1) % 2])
+        .wrapping_sub(phases[((y + 1) % 2) * 2 + x])
+        .wrapping_sub(phases[4 + y * 2 + x]);
     ((raw as isize).rem_euclid(n as isize)) as usize
 }
 
@@ -299,6 +302,321 @@ mod receipts {
                     num_re / denom,
                     stiffness
                 );
+            }
+        }
+    }
+}
+
+/// The ring ladder: the transfer-matrix rung.
+///
+/// The 2x2 contraction said `Z = N^5 (f*f*f*f)(0)`. On any `R x T` torus
+/// the same four moves run word for word: every plaquette expands in
+/// characters, every shared link enforces momentum conservation, and the
+/// plaquette adjacency graph of a torus with `R, T >= 2` is connected — so
+/// all `RT` plaquette momenta are forced equal and
+///
+/// ```text
+///   Z(R x T)  =  N^(RT+1)  (f^(x RT))(0)
+/// ```
+///
+/// where the power is the GROUP-convolution power (repeated squaring on
+/// `Z/N`). An enclosed charge-1 loop of area `B = R0*T0` inserts exactly
+/// one momentum shift — the `B` plaquettes inside the loop carry momentum
+/// `n-1` while the `RT - B` outside carry `n` — so
+///
+/// ```text
+///   <W(R0 x T0)>  =  sum_r  zeta^r (f^xA)(-r) (f^xB)(r)  /  (f^x RT)(0)
+/// ```
+///
+/// with `A = RT - B`. By the evenness of the shortest-arc action the
+/// numerator is real: terms pair `r` with `N - r` into `2 cos(2 pi r/N)`
+/// times an integer polynomial. This is the exact anchor the driven
+/// sampling receipt (tests/gauge_wilson.rs) was missing, and the curve it
+/// prints is the area-law table that measurement could not resolve.
+///
+/// Exactness standing: the small-lattice receipts (2x2, 2x3, 2x4) are
+/// asserted as exact integer polynomials against an INDEPENDENT
+/// computation — a row-by-row transfer matrix, a completely different
+/// contraction. The big-lattice curve is evaluated in f64 from exact
+/// per-phase integer weights (powers of two, so the weights themselves
+/// are exact; only the accumulation rounds), the same standing as the
+/// readouts in the tau receipt.
+#[cfg(test)]
+mod ladder {
+    use super::action_at;
+
+    /// Polynomial in q, coefficient vector, exact.
+    type Poly = Vec<i128>;
+
+    fn pmul(a: &Poly, b: &Poly) -> Poly {
+        let mut out = vec![0i128; a.len() + b.len() - 1];
+        for (i, &ai) in a.iter().enumerate() {
+            if ai == 0 {
+                continue;
+            }
+            for (j, &bj) in b.iter().enumerate() {
+                if bj != 0 {
+                    out[i + j] += ai * bj;
+                }
+            }
+        }
+        out
+    }
+
+    /// Group convolution on Z/N of polynomial-valued functions.
+    fn gconv(a: &[Poly], b: &[Poly], n: usize) -> Vec<Poly> {
+        let mut out = vec![vec![0i128; 1]; n];
+        for x in 0..n {
+            let mut acc = vec![0i128; a[0].len() + b[0].len()];
+            for y in 0..n {
+                if a[y].iter().all(|&c| c == 0) {
+                    continue;
+                }
+                let product = pmul(&a[y], &b[(x + n - y) % n]);
+                for (k, &c) in product.iter().enumerate() {
+                    acc[k] += c;
+                }
+            }
+            out[x] = acc;
+        }
+        out
+    }
+
+    /// The group-convolution power, by repeated squaring.
+    fn gpower(f: &[Poly], m: usize, n: usize) -> Vec<Poly> {
+        let mut base = f.to_vec();
+        // the group identity is the DELTA: one at residue 0, zero elsewhere.
+        // A constant-1 "identity" convolves to the sum over all residues —
+        // the (1+q)^8 collapse the transfer check caught.
+        let mut result = vec![vec![0i128; f[0].len()]; n];
+        result[0][0] = 1;
+        let mut e = m;
+        while e > 0 {
+            if e & 1 == 1 {
+                result = gconv(&result, &base, n);
+            }
+            base = gconv(&base, &base, n);
+            e >>= 1;
+        }
+        result
+    }
+
+    /// The single-link weight vector: f(phi) = q^(S(phi)) as polynomials.
+    fn weights(n: usize) -> Vec<Poly> {
+        (0..n)
+            .map(|p| {
+                let mut out = vec![0i128; action_at(n / 2, n) + 1];
+                out[action_at(p, n)] = 1;
+                out
+            })
+            .collect()
+    }
+
+    /// The closed form for the partition function.
+    fn closed_form_z(r: usize, t: usize, n: usize) -> Poly {
+        let rt = r * t;
+        let power = gpower(&weights(n), rt, n);
+        let factor = (n as i128).pow(rt as u32 + 1);
+        power[0].iter().map(|&c| c * factor).collect()
+    }
+
+    /// The row transfer matrix for a width-2 lattice, exact: entry
+    /// M(sigma, sigma') sums the four vertical links and carries the two
+    /// plaquette weights of the row.
+    fn transfer_row2(n: usize) -> Vec<Vec<Poly>> {
+        let side = n * n;
+        let mut m = vec![vec![vec![0i128; 1]; side]; side];
+        for s in 0..side {
+            for sp in 0..side {
+                let (s0, s1) = (s / n, s % n);
+                let (p0, p1) = (sp / n, sp % n);
+                // the two plaquettes of the row, sharing the sigma links
+                for u0 in 0..n {
+                    for u1 in 0..n {
+                        // TRUE faces: P(x) = sigma_x + u_{x+1} - sigma'_x - u_x
+                        // bottom forward, right (next column) forward,
+                        // top (next row) backward, left backward
+                        let phase0 = (s0 + u1 + 3 * n - p0 - u0) % n;
+                        let phase1 = (s1 + u0 + 3 * n - p1 - u1) % n;
+                        let deg0 = action_at(phase0, n);
+                        let deg1 = action_at(phase1, n);
+                        let width = deg0 + deg1 + 1;
+                        // the row weight is ONE monomial: q^(deg0 + deg1)
+                        let mut product = vec![0i128; width];
+                        product[width - 1] = 1;
+                        if m[s][sp].len() < width {
+                            m[s][sp].resize(width, 0);
+                        }
+                        for (k, &c) in product.iter().enumerate() {
+                            m[s][sp][k] += c;
+                        }
+                    }
+                }
+            }
+        }
+        // trim polynomial lengths to a common size
+        let width = m.iter().flatten().map(|p| p.len()).max().unwrap();
+        for row in m.iter_mut() {
+            for entry in row.iter_mut() {
+                entry.resize(width, 0);
+            }
+        }
+        m
+    }
+
+    /// Matrix product with polynomial entries.
+    fn mat_mul(a: &[Vec<Poly>], b: &[Vec<Poly>]) -> Vec<Vec<Poly>> {
+        let side = a.len();
+        let mut out = vec![vec![Vec::new(); side]; side];
+        for i in 0..side {
+            for j in 0..side {
+                let mut acc: Vec<i128> = Vec::new();
+                for k in 0..side {
+                    if a[i][k].iter().all(|&c| c == 0) {
+                        continue;
+                    }
+                    let product = pmul(&a[i][k], &b[k][j]);
+                    if acc.len() < product.len() {
+                        acc.resize(product.len(), 0);
+                    }
+                    for (d, &c) in product.iter().enumerate() {
+                        acc[d] += c;
+                    }
+                }
+                out[i][j] = acc;
+            }
+        }
+        out
+    }
+
+    /// trace(M^T), exact.
+    fn transfer_trace(n: usize, t: usize) -> Poly {
+        let m = transfer_row2(n);
+        let side = m.len();
+        let mut acc = vec![vec![Vec::new(); side]; side];
+        for i in 0..side {
+            acc[i][i] = vec![1i128];
+        }
+        let mut e = t;
+        let mut base = m;
+        while e > 0 {
+            if e & 1 == 1 {
+                acc = mat_mul(&acc, &base);
+            }
+            base = mat_mul(&base, &base);
+            e >>= 1;
+        }
+        let width = acc[0][0].len();
+        let mut out = vec![0i128; width];
+        for i in 0..side {
+            for (d, &c) in acc[i][i].iter().enumerate() {
+                out[d] += c;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_closed_form_agrees_with_the_transfer_matrix() {
+        for n in [4usize, 6] {
+            for t in [2usize, 3, 4] {
+                let closed = closed_form_z(2, t, n);
+                let traced = transfer_trace(n, t);
+                for d in 0..closed.len().max(traced.len()) {
+                    let c = closed.get(d).copied().unwrap_or(0);
+                    let w = traced.get(d).copied().unwrap_or(0);
+                    assert_eq!(
+                        c, w,
+                        "the closed form disagreed with the transfer trace at q^{d}, 2x{t}, N = {n}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The area-law curve: enclosed L x L loops on an 8x8 torus, exact
+    /// ratio evaluated at a fixed temperature. This is the table the
+    /// driven sampling receipt could not resolve.
+
+    #[test]
+    fn the_area_law_curve_prints() {
+        for n in [6usize, 8, 12] {
+            let r = 8usize;
+            let t = 8usize;
+            let rt = r * t;
+            for h in [2u32] {
+                let s_max = action_at(n / 2, n);
+                // exact per-phase integer weights, carried in f64
+                let f: Vec<f64> = (0..n)
+                    .map(|p| {
+                        let s = action_at(p, n);
+                        (1u64 << (h as usize * (s_max - s))) as f64
+                    })
+                    .collect();
+                let conv = |a: &[f64], b: &[f64]| -> Vec<f64> {
+                    let mut out = vec![0f64; n];
+                    for x in 0..n {
+                        for y in 0..n {
+                            out[x] += a[y] * b[(x + n - y) % n];
+                        }
+                    }
+                    out
+                };
+                // (f^(x RT))(0) by repeated squaring — the accumulator
+                // starts at the group DELTA (the identity), not at f, or
+                // every power carries one extra factor
+                let mut power = vec![0f64; n];
+                power[0] = 1.0;
+                let mut e = rt;
+                let mut base = f.clone();
+                while e > 0 {
+                    if e & 1 == 1 {
+                        power = conv(&power, &base);
+                    }
+                    base = conv(&base, &base);
+                    e >>= 1;
+                }
+                let denom = power[0];
+                println!("N = {n}, 8x8 torus, q = 2^-{h}:  (f^x{rt})(0) summed = {denom:.4e}");
+                println!("  L |   <W(LxL)>  |   ln<W>   | ln/area | ln/perim");
+                for l in 1..8usize {
+                    let b = l * l; // enclosed area in plaquettes
+                    let a = rt - b;
+                    // f^xA and f^xB by squaring (fresh accumulators)
+                    let pow_at = |m: usize| -> Vec<f64> {
+                        // delta start: f^{*m}, exactly m factors
+                        let mut p = vec![0f64; n];
+                        p[0] = 1.0;
+                        let mut e = m;
+                        let mut base = f.clone();
+                        while e > 0 {
+                            if e & 1 == 1 {
+                                p = conv(&p, &base);
+                            }
+                            base = conv(&base, &base);
+                            e >>= 1;
+                        }
+                        p
+                    };
+                    let fa = pow_at(a);
+                    let fb = pow_at(b);
+                    // numerator: sum_r zeta^r FA(-r) FB(r), real part
+                    let mut num = 0f64;
+                    for rr in 0..n {
+                        let angle = std::f64::consts::TAU * rr as f64 / n as f64;
+                        num += angle.cos() * fa[(n - rr) % n] * fb[rr];
+                    }
+                    let w = num / denom;
+                    let area = b as f64;
+                    let perim = (4 * l) as f64;
+                    println!(
+                        "{l:>3} | {:>12.6} | {:>9.4} | {:>7.4} | {:>8.4}",
+                        w,
+                        w.max(1e-300).ln(),
+                        w.max(1e-300).ln() / area,
+                        w.max(1e-300).ln() / perim
+                    );
+                }
             }
         }
     }
