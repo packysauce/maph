@@ -411,6 +411,7 @@ const PERSISTENT: bool = {persistent};
 @group(0) @binding(1) var<storage, read_write> dst: array<f32>;
 @group(0) @binding(2) var plot: texture_storage_2d<rgba16float, write>;
 
+
 fn at(xi: i32, yi: i32) -> f32 {{
     let s = i32(SIZE);
     let xx = u32(((xi % s) + s) % s);
@@ -444,6 +445,35 @@ fn step(@builtin(global_invocation_id) id: vec3<u32>) {{
         )
     }
 }
+
+/// The plot palettes, applied where the WGSL writes the picture. Index
+/// 0 is the plain grayscale the web toy shows; 1-4 are cosine
+/// gradients (a + b*cos(2pi(c*t + d))) tuned to the house palette.
+pub const PALETTES: [&str; 5] = ["gray", "ember", "ice", "orchid", "spectrum"];
+
+const PAINT_WGSL: &str = r#"
+struct Paint {
+    pal: u32,
+    _p0: u32,
+    _p1: u32,
+    _p2: u32,
+};
+@group(0) @binding(3) var<uniform> paint: Paint;
+
+fn cos_palette(t: f32, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    return clamp(a + b * cos(6.2831853 * (c * t + d)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn paint_colour(t: f32) -> vec3<f32> {
+    switch paint.pal {
+        case 1u: { return cos_palette(t, vec3<f32>(0.46, 0.34, 0.20), vec3<f32>(0.55, 0.48, 0.38), vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.04, 0.14, 0.26)); } // ember
+        case 2u: { return cos_palette(t, vec3<f32>(0.20, 0.34, 0.42), vec3<f32>(0.36, 0.42, 0.46), vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.60, 0.84, 0.04)); } // ice
+        case 3u: { return cos_palette(t, vec3<f32>(0.44, 0.24, 0.40), vec3<f32>(0.44, 0.38, 0.40), vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.30, 0.74, 0.54)); } // orchid
+        case 4u: { return cos_palette(t, vec3<f32>(0.50, 0.50, 0.50), vec3<f32>(0.50, 0.50, 0.50), vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.00, 0.33, 0.67)); } // spectrum
+        default:  { return vec3<f32>(t, t, t); } // gray
+    }
+}
+"#;
 
 /// Four channels per cell: visible channels (the RGB plot) and hidden carriers ("proteins",
 /// "virtual photons") that participate in the update but are never drawn unless selected.
@@ -651,7 +681,7 @@ impl MultiNca {
         let plot = if self.rgb {
             "    let colour = vec3<f32>(clamp(abs(v0), 0.0, 1.0), clamp(abs(v1), 0.0, 1.0), clamp(abs(v2), 0.0, 1.0));"
         } else {
-            "    let g = clamp(v0, 0.0, 1.0);\n    let colour = vec3<f32>(g, g, g);"
+            "    let g = clamp(v0, 0.0, 1.0);\n    let colour = paint_colour(g);"
         };
         format!(
             r#"// multi-channel NCA on a {size}x{size} torus: 4 channels, radius {radius} (side {side}), full f32
@@ -659,6 +689,9 @@ const SIZE: u32 = {size}u;
 @group(0) @binding(0) var<storage, read> src: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read_write> dst: array<vec4<f32>>;
 @group(0) @binding(2) var plot: texture_storage_2d<rgba16float, write>;
+
+
+{paint}
 
 fn at(xi: i32, yi: i32) -> vec4<f32> {{
     let s = i32(SIZE);
@@ -686,6 +719,7 @@ fn step(@builtin(global_invocation_id) id: vec3<u32>) {{
             radius = self.radius,
             activations = activations.join("\n\n"),
             updates = updates.join("\n"),
+            paint = PAINT_WGSL,
         )
     }
 }
