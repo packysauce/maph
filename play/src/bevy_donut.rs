@@ -20,27 +20,28 @@
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock, mpsc};
+use std::sync::{mpsc, Mutex, OnceLock};
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
-use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
+use bevy::feathers::{dark_theme::create_dark_theme, theme::UiTheme, FeathersPlugins};
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_resource::{
+    binding_types::{storage_buffer, storage_buffer_read_only},
     BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
     BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
     ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages, TextureDimension,
-    TextureFormat, binding_types::{storage_buffer, storage_buffer_read_only},
+    TextureFormat,
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
+use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
-use maph::pipeline::donut::{Machine, Mask, CELLS, SIDE, WORDS, bit, popcount, primitive};
+use maph::pipeline::donut::{bit, popcount, primitive, Machine, Mask, CELLS, SIDE, WORDS};
 
 /// The torus side the window shows; the machine's own [`SIDE`].
 const PIXELS: u32 = SIDE as u32;
@@ -91,10 +92,9 @@ struct Host {
 impl Host {
     fn load() -> Self {
         let path = checkpoint_path();
-        let (scenario, rays, masks) = maph::search::gale_dd::parse_checkpoint_file(
-            std::path::Path::new(&path),
-        )
-        .unwrap_or_else(|e| panic!("the donut checkpoint ({path}): {e}"));
+        let (scenario, rays, masks) =
+            maph::search::gale_dd::parse_checkpoint_file(std::path::Path::new(&path))
+                .unwrap_or_else(|e| panic!("the donut checkpoint ({path}): {e}"));
         let machine = Machine::new([scenario.0, scenario.1, scenario.2, scenario.3], masks)
             .expect("the checkpoint is a machine");
         let facts = rays
@@ -240,7 +240,9 @@ fn frame_of(host: &Host) -> Frame {
         delta[cell] = f32::from(d);
         moved += f32::from(d);
     }
-    let expected = (0..CELLS).map(|cell| f32::from(bit(&host.expected, cell))).collect();
+    let expected = (0..CELLS)
+        .map(|cell| f32::from(bit(&host.expected, cell)))
+        .collect();
     Frame {
         generation: host.generation,
         delta,
@@ -482,7 +484,12 @@ fn init_pipeline(
     );
     // The initial state is the CPU's class 0, written once here; every
     // later change to it is either the GPU's own exact delta or the heal.
-    let initial: Vec<u8> = frame.expected.iter().flat_map(|v| v.to_le_bytes()).collect();
+    // The write is packed into the shader's vec4 layout: cell i's bit at
+    // slot 4*i, channels 1..3 zero.
+    let mut initial = vec![0u8; (CELLS * 16) as usize];
+    for (cell, value) in frame.expected.iter().enumerate() {
+        initial[cell * 16..cell * 16 + 4].copy_from_slice(&value.to_le_bytes());
+    }
     queue.write_buffer(&state, 0, &initial);
     commands.insert_resource(DonutPipeline {
         layout,
@@ -637,18 +644,32 @@ fn readback(
     }
     let healed = matches < CELLS;
     if healed {
-        let bytes: Vec<u8> = frame.expected.iter().flat_map(|v| v.to_le_bytes()).collect();
+        // The heal rewrites the GPU state from the CPU's expected mask,
+        // packed into the shader's vec4 layout (cell i's bit at slot 4*i).
+        let mut bytes = vec![0u8; (CELLS * 16) as usize];
+        for (cell, value) in frame.expected.iter().enumerate() {
+            bytes[cell * 16..cell * 16 + 4].copy_from_slice(&value.to_le_bytes());
+        }
         queue.write_buffer(&pipeline.state, 0, &bytes);
-    }
-    let version = READBACK_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
-    if std::env::var("DONUT_TRACE").is_ok() && readback_slot().lock().map(|g| g.is_some()).unwrap_or(false) {
-        let prev = readback_slot().lock().unwrap().as_ref().unwrap();
+        let raw: Vec<String> = values.iter().take(12).map(|v| format!("{v:.3}")).collect();
+        let exp: Vec<String> = frame
+            .expected
+            .iter()
+            .take(6)
+            .map(|v| format!("{v:.3}"))
+            .collect();
         eprintln!(
-            "[trace] readback gen {} step {} class {} matches {} (prev: gen {} step {} class {} matches {})",
-            frame.generation, frame.step as u64, frame.class as usize, matches,
-            prev.step, prev.step, prev.class, prev.matches
+            "[donut] gen {} step {} class {} gpu_lit {} cpu_lit {} raw[0..12] {:?} exp[0..6] {:?}",
+            frame.generation,
+            frame.step as u64,
+            frame.class as usize,
+            bits.iter().filter(|b| **b).count(),
+            frame.expected.iter().filter(|v| **v > 0.5).count(),
+            raw,
+            exp
         );
     }
+    let version = READBACK_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
     *readback_slot().lock().expect("readback lock") = Some(Readback {
         version,
         step: frame.step as u64,
