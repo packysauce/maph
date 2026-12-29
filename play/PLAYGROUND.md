@@ -68,20 +68,27 @@ capability feathers lacks.
 ## The verification lane
 
 No server, no background processes. The web build is packed into ONE
-self-contained HTML (the loader's module import and the wasm become
-data: URLs — data: imports and fetches work from `file://`, where the
-dist folder's relative fetches are CORS-blocked at origin 'null'). The
-packer lives in scratch (`pack_single.py`); the loop is:
+self-contained HTML by the committed Rust helper `play/tools/pack_web.rs`
+(std-only; `rustc -O --edition 2024 play/tools/pack_web.rs -o /tmp/pack_web`):
+the loader's module import and the wasm become data: URLs — data: imports
+and fetches work from `file://`, where the dist folder's relative fetches
+are CORS-blocked at origin 'null'. `--probe` injects a never-hiding status
+corner (console/error capture + adapter probe) for diagnosing a black
+frame inside an embedded webview. The loop is:
 
     trunk build --release -C Trunk-donut.toml --features bevy3d
-    python3 pack_single.py dist-donut /tmp/web/donut.html
+    /tmp/pack_web play/dist-donut /tmp/web/donut.html --probe
 
-and the preview pane opens `/tmp/web/donut.html?mode=<mode>` directly.
-Query strings survive on file:// paths — the URL is still the CLI. The
-headless-CDP rig verifies the same file silently (boot text + lit
+and the preview pane or chat widget opens `/tmp/web/donut.html?mode=<mode>`
+directly. Query strings survive on file:// paths — the URL is still the
+CLI. The headless-CDP rig verifies the same file silently (boot text + lit
 pixels; readback-gated modes report via the console stream, since the
 readback loop starves CDP evaluates). Native windows open only on an
-explicit ask — they steal focus.
+explicit ask — they steal focus. Measured lane map (29 Dec): the pane's
+browser tab loads LAN http live but refuses WebGPU (insecure origin), its
+internal proxy will not fetch loopback at all, and the chat ::preview
+widget carries a secure context + WebGPU — it is the in-app surface for
+the packed file.
 
 ## The discipline carried through
 
