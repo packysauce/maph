@@ -189,6 +189,47 @@ pub struct Host {
     pub nca_epoch: u64,
 }
 
+/// The presets the arrows cycle through, in the site's own order.
+pub const NCA_PRESETS: [&str; 9] = [
+    "game_of_life",
+    "rule30",
+    "worms",
+    "fabric",
+    "stars",
+    "slime_mold",
+    "waves",
+    "mitosis",
+    "pathways",
+];
+
+impl Host {
+    /// Swap the running preset live: the kernel, the field (seeded from the
+    /// preset's own initial state), and a new epoch so the render world
+    /// re-seeds the ping-pong buffers. Nothing restarts.
+    pub fn set_nca_preset(&mut self, preset: &str) {
+        let Some((nca, initial)) = MultiNca::from_preset(preset) else {
+            return;
+        };
+        self.nca = nca;
+        self.nca_preset = preset.to_string();
+        self.field = self.nca.init(initial, SIDE, SIDE, 0x5eed);
+        self.prev_field = self.field.clone();
+        self.nca_epoch += 1;
+        self.generation += 1;
+    }
+
+    /// Step through the preset table.
+    pub fn cycle_nca(&mut self, direction: isize) {
+        let index = NCA_PRESETS
+            .iter()
+            .position(|p| *p == self.nca_preset)
+            .unwrap_or(0);
+        let count = NCA_PRESETS.len() as isize;
+        let next = (index as isize + direction).rem_euclid(count) as usize;
+        self.set_nca_preset(NCA_PRESETS[next]);
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
     Lap,
@@ -248,10 +289,10 @@ impl Host {
             seed: expected,
             evolve_hits: 0,
             last_hit: None,
-            nca: MultiNca::from_preset("worms")
-                .expect("the worms preset exists")
+            nca: MultiNca::from_preset("game_of_life")
+                .expect("the game_of_life preset exists")
                 .0,
-            nca_preset: "worms".to_string(),
+            nca_preset: "game_of_life".to_string(),
             field: Self::seed_field(&expected),
             prev_field: Self::seed_field(&expected),
             nca_epoch: 0,

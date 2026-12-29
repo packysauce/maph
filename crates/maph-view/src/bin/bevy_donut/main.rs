@@ -58,10 +58,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
-use bevy::input::mouse::MouseWheel;
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
+use bevy::input::mouse::MouseWheel;
 use bevy::pbr::MaterialPlugin;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
@@ -278,6 +278,7 @@ fn main() {
             surface_visibility,
             gauge_drift,
             gauge_descend,
+            nca_reconfigure,
         ),
     );
 
@@ -727,6 +728,28 @@ fn wireframe_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
     meshes.add(mesh)
 }
 
+/// A preset swap re-mints the NCA shader as a NEW asset — the pipeline cache
+/// keys pipelines by the shader handle, so same-handle in-place edits would
+/// keep the old kernel running — and tears the pipeline resource down so
+/// `init_pipeline` re-queues it (the step/evolve pipelines hit the cache).
+fn nca_reconfigure(
+    host: Res<HostResource>,
+    mut shader: ResMut<DonutShader>,
+    mut shaders: ResMut<Assets<Shader>>,
+    mut commands: Commands,
+    mut seen: Local<String>,
+) {
+    if *seen == host.0.nca_preset {
+        return;
+    }
+    *seen = host.0.nca_preset.clone();
+    shader.nca = shaders.add(Shader::from_wgsl(
+        Cow::from(host.0.nca.wgsl_module(SIDE)),
+        "donut_nca.wgsl",
+    ));
+    commands.remove_resource::<DonutPipeline>();
+}
+
 fn keys(
     mut host: ResMut<HostResource>,
     mut state: ResMut<GaugeState>,
@@ -744,6 +767,14 @@ fn keys(
     }
     if keys.just_pressed(KeyCode::KeyN) {
         host.toggle_nca();
+    }
+    if host.mode == Mode::Nca {
+        if keys.just_pressed(KeyCode::ArrowRight) {
+            host.cycle_nca(1);
+        }
+        if keys.just_pressed(KeyCode::ArrowLeft) {
+            host.cycle_nca(-1);
+        }
     }
     if keys.just_pressed(KeyCode::KeyG) {
         if host.mode == Mode::Gauge {
