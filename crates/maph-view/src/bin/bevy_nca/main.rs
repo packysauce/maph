@@ -537,7 +537,7 @@ fn setup(
                 },
                 TextColor(Color::srgb(0.62, 0.90, 0.92)),
             ));
-            
+
             panel.spawn((
                 Text::new("←/→      preset\nS        blanket seed\nP        palette\nspace    pause\nR        re-seed\nB        bare grid\n1-4      bare channel\nH        under the hood"),
                 TextFont {

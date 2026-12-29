@@ -1,0 +1,3 @@
+[build]
+target = "em3.html"
+dist = "dist-em3"
