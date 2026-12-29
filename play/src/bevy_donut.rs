@@ -1,5 +1,6 @@
-//! The donut PC on the donut torus: the certified (2,4,2,4) class machine
-//! running live in a Bevy window, exact end to end.
+//! The donut PC on the donut: the certified (2,4,2,4) class machine running
+//! live on the 3D torus of the web page (`playground/visual/donut_pc.html`),
+//! exact end to end.
 //!
 //! The machine (`maph::pipeline::donut`) walks the 34 certified class masks
 //! on the CPU with integer XORs; the GPU applies the same delta to a 16x16
@@ -7,13 +8,22 @@
 //! step moved, channel 2 = the class / 34 — the MultiNca layout); every
 //! frame the state is read back and compared against the CPU machine,
 //! bit for bit. The VERIFY line on the panel is the accuracy receipt:
-//! `mask 256/256 OK` means the pixels on screen are the certified mask, not
-//! a rendering of it. If a frame ever disagrees (a dropped delta, a reset
-//! race), the CPU rewrites the state buffer and the panel says so — the
-//! window cannot drift from the mathematics it displays.
+//! `mask 256/256 OK` means the glowing dots on the donut are the certified
+//! mask, not a rendering of it. If a frame ever disagrees (a dropped delta,
+//! a reset race), the CPU rewrites the state buffer and the panel says so —
+//! the window cannot drift from the mathematics it displays.
 //!
-//! `cargo run --features bevy --bin bevy-donut`
-//! `cargo run --features bevy --bin bevy-donut -- --screenshot out/donut.png`
+//! The torus is the machine's own bipartite structure made geometric. The
+//! vertex enumeration (`search::facets::behaviours`, the order the certified
+//! masks index) is `v = fa * fibres_b + fb` with `fibres_a = fibres_b = 16`
+//! — Alice's answer function and Bob's — so vertex `v` sits at torus angles
+//! `(u, v) = (2π·fa/16, 2π·fb/16)` and glows in Alice's (Z/2)² phase color,
+//! the same four phases the web page paints. Gold = lit vertex, white-hot =
+//! the bits this step moved, void = dark. The wireframe is the axis, the 16
+//! meridians and the 16 orbits, and the camera auto-orbits like the page.
+//!
+//! `cargo run --features bevy3d --bin bevy-donut`
+//! `cargo run --features bevy3d --bin bevy-donut -- --screenshot out/donut.png`
 //! (`space` play/pause · `right`/`left` step forward/back · `R` reset to
 //! class 0 · the panel is always on)
 
@@ -26,18 +36,19 @@ use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::feathers::{dark_theme::create_dark_theme, theme::UiTheme, FeathersPlugins};
-use bevy::image::ImageSampler;
+use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_resource::{
     binding_types::{storage_buffer, storage_buffer_read_only},
     BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
     BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
-    ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages, TextureDimension,
-    TextureFormat,
+    ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology, ShaderStages,
+    TextureDimension, TextureFormat,
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
+use bevy::render::view::Tonemapping;
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
@@ -219,7 +230,7 @@ fn main() {
     .insert_resource(HostResource(host))
     .insert_resource(frame)
     .add_systems(Startup, setup)
-    .add_systems(Update, (advance, keys, panel, image_from_readback));
+    .add_systems(Update, (advance, keys, orbit, panel, update_dots));
     if let Some(path) = shot {
         app.insert_resource(Shot { path, frames: 0 })
             .add_systems(Update, take_shot);
@@ -257,9 +268,6 @@ fn frame_of(host: &Host) -> Frame {
 #[derive(Component)]
 struct DonutPanelText;
 
-#[derive(Resource)]
-struct DonutImage(Handle<Image>);
-
 /// The GPU readback shared from the render world to the UI.
 #[derive(Clone)]
 struct Readback {
@@ -280,48 +288,146 @@ fn readback_slot() -> &'static Mutex<Option<Readback>> {
     READBACK.get_or_init(|| Mutex::new(None))
 }
 
+/// The web page's donut radii and its four (Z/2)² phase colors.
+const R_MAJOR: f32 = 1.0;
+const R_TUBE: f32 = 0.42;
+const PHASE_COLORS: [(f32, f32, f32); 4] = [
+    (0.384, 0.890, 1.000), // cyan
+    (1.000, 0.831, 0.475), // gold
+    (0.424, 0.941, 0.710), // mint
+    (1.000, 0.420, 0.545), // rose
+];
+
+/// The vertex's torus angles: `behaviours(2,4,2,4)` enumerates
+/// `v = fa * fibres_b + fb` with `fibres_a = fibres_b = 16`, so Alice's
+/// answer function is the u angle and Bob's the v angle.
+fn vertex_angles(vertex: usize) -> (f32, f32) {
+    const FIBRES: usize = SIDE * 4; // 16 answer functions per side
+    let fa = vertex / FIBRES;
+    let fb = vertex % FIBRES;
+    (
+        std::f32::consts::TAU * fa as f32 / FIBRES as f32,
+        std::f32::consts::TAU * fb as f32 / FIBRES as f32,
+    )
+}
+
+/// Alice's (Z/2)² phase: each answer taken mod 2, the pair indexing the
+/// four phase colors.
+fn vertex_phase(vertex: usize) -> usize {
+    let fa = vertex / (SIDE * 4);
+    let fa0 = fa % 4;
+    let fa1 = fa / 4;
+    (fa0 % 2) + 2 * (fa1 % 2)
+}
+
+/// A point on the torus surface, the web page's `tp(u, v)` with the donut
+/// axis on Bevy's Y (so the height of a point is the tube's sine).
+fn torus_point(u: f32, v: f32) -> Vec3 {
+    let (cu, su, cv, sv) = (u.cos(), u.sin(), v.cos(), v.sin());
+    Vec3::new(
+        (R_MAJOR + R_TUBE * cv) * cu,
+        R_TUBE * sv,
+        (R_MAJOR + R_TUBE * cv) * su,
+    )
+}
+
 fn setup(
     mut commands: Commands,
-    mut images: ResMut<Assets<Image>>,
     mut shaders: ResMut<Assets<Shader>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
 ) {
-    let mut image = Image::new(
-        Extent3d {
-            width: PIXELS,
-            height: PIXELS,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        vec![0u8; (PIXELS * PIXELS * 4) as usize],
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::default(),
-    );
-    image.sampler = ImageSampler::nearest();
-    let sprite = images.add(image);
-    commands.insert_resource(DonutImage(sprite.clone()));
-
     let shader = shaders.add(Shader::from_wgsl(Cow::from(STEP_WGSL), "donut_step.wgsl"));
     commands.insert_resource(DonutShader(shader));
 
-    commands.spawn((Camera2d, Hdr));
-
+    // The orbiting camera, the page's own eye (pitch 0.5, dist 3.35) and
+    // its additive-glow look: HDR + AgX + bloom, glow filament on void.
     commands.spawn((
-        Sprite {
-            image: sprite,
-            custom_size: Some(Vec2::splat(640.0)),
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: 0.9,
+            ..default()
+        }),
+        Hdr,
+        Tonemapping::AgX,
+        Bloom {
+            intensity: 0.3,
             ..default()
         },
-        Transform::from_xyz(160.0, 0.0, 1.0),
+        Orbit {
+            yaw: 0.85,
+            pitch: 0.50,
+            dist: 3.35,
+        },
     ));
+
+    // The 256 vertex dots: one shared low-poly sphere, ten shared
+    // materials (four lit phases, four white-hot moved, one dim void, one
+    // backside dim), one entity per certified vertex.
+    let dot = meshes.add(Sphere::new(0.032).mesh().uv(12, 6));
+    let mut lit = Vec::with_capacity(4);
+    let mut hot = Vec::with_capacity(4);
+    for &(r, g, b) in PHASE_COLORS.iter() {
+        lit.push(materials.add(StandardMaterial {
+            base_color: Color::srgb(r, g, b),
+            emissive: LinearRgba::rgb(r * 1.6, g * 1.6, b * 1.6),
+            unlit: true,
+            ..default()
+        }));
+        hot.push(materials.add(StandardMaterial {
+            base_color: Color::srgb(0.95, 0.98, 1.0),
+            emissive: LinearRgba::rgb(2.2, 2.4, 2.6),
+            unlit: true,
+            ..default()
+        }));
+    }
+    let dim = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.055, 0.075, 0.11),
+        emissive: LinearRgba::rgb(0.05, 0.07, 0.10),
+        unlit: true,
+        ..default()
+    });
+    let mut dots = Vec::with_capacity(CELLS);
+    for vertex in 0..CELLS {
+        let (u, v) = vertex_angles(vertex);
+        let phase = vertex_phase(vertex);
+        let entity = commands
+            .spawn((
+                Mesh3d(dot.clone()),
+                MeshMaterial3d(lit[phase].clone()),
+                Transform::from_translation(torus_point(u, v)),
+                Dot { vertex, phase },
+            ))
+            .id();
+        dots.push(entity);
+    }
+    commands.insert_resource(DotMaterials {
+        lit,
+        hot,
+        dim,
+        entities: dots,
+    });
+
+    // The wireframe: the axis, 16 meridians (u fixed, v sweeping), 16
+    // orbits (v fixed, u sweeping) — the page's scaffold at the machine's
+    // own grid.
+    let wire = wireframe_mesh(meshes.as_mut());
+    let wire_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.30, 0.42, 0.62),
+        emissive: LinearRgba::rgb(0.30, 0.42, 0.62),
+        unlit: true,
+        ..default()
+    });
+    commands.spawn((Mesh3d(wire), MeshMaterial3d(wire_material)));
 
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                left: px(830),
+                left: px(20),
                 top: px(22),
-                width: px(180),
+                width: px(230),
                 padding: UiRect::all(px(10)),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(6),
@@ -366,6 +472,81 @@ fn setup(
         },
         TextColor(Color::srgb(0.48, 0.58, 0.62)),
     ));
+}
+
+/// One vertex dot: its certified vertex index and its phase color.
+#[derive(Component)]
+struct Dot {
+    vertex: usize,
+    phase: usize,
+}
+
+/// The shared dot mesh handles and the dot entities, so the frame system
+/// can repaint them from the verified readback.
+#[derive(Resource)]
+struct DotMaterials {
+    lit: Vec<Handle<StandardMaterial>>,
+    hot: Vec<Handle<StandardMaterial>>,
+    dim: Handle<StandardMaterial>,
+    entities: Vec<Entity>,
+}
+
+/// The auto-orbit state, the page's own camera rhythm.
+#[derive(Component)]
+struct Orbit {
+    yaw: f32,
+    pitch: f32,
+    dist: f32,
+}
+
+fn orbit(time: Res<Time>, mut cameras: Query<(&mut Orbit, &mut Transform), With<Camera3d>>) {
+    let Ok((mut orbit, mut transform)) = cameras.single_mut() else {
+        return;
+    };
+    orbit.yaw += time.delta_secs() * 0.12;
+    let (cy, sy, cp) = (orbit.yaw.cos(), orbit.yaw.sin(), orbit.pitch.cos());
+    let sp = orbit.pitch.sin();
+    let eye = Vec3::new(orbit.dist * cp * sy, orbit.dist * sp, orbit.dist * cp * cy);
+    *transform = Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y);
+}
+
+/// The wireframe as one LineList mesh: the axis, 16 meridians, 16 orbits.
+fn wireframe_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+    const SEGMENTS: usize = 48;
+    const GRID: usize = SIDE * 4;
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let push = |positions: &mut Vec<[f32; 3]>, a: Vec3, b: Vec3| {
+        positions.push(a.to_array());
+        positions.push(b.to_array());
+    };
+    push(
+        &mut positions,
+        Vec3::new(0.0, -1.4, 0.0),
+        Vec3::new(0.0, 1.4, 0.0),
+    );
+    for a in 0..GRID {
+        let u = std::f32::consts::TAU * a as f32 / GRID as f32;
+        let mut prev = torus_point(u, 0.0);
+        for step in 1..=SEGMENTS {
+            let v = std::f32::consts::TAU * step as f32 / SEGMENTS as f32;
+            let cur = torus_point(u, v);
+            push(&mut positions, prev, cur);
+            prev = cur;
+        }
+    }
+    for b in 0..GRID {
+        let v = std::f32::consts::TAU * b as f32 / GRID as f32;
+        let mut prev = torus_point(0.0, v);
+        for step in 1..=SEGMENTS {
+            let u = std::f32::consts::TAU * step as f32 / SEGMENTS as f32;
+            let cur = torus_point(u, v);
+            push(&mut positions, prev, cur);
+            prev = cur;
+        }
+    }
+    let mut mesh = Mesh::new(PrimitiveTopology::LineList, RenderAssetUsages::default());
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    meshes.add(mesh)
 }
 
 fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
@@ -682,29 +863,33 @@ fn readback(
 }
 
 // ---------------------------------------------------------------------------
-// The UI: the image is the readback; the panel is the verdict
+// The UI: the dots are the readback; the panel is the verdict
 // ---------------------------------------------------------------------------
 
-fn image_from_readback(donut_image: Res<DonutImage>, mut images: ResMut<Assets<Image>>) {
+/// Repaint the 256 vertex dots from the verified readback: lit vertices
+/// glow in their phase color, the bits this step moved flash white-hot,
+/// the void stays dim.
+fn update_dots(dots: Res<DotMaterials>, mut commands: Commands, mut current: Local<u64>) {
     let guard = readback_slot().lock().expect("readback lock");
     let Some(readback) = guard.as_ref() else {
         return;
     };
-    let Some(mut image) = images.get_mut(&donut_image.0) else {
+    if *current == readback.version {
         return;
-    };
-    let mut data = Vec::with_capacity(CELLS * 4);
-    for cell in 0..CELLS {
-        let (r, g, b) = if readback.moved[cell] {
-            (98u8, 227u8, 255u8) // cyan: the bit this step moved
-        } else if readback.bits[cell] {
-            (255u8, 212u8, 121u8) // gold: a lit vertex of the class
-        } else {
-            (11u8, 17u8, 30u8) // void
-        };
-        data.extend_from_slice(&[r, g, b, 255]);
     }
-    image.data = Some(data);
+    *current = readback.version;
+    for (index, &entity) in dots.entities.iter().enumerate() {
+        let material = if readback.moved[index] {
+            dots.hot[0].clone()
+        } else if readback.bits[index] {
+            let phase = index / (SIDE * 4);
+            let phase = (phase % 2) + 2 * ((phase / 4) % 2);
+            dots.lit[phase].clone()
+        } else {
+            dots.dim.clone()
+        };
+        commands.entity(entity).insert(MeshMaterial3d(material));
+    }
 }
 
 fn panel(

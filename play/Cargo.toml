@@ -45,6 +45,7 @@ features = [
 # registry; without it the statement is still a compile-time check and a test, and the row is silently absent.
 default = ["registry"]
 bevy = ["dep:bevy"]
+bevy3d = ["bevy", "bevy/3d_bevy_render"]
 glyphs = ["bevy", "bevy/3d_bevy_render"]
 registry = []
 
@@ -88,7 +89,7 @@ required-features = ["bevy"]
 [[bin]]
 name = "bevy-donut"
 path = "src/bevy_donut.rs"
-required-features = ["bevy"]
+required-features = ["bevy3d"]
 
 [[bin]]
 name = "bevy-nca"
