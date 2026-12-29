@@ -247,6 +247,89 @@ pub fn read_iterated<const K: usize, const N: usize>(f: &[u32], steps: usize, ou
 /// A fixed buffer bound for [`read_iterated`]'s stack workspace: `B(4, 4)` is 256 words, `B(5, 4)` is 625.
 pub const MAX_VERTICES: usize = 1024;
 
+/// The tape: the `K^N` length-`N` words in cyclic shift order.
+///
+/// This is the de Bruijn sequence of order `N` over `Z/K`, read as words
+/// instead of letters: position `i` holds one word, every word appears
+/// exactly once, and consecutive positions are shift-related — word `i+1`
+/// drops word `i`'s oldest digit and appends one new letter, so the two
+/// share `N - 1` letters and the cycle closes (`N - 1` letters also shared
+/// between the last word and the first). Computed as an Eulerian circuit
+/// of `B(K, N - 1)` — its edges *are* the length-`N` words — by
+/// Hierholzer's algorithm from word 0, always taking the smallest untried
+/// letter, so the order is deterministic.
+///
+/// ```rust
+/// use maph::de_bruijn::de_bruijn_sequence;
+///
+/// // B(4, 4): the (2,4,2,4) behaviour space as a tape — 256 four-letter
+/// // words, each once, consecutive words sharing three letters.
+/// let tape = de_bruijn_sequence::<4, 4>();
+/// assert_eq!(tape.len(), 256);
+/// let mut seen = [false; 256];
+/// for &w in &tape {
+///     seen[w as usize] = true;
+/// }
+/// assert!(seen.iter().all(|&s| s), "every word appears exactly once");
+/// for pair in tape.windows(2) {
+///     // the shift law: drop the oldest two bits, append a new letter
+///     assert_eq!(pair[1] >> 2, pair[0] & 0x3f);
+/// }
+/// // the cycle closes on the same law
+/// assert_eq!(tape[0] >> 2, tape[255] & 0x3f);
+///
+/// // B(2, 1): two one-letter words, the trivial tape.
+/// assert_eq!(de_bruijn_sequence::<2, 1>(), vec![0, 1]);
+/// ```
+pub fn de_bruijn_sequence<const K: usize, const N: usize>() -> Vec<u16> {
+    assert!(N >= 1, "a tape window holds at least one letter");
+    if N == 1 {
+        return (0..K as u16).collect();
+    }
+    circuit_words(K, N - 1)
+}
+
+/// The tape's edge walk at runtime dimensions: an Eulerian circuit of
+/// `B(K, M)` (the length-`M` words), read as the length-`M + 1` edge words
+/// — the de Bruijn sequence of order `M + 1`. Hierholzer's algorithm from
+/// word 0, always the smallest untried letter, so the order is
+/// deterministic.
+fn circuit_words(k: usize, m: usize) -> Vec<u16> {
+    assert!(m >= 1, "the circuit's words hold at least one letter");
+    let circuit_words = power(k, m);
+    assert!(
+        circuit_words <= MAX_VERTICES,
+        "the fixed stack buffer is too small for B({k}, {m})"
+    );
+    let shift_out = power(k, m - 1); // the digits the successor keeps
+    let mut next_letter = [0u8; MAX_VERTICES];
+    let mut stack: Vec<u16> = Vec::with_capacity(circuit_words * k + 1);
+    let mut circuit: Vec<u16> = Vec::with_capacity(circuit_words + 1);
+    stack.push(0u16);
+    while let Some(&w) = stack.last() {
+        let w = w as usize;
+        let letter = next_letter[w];
+        if (letter as usize) < k {
+            next_letter[w] = letter + 1;
+            stack.push(((w % shift_out) * k + letter as usize) as u16);
+        } else {
+            circuit.push(stack.pop().expect("the walk's stack is not empty"));
+        }
+    }
+    circuit.reverse();
+    debug_assert!(
+        circuit.len() == circuit_words * k + 1 && circuit.first() == circuit.last(),
+        "the Eulerian circuit closes on its starting word"
+    );
+    // The edges, in circuit order: the edge out of `u` that arrives at `v`
+    // appends `v`'s newest letter, so the edge's word is `u * k + v % k` —
+    // the length-`M + 1` window that begins with `u`'s letters.
+    circuit
+        .windows(2)
+        .map(|pair| (pair[0] as usize * k + pair[1] as usize % k) as u16)
+        .collect()
+}
+
 /// **The de Bruijn read forgets the window in `N` steps.**
 ///
 /// On `B(K, N)`, applying the one-letter read `A` to any function `f : Z/K^N -> Z`:
