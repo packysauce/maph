@@ -2503,6 +2503,22 @@ fn update_dots(dots: Res<DotMaterials>, mut commands: Commands, mut current: Loc
     }
 }
 
+/// One resting-mode panel: the name, the given lines, first text slot.
+/// The readback-gated modes reach for this too — it is the whole panel
+/// body for every mode whose machinery sleeps.
+fn write_resting_panel(texts: &mut Query<&mut Text, With<DonutPanelText>>, name: &DonutName, lines: &[&str]) {
+    let mut out = String::new();
+    let _ = writeln!(out, "{}", name.0);
+    for line in lines {
+        let _ = writeln!(out, "{line}");
+    }
+    for (idx, mut t) in texts.iter_mut().enumerate() {
+        if idx == 0 {
+            **t = out.clone();
+        }
+    }
+}
+
 fn panel(
     mut texts: Query<&mut Text, With<DonutPanelText>>,
     host: Option<Res<HostResource>>,
@@ -2513,41 +2529,27 @@ fn panel(
     };
     // The gauge mode: the resting field's own line.
     if host.0.mode == Mode::Gauge {
-        let mut out = String::new();
-        let _ = writeln!(out, "{}", name.0);
-        let _ = writeln!(
-            out,
-            "gauge · u(1) on the blanket lattice · matter phase as hue · flux as the twist"
+        write_resting_panel(
+            &mut texts,
+            &name,
+            &[
+                "gauge · u(1) on the blanket lattice · matter phase as hue · flux as the twist",
+                "solved in a definite gauge · gauss exact · the field rests",
+            ],
         );
-        let _ = writeln!(
-            out,
-            "solved in a definite gauge · gauss exact · the field rests"
-        );
-        for (idx, mut t) in texts.iter_mut().enumerate() {
-            if idx == 0 {
-                **t = out.clone();
-            }
-        }
         return;
     }
     // The slice mode: the bulk's own line. The readback sleeps here
     // (no compute runs), so the panel cannot wait for it.
     if host.0.mode == Mode::Slice {
-        let mut out = String::new();
-        let _ = writeln!(out, "{}", name.0);
-        let _ = writeln!(
-            out,
-            "slice · the bulk · depth is the renormalization ladder"
+        write_resting_panel(
+            &mut texts,
+            &name,
+            &[
+                "slice · the bulk · depth is the renormalization ladder",
+                "six nested torii · opacity is the coherence · the march rests",
+            ],
         );
-        let _ = writeln!(
-            out,
-            "six nested torii · opacity is the coherence · the march rests"
-        );
-        for (idx, mut t) in texts.iter_mut().enumerate() {
-            if idx == 0 {
-                **t = out.clone();
-            }
-        }
         return;
     }
     // The NCA mode reads its own slot: the machine's buffers are dormant.
