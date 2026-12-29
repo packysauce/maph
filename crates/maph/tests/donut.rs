@@ -8,8 +8,8 @@
 use std::path::Path;
 
 use maph::pipeline::donut::{
-    bit, cord, cord_transposed, from_cord, lane_rule, popcount, primitive, rows, set_bit, step,
-    Machine, Mask,
+    Machine, Mask, bit, cord, cord_transposed, from_cord, lane_rule, popcount, primitive, rows,
+    set_bit, step,
 };
 use maph::search::gale_dd::parse_checkpoint_file;
 use maph::structure::cord::{ColumnMajor, Contraction, Expansion};
