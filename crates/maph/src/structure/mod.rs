@@ -51,3 +51,4 @@ pub mod unitary;
 pub mod units;
 pub mod vanishing;
 pub mod wilson;
+pub mod wilson_u1;
