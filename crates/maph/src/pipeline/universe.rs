@@ -344,6 +344,86 @@ pub fn blanket() -> Blanket {
     weave_blanket_with(|b, h| ((b >> (3 - h % 4)) & 1 == 1) ^ BLANKET_KAPPA[h])
 }
 
+/// The derived step walk: a deterministic Hierholzer circuit of the
+/// complete digraph on Z/16 — at each visit take the least unused
+/// letter counting round from `PREFER`. Order-2 by construction, and
+/// its prefix walk's odd-count rotation set is a kernel that contains
+/// [`BLANKET_DERIVED_D`], which turns the XOR-closure from luck into a
+/// choice — the resolution of the two-cyclotomics strobe: uniqueness
+/// is the circuit's order-2 property, closure is picking the loop
+/// inside the kernel the walk's histogram defines.
+pub const BLANKET_PREFER: usize = 9;
+
+fn prefer_circuit() -> [u8; 256] {
+    let mut used = [0u16; 16];
+    let mut out = [0u8; 256];
+    let mut stack = [0usize; 257];
+    let mut top = 1usize;
+    let mut vertex = 0usize;
+    let mut cursor = 0usize;
+    while cursor < 256 {
+        let unused = 16 - used[vertex].count_ones() as usize;
+        if unused > 0 {
+            let mut letter = 0usize;
+            let mut skipped = 0usize;
+            loop {
+                let l = (BLANKET_PREFER + letter) % 16;
+                if used[vertex] >> l & 1 == 0 {
+                    if skipped == 0 {
+                        break;
+                    }
+                    skipped -= 1;
+                }
+                letter += 1;
+            }
+            let l = (BLANKET_PREFER + letter) % 16;
+            used[vertex] |= 1 << l;
+            stack[top] = l;
+            top += 1;
+            vertex = l;
+        } else {
+            top -= 1;
+            out[cursor] = stack[top] as u8;
+            cursor += 1;
+            vertex = stack[top - 1];
+        }
+    }
+    out
+}
+
+/// The derived difference loop: one of the 16 order-4 binary de Bruijn
+/// cycles (every cyclic 4-window exactly once, weight 8 like all of
+/// them), chosen so the prefer-nine walk's odd-count rotations of it
+/// XOR to zero — the closure. The video's own loop
+/// (0b0000111101100101) is two bits away.
+pub const BLANKET_DERIVED_D: u16 = 0b0000111100101101;
+
+/// The blanket woven entirely from canonical generators — no answer
+/// key, no extraction: the steps from [`prefer_circuit`], the loop
+/// from [`BLANKET_DERIVED_D`], the Walsh starting colours, kappa zero.
+pub fn blanket_derived() -> Blanket {
+    let eps = prefer_circuit();
+    let mut sig = [0usize; 256];
+    let mut run = 0usize;
+    for (c, step) in eps.iter().enumerate() {
+        sig[c] = run;
+        run = (run + *step as usize) % 16;
+    }
+    let mut map = Blanket::zero();
+    for b in 0..16 {
+        for h in 0..16 {
+            let start = (b >> (3 - h % 4)) & 1 == 1;
+            let mut acc = false;
+            for c in 0..256 {
+                let d = (BLANKET_DERIVED_D >> (15 - (h + sig[c]) % 16)) & 1 == 1;
+                map.set(16 * b + h, c, start ^ acc);
+                acc ^= d;
+            }
+        }
+    }
+    map
+}
+
 /// Weave the blanket with an arbitrary starting-colour rule. The
 /// dyadic tile ladder lives here: any rule of the form "one bit of the
 /// block index per strip-row-quadrant" weaves a perfect map — there
@@ -767,6 +847,14 @@ mod tests {
         assert_eq!(rung(&[(3, 0), (2, 1), (1, 2)]).census::<4, 4>().0, 32_768);
         assert_eq!(blanket().census::<4, 4>().0, 65_536);
         let _ = empty;
+    }
+
+    #[test]
+    fn the_derived_blanket_holds_every_4x4_window_once() {
+        // the strobe resolved: prefer-nine steps + a loop from their
+        // closure kernel + Walsh colours — no answer key
+        let map = blanket_derived();
+        assert_eq!(map.census::<4, 4>(), (65_536, 65_536));
     }
 
     #[test]
