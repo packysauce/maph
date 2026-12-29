@@ -24,11 +24,21 @@
 //! wireframe is the axis, the 16 meridians and orbits, and the tape coil
 //! itself as a gold filament; the camera auto-orbits like the page.
 //!
-//! `cargo run --features bevy3d --bin bevy-donut [-- --evolve]`
+//! **The texture mode is the NCA painting the donut itself.** `pipeline::nca`'s
+//! MultiNCA kernel (the Neural-Patterns drawing code) runs on the 16x16
+//! grid — the certified class mask laid on it by the cord scan is the
+//! seed texture — and the kernel writes its own plot texture every
+//! dispatch; that texture is the donut surface's material, so the torus
+//! space is mapped via texture, zero copies. The CPU reference field
+//! steps the same kernel, and the panel reports the GPU-vs-CPU drift
+//! (max/mean/ρ on the scalar channel) — the nca-verify contract: the f32
+//! kernel drifts between devices, and the number is shown, not hidden.
+//!
+//! `cargo run --features bevy3d --bin bevy-donut [-- --evolve | --nca [preset]]`
 //! `cargo run --features bevy3d --bin bevy-donut -- --screenshot out/donut.png`
 //! (`space` play/pause · `right` step forward · `left` rewind the lap ·
-//! `E` flip the dynamics: census lap ↔ evolve · `R` reset to class 0 ·
-//! the panel is always on)
+//! `E` flip census lap ↔ evolve · `N` flip the NCA texture mode ·
+//! `R` reset to class 0 · the panel is always on)
 //!
 //! **The evolve mode is the machine actually running as a CA.** Rule 110
 //! on the de Bruijn tape ring — the 256 words as cells, each cell's
@@ -53,20 +63,23 @@ use bevy::feathers::{dark_theme::create_dark_theme, theme::UiTheme, FeathersPlug
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
+use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    binding_types::{storage_buffer, storage_buffer_read_only},
+    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
     BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
     BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
     ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology, ShaderStages,
-    TextureDimension, TextureFormat,
+    StorageTextureAccess, TextureDimension, TextureFormat, TextureUsages,
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
+use bevy::render::texture::GpuImage;
 use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use bevy::render::view::Tonemapping;
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
 use maph::pipeline::donut::{bit, popcount, primitive, Machine, Mask, CELLS, SIDE, WORDS};
+use maph::pipeline::nca::{MultiField, MultiNca};
 
 /// The torus side the window shows; the machine's own [`SIDE`].
 const PIXELS: u32 = SIDE as u32;
@@ -148,12 +161,28 @@ struct Host {
     /// evolution is dynamics that never returns to it).
     evolve_hits: u32,
     last_hit: Option<(u64, usize)>,
+    /// The Neural-Patterns kernel and the CPU reference field for the
+    /// texture mode: exact on the CPU, and the GPU drift against it is
+    /// the number the panel reports (the nca-verify contract).
+    nca: MultiNca,
+    nca_preset: String,
+    field: MultiField,
+    /// The field one step back, so the panel can compare the GPU
+    /// readback (which lags one frame) against the matching generation.
+    prev_field: MultiField,
+    /// Bumped whenever the NCA mode is (re-)entered, so the render world
+    /// re-seeds its buffers exactly once.
+    nca_epoch: u64,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
     Lap,
     Evolve,
+    /// The Neural-Patterns dynamics: `pipeline::nca`'s MultiNCA kernel on
+    /// the 16x16 grid, seeded from a certified class mask via the cord
+    /// scan, painted onto the donut surface as a live texture.
+    Nca,
 }
 
 impl Host {
@@ -187,7 +216,28 @@ impl Host {
             seed: expected,
             evolve_hits: 0,
             last_hit: None,
+            nca: MultiNca::from_preset("worms")
+                .expect("the worms preset exists")
+                .0,
+            nca_preset: "worms".to_string(),
+            field: Self::seed_field(&expected),
+            prev_field: Self::seed_field(&expected),
+            nca_epoch: 0,
         }
+    }
+
+    /// The NCA seed: the certified class mask laid on the 16x16 grid by
+    /// the cord scan (bit 16*row + column -> texel (column, row)), the
+    /// certified statics as the texture's initial state.
+    fn seed_field(expected: &Mask) -> MultiField {
+        let mut field = MultiField::new(SIDE, SIDE);
+        for row in 0..SIDE {
+            for column in 0..SIDE {
+                let value = f32::from(bit(expected, 16 * row + column));
+                field.set(column as isize, row as isize, [value, 0.0, 0.0, 0.0]);
+            }
+        }
+        field
     }
 
     /// Execute one edge: the CPU moves exactly, the GPU gets the delta.
@@ -250,7 +300,7 @@ impl Host {
     /// the census from class 0.
     fn toggle_mode(&mut self) {
         match self.mode {
-            Mode::Lap => {
+            Mode::Lap | Mode::Nca => {
                 self.mode = Mode::Evolve;
                 self.seed = self.expected;
                 self.evolve_hits = 0;
@@ -263,6 +313,30 @@ impl Host {
             }
         }
     }
+
+    /// Enter the texture mode: the NCA field re-seeds from the current
+    /// certified mask, and the render world re-seeds its buffers on the
+    /// new epoch. Leaving returns to the census lap at class 0.
+    fn toggle_nca(&mut self) {
+        if self.mode == Mode::Nca {
+            self.reset();
+        } else {
+            self.mode = Mode::Nca;
+            self.field = Self::seed_field(&self.expected);
+            self.prev_field = self.field.clone();
+            self.nca_epoch += 1;
+            self.generation += 1;
+        }
+    }
+
+    /// One NCA step: the CPU reference field advances through the same
+    /// kernel the GPU runs; the panel reports their drift.
+    fn nca_step(&mut self) {
+        let next = self.field.step(&self.nca);
+        self.prev_field = std::mem::replace(&mut self.field, next);
+        self.step += 1;
+        self.generation += 1;
+    }
 }
 
 /// The frame the render world acts on, extracted every frame.
@@ -273,8 +347,13 @@ struct Frame {
     /// exactly once, when it first sees the generation.
     generation: u64,
     /// The dynamics selector: 0 = the census lap (XOR deltas), 1 = evolve
-    /// (rule 110 on the tape ring, ping-pong).
+    /// (rule 110 on the tape ring, ping-pong), 2 = the NCA texture mode.
     evolve: u32,
+    /// Bumped on every entry into the NCA mode: the render world re-seeds
+    /// its NCA buffers exactly once per epoch.
+    nca_epoch: u64,
+    /// The NCA seed cells, row-major [y][x][channel] (1 KiB x 4 f32).
+    nca_seed: Vec<f32>,
     /// One f32 (0.0/1.0) per cell: the delta being executed this frame.
     delta: Vec<f32>,
     class: f32,
@@ -310,6 +389,24 @@ fn main() {
         // Start in the dynamics: rule 110 seeded from class 0.
         host.mode = Mode::Evolve;
         host.seed = host.expected;
+        host.generation += 1;
+    }
+    if let Some(index) = arguments.iter().position(|a| a == "--nca") {
+        // Start in the texture mode: the NCA on the certified 16x16 grid,
+        // preset from the next argument when one is given.
+        if let Some(preset) = arguments
+            .get(index + 1)
+            .filter(|p| !p.starts_with('-'))
+            .cloned()
+        {
+            if let Some((nca, _)) = MultiNca::from_preset(&preset) {
+                host.nca = nca;
+                host.nca_preset = preset;
+            }
+        }
+        host.mode = Mode::Nca;
+        host.field = Host::seed_field(&host.expected);
+        host.nca_epoch += 1;
         host.generation += 1;
     }
     let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
@@ -365,7 +462,13 @@ fn frame_of(host: &Host) -> Frame {
         .collect();
     Frame {
         generation: host.generation,
-        evolve: u32::from(host.mode == Mode::Evolve),
+        evolve: match host.mode {
+            Mode::Lap => 0,
+            Mode::Evolve => 1,
+            Mode::Nca => 2,
+        },
+        nca_epoch: host.nca_epoch,
+        nca_seed: host.field.cells.clone(),
         delta,
         class: host.class as f32,
         classes: host.machine.len() as f32,
@@ -460,9 +563,11 @@ fn torus_point(u: f32, v: f32) -> Vec3 {
 
 fn setup(
     mut commands: Commands,
+    host: Res<HostResource>,
     mut shaders: ResMut<Assets<Shader>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     assets: Res<AssetServer>,
 ) {
     let shader = DonutShader {
@@ -471,8 +576,23 @@ fn setup(
             Cow::from(EVOLVE_WGSL),
             "donut_evolve.wgsl",
         )),
+        nca: shaders.add(Shader::from_wgsl(
+            Cow::from(host.0.nca.wgsl_module(SIDE)),
+            "donut_nca.wgsl",
+        )),
     };
     commands.insert_resource(shader);
+
+    // The NCA plot texture: the kernel writes its state here every
+    // dispatch, and the same texture is the donut surface's material —
+    // the torus space mapped via texture, zero copies.
+    let mut plot_image =
+        Image::new_target_texture(PIXELS, PIXELS, TextureFormat::Rgba16Float, None);
+    plot_image.asset_usage = RenderAssetUsages::RENDER_WORLD;
+    plot_image.texture_descriptor.usage =
+        TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING;
+    let plot = images.add(plot_image);
+    commands.insert_resource(DonutPlot(plot.clone()));
 
     // The orbiting camera, the page's own eye (pitch 0.5, dist 3.35) and
     // its additive-glow look: HDR + AgX + bloom, glow filament on void.
@@ -525,11 +645,16 @@ fn setup(
     for vertex in 0..CELLS {
         let (u, v) = vertex_angles(vertex);
         let phase = vertex_phase(vertex);
+        // Lift the dot a touch off the surface along its normal, so the
+        // textured surface (opaque in the NCA mode) cannot bury it.
+        let point = torus_point(u, v);
+        let centre = Vec3::new(R_MAJOR * u.cos(), 0.0, R_MAJOR * u.sin());
+        let lifted = point + (point - centre).normalize() * 0.02;
         let entity = commands
             .spawn((
                 Mesh3d(dot.clone()),
                 MeshMaterial3d(lit[phase].clone()),
-                Transform::from_translation(torus_point(u, v)),
+                Transform::from_translation(lifted),
                 Dot { vertex, phase },
             ))
             .id();
@@ -541,6 +666,20 @@ fn setup(
         dim,
         entities: dots,
     });
+
+    // The torus surface: a parametrized grid mesh whose UVs are the
+    // machine grid's (column -> u angle, row -> v angle), painted by the
+    // NCA plot texture. The class mask seeds the texture through the
+    // cord scan, so the certified statics are the canvas's first state.
+    let surface = surface_mesh(meshes.as_mut());
+    let surface_material = materials.add(StandardMaterial {
+        base_color_texture: Some(plot.clone()),
+        base_color: Color::srgb(0.9, 0.9, 0.9),
+        unlit: true,
+        double_sided: true,
+        ..default()
+    });
+    commands.spawn((Mesh3d(surface), MeshMaterial3d(surface_material)));
 
     // The wireframe: the axis, 16 meridians, 16 orbits — the page's
     // scaffold — plus the tape itself: the de Bruijn coil through all 256
@@ -605,7 +744,7 @@ fn setup(
             bottom: px(22),
             ..default()
         },
-        Text::new("space play/pause · ← → step · E evolve/lap · R reset"),
+        Text::new("space play/pause · ← → step · E evolve · N nca texture · R reset"),
         TextFont {
             font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
             font_size: FontSize::Px(12.0),
@@ -614,6 +753,11 @@ fn setup(
         TextColor(Color::srgb(0.48, 0.58, 0.62)),
     ));
 }
+
+/// The NCA plot texture, extracted for the render world's bind groups.
+#[derive(Resource, Clone, ExtractResource)]
+#[extract_app(RenderApp)]
+struct DonutPlot(Handle<Image>);
 
 /// One vertex dot: its certified vertex index and its phase color.
 #[derive(Component)]
@@ -649,6 +793,53 @@ fn orbit(time: Res<Time>, mut cameras: Query<(&mut Orbit, &mut Transform), With<
     let sp = orbit.pitch.sin();
     let eye = Vec3::new(orbit.dist * cp * sy, orbit.dist * sp, orbit.dist * cp * cy);
     *transform = Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y);
+}
+
+/// The torus surface as a UV mesh: an (SECTIONS_U x SECTIONS_V) grid of
+/// quads over the parametrization, UVs = (u/2π, v/2π) so texel (column,
+/// row) sits at the angles the machine grid's cord scan names. Triangles
+/// wind outward so the surface faces away from the axis.
+fn surface_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+    const NU: usize = 96;
+    const NV: usize = 48;
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(NU * NV * 6);
+    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(NU * NV * 6);
+    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(NU * NV * 6);
+    let at = |u: f32, v: f32| torus_point(u, v);
+    let normal = |u: f32, v: f32| {
+        // the tube's radial direction: from the tube's centre ring out
+        let centre = Vec3::new(R_MAJOR * u.cos(), 0.0, R_MAJOR * u.sin());
+        (at(u, v) - centre).normalize()
+    };
+    let vertex = |positions: &mut Vec<[f32; 3]>,
+                  uvs: &mut Vec<[f32; 2]>,
+                  normals: &mut Vec<[f32; 3]>,
+                  u: f32,
+                  v: f32| {
+        positions.push(at(u, v).to_array());
+        uvs.push([u / std::f32::consts::TAU, v / std::f32::consts::TAU]);
+        normals.push(normal(u, v).to_array());
+    };
+    for i in 0..NU {
+        for j in 0..NV {
+            let u0 = i as f32 / NU as f32 * std::f32::consts::TAU;
+            let v0 = j as f32 / NV as f32 * std::f32::consts::TAU;
+            let u1 = (i + 1) as f32 / NU as f32 * std::f32::consts::TAU;
+            let v1 = (j + 1) as f32 / NV as f32 * std::f32::consts::TAU;
+            // two triangles: (u0,v0) (u1,v0) (u1,v1) and (u0,v0) (u1,v1) (u0,v1)
+            for (a, b) in [(u0, v0), (u1, v0), (u1, v1), (u0, v0), (u1, v1), (u0, v1)] {
+                vertex(&mut positions, &mut uvs, &mut normals, a, b);
+            }
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    meshes.add(mesh)
 }
 
 /// The tape as one LineList filament: the (16, 1) coil through all 256
@@ -719,6 +910,9 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
     if keys.just_pressed(KeyCode::KeyE) {
         host.toggle_mode();
     }
+    if keys.just_pressed(KeyCode::KeyN) {
+        host.toggle_nca();
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         host.reset();
     }
@@ -731,6 +925,7 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
         match host.mode {
             Mode::Lap => host.step_forward(),
             Mode::Evolve => host.evolve_step(),
+            Mode::Nca => host.nca_step(),
         }
     }
 }
@@ -745,6 +940,7 @@ fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: L
             match host.mode {
                 Mode::Lap => host.step_forward(),
                 Mode::Evolve => host.evolve_step(),
+                Mode::Nca => host.nca_step(),
             }
         }
     }
@@ -760,6 +956,7 @@ fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: L
 struct DonutShader {
     step: Handle<Shader>,
     evolve: Handle<Shader>,
+    nca: Handle<Shader>,
 }
 
 struct DonutPlugin;
@@ -770,19 +967,24 @@ impl Plugin for DonutPlugin {
             ExtractResourcePlugin::<Frame>::default(),
             ExtractResourcePlugin::<DonutShader>::default(),
             ExtractResourcePlugin::<DonutName>::default(),
+            ExtractResourcePlugin::<DonutPlot>::default(),
         ));
         let render_app = app.sub_app_mut(RenderApp);
         render_app
             .insert_resource(Applied(u64::MAX))
             .init_resource::<LiveB>()
+            .init_resource::<NcaFlip>()
+            .init_resource::<NcaEpochSeen>()
             .add_systems(
                 Render,
                 init_pipeline.run_if(not(resource_exists::<DonutPipeline>)),
             )
+            .add_systems(Render, reset_nca.in_set(RenderSystems::Prepare))
             .add_systems(Render, upload_frame.in_set(RenderSystems::Prepare))
             .add_systems(Render, bind.in_set(RenderSystems::PrepareBindGroups))
             .add_systems(RenderGraph, dispatch.before(camera_driver))
-            .add_systems(Render, readback.in_set(RenderSystems::Cleanup));
+            .add_systems(Render, readback.in_set(RenderSystems::Cleanup))
+            .add_systems(Render, readback_nca.in_set(RenderSystems::Cleanup));
     }
 }
 
@@ -792,9 +994,14 @@ struct DonutPipeline {
     step: CachedComputePipelineId,
     evolve_layout: BindGroupLayoutDescriptor,
     evolve: CachedComputePipelineId,
+    nca_layout: BindGroupLayoutDescriptor,
+    nca: CachedComputePipelineId,
     state: Buffer,
     state_b: Buffer,
     nbr: Buffer,
+    nca_a: Buffer,
+    nca_b: Buffer,
+    nca_staging: Buffer,
     delta: Buffer,
     params: Buffer,
     staging: Buffer,
@@ -849,6 +1056,27 @@ fn init_pipeline(
         entry_point: Some(Cow::from("evolve")),
         ..default()
     });
+    // The NCA lane: the same layout the kernel module declares — source,
+    // destination, and the plot texture the shader paints (the donut's
+    // material).
+    let nca_layout = BindGroupLayoutDescriptor::new(
+        "donut_nca",
+        &BindGroupLayoutEntries::sequential(
+            ShaderStages::COMPUTE,
+            (
+                storage_buffer_read_only::<[f32; 4]>(false),
+                storage_buffer::<[f32; 4]>(false),
+                texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
+            ),
+        ),
+    );
+    let nca = pipeline_cache.queue_compute_pipeline(ComputePipelineDescriptor {
+        label: Some(Cow::from("donut_nca")),
+        layout: vec![nca_layout.clone()],
+        shader: shader.nca.clone(),
+        entry_point: Some(Cow::from("step")),
+        ..default()
+    });
     let state_words = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
     let words = (CELLS * core::mem::size_of::<f32>()) as u64;
     let buffer = |label: &'static str, size: u64, usage: BufferUsages| {
@@ -898,14 +1126,34 @@ fn init_pipeline(
         initial[cell * 16..cell * 16 + 4].copy_from_slice(&value.to_le_bytes());
     }
     queue.write_buffer(&state, 0, &initial);
+    let nca_a = buffer(
+        "donut.nca_a",
+        state_words,
+        BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+    );
+    let nca_b = buffer(
+        "donut.nca_b",
+        state_words,
+        BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+    );
+    let nca_staging = buffer(
+        "donut.nca_readback",
+        state_words,
+        BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+    );
     commands.insert_resource(DonutPipeline {
         layout,
         step,
         evolve_layout,
         evolve,
+        nca_layout,
+        nca,
         state,
         state_b,
         nbr,
+        nca_a,
+        nca_b,
+        nca_staging,
         delta: buffer(
             "donut.delta",
             words,
@@ -948,26 +1196,44 @@ fn upload_frame(
 #[derive(Resource)]
 struct Applied(u64);
 
+/// Which side the NCA's next dispatch reads from; the live buffer is the
+/// other one (the last dispatch's destination).
+#[derive(Resource, Default)]
+struct NcaFlip(bool);
+
+/// The NCA epoch the render world last re-seeded for.
+#[derive(Resource, Default)]
+struct NcaEpochSeen(u64);
+
 #[derive(Resource)]
 struct DonutBind {
     lap: BindGroup,
     evolve_ab: BindGroup,
     evolve_ba: BindGroup,
+    nca_ab: BindGroup,
+    nca_ba: BindGroup,
     step: CachedComputePipelineId,
     evolve: CachedComputePipelineId,
+    nca: CachedComputePipelineId,
 }
 
 fn bind(
     mut commands: Commands,
     pipeline: Option<Res<DonutPipeline>>,
+    plot: Option<Res<DonutPlot>>,
+    images: Res<RenderAssets<GpuImage>>,
     pipeline_cache: Res<PipelineCache>,
     device: Res<RenderDevice>,
 ) {
-    let Some(pipeline) = pipeline else {
+    let (Some(pipeline), Some(plot)) = (pipeline, plot) else {
+        return;
+    };
+    let Some(colour) = images.get(&plot.0) else {
         return;
     };
     let lap_layout = pipeline_cache.get_bind_group_layout(&pipeline.layout);
     let evolve_layout = pipeline_cache.get_bind_group_layout(&pipeline.evolve_layout);
+    let nca_layout = pipeline_cache.get_bind_group_layout(&pipeline.nca_layout);
     let lap = device.create_bind_group(
         None,
         &lap_layout,
@@ -995,12 +1261,33 @@ fn bind(
             pipeline.nbr.as_entire_binding(),
         )),
     );
+    let nca_ab = device.create_bind_group(
+        None,
+        &nca_layout,
+        &BindGroupEntries::sequential((
+            pipeline.nca_a.as_entire_binding(),
+            pipeline.nca_b.as_entire_binding(),
+            &colour.texture_view,
+        )),
+    );
+    let nca_ba = device.create_bind_group(
+        None,
+        &nca_layout,
+        &BindGroupEntries::sequential((
+            pipeline.nca_b.as_entire_binding(),
+            pipeline.nca_a.as_entire_binding(),
+            &colour.texture_view,
+        )),
+    );
     commands.insert_resource(DonutBind {
         lap,
         evolve_ab,
         evolve_ba,
+        nca_ab,
+        nca_ba,
         step: pipeline.step,
         evolve: pipeline.evolve,
+        nca: pipeline.nca,
     });
 }
 
@@ -1008,12 +1295,39 @@ fn bind(
 #[derive(Resource, Default)]
 struct LiveB(bool);
 
+/// The NCA seed: on each new epoch the render world writes the CPU's
+/// seed field into both ping-pong buffers exactly once.
+fn reset_nca(
+    frame: Option<Res<Frame>>,
+    pipeline: Option<Res<DonutPipeline>>,
+    mut seen: ResMut<NcaEpochSeen>,
+    mut flip: ResMut<NcaFlip>,
+    queue: Res<RenderQueue>,
+) {
+    let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
+        return;
+    };
+    if seen.0 == frame.nca_epoch {
+        return;
+    }
+    seen.0 = frame.nca_epoch;
+    let bytes: Vec<u8> = frame
+        .nca_seed
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    queue.write_buffer(&pipeline.nca_a, 0, &bytes);
+    queue.write_buffer(&pipeline.nca_b, 0, &bytes);
+    flip.0 = false;
+}
+
 fn dispatch(
     mut context: RenderContext,
     frame: Option<Res<Frame>>,
     bind: Option<Res<DonutBind>>,
     mut applied: ResMut<Applied>,
     mut live_b: ResMut<LiveB>,
+    mut nca_flip: ResMut<NcaFlip>,
     pipeline_cache: Res<PipelineCache>,
 ) {
     let (Some(frame), Some(bind)) = (frame, bind) else {
@@ -1027,20 +1341,30 @@ fn dispatch(
     // is actually ready to run.
     let (group, id, new_live) = match frame.evolve {
         0 => (&bind.lap, bind.step, false),
-        _ if live_b.0 => (&bind.evolve_ba, bind.evolve, false),
-        _ => (&bind.evolve_ab, bind.evolve, true),
+        1 if live_b.0 => (&bind.evolve_ba, bind.evolve, false),
+        1 => (&bind.evolve_ab, bind.evolve, true),
+        _ if nca_flip.0 => (&bind.nca_ba, bind.nca, false),
+        _ => (&bind.nca_ab, bind.nca, true),
     };
     let Some(pipeline) = pipeline_cache.get_compute_pipeline(id) else {
         return;
     };
     applied.0 = frame.generation;
     live_b.0 = new_live;
+    if frame.evolve >= 2 {
+        nca_flip.0 = !nca_flip.0;
+    }
     let mut pass = context
         .command_encoder()
         .begin_compute_pass(&ComputePassDescriptor::default());
     pass.set_bind_group(0, group, &[]);
     pass.set_pipeline(pipeline);
-    pass.dispatch_workgroups(1, 1, 1);
+    // The NCA module is workgroup_size(8, 8), so a 16x16 grid is 2x2.
+    let (side_x, side_y) = match frame.evolve {
+        2 => (2u32, 2u32),
+        _ => (1u32, 1u32),
+    };
+    pass.dispatch_workgroups(side_x, side_y, 1);
 }
 
 /// Read the state back and check it against the CPU's expected mask. On a
@@ -1055,6 +1379,11 @@ fn readback(
     let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
         return;
     };
+    if frame.evolve == 2 {
+        // The NCA texture mode: the machine's buffers are dormant, and
+        // the NCA lane has its own readback.
+        return;
+    }
     let live = if live_b.0 {
         &pipeline.state_b
     } else {
@@ -1143,6 +1472,76 @@ fn readback(
     });
 }
 
+/// The NCA's GPU readback, shared from the render world to the UI: the
+/// state the kernel actually holds, for the drift panel.
+#[derive(Clone)]
+struct NcaReadback {
+    version: u64,
+    step: u64,
+    cells: Vec<f32>,
+}
+
+static NCA_READBACK: OnceLock<Mutex<Option<NcaReadback>>> = OnceLock::new();
+static NCA_VERSION: AtomicU64 = AtomicU64::new(0);
+
+fn nca_slot() -> &'static Mutex<Option<NcaReadback>> {
+    NCA_READBACK.get_or_init(|| Mutex::new(None))
+}
+
+/// Read the live NCA buffer back (the nca-verify contract: the panel
+/// reports this state's drift against the CPU reference field).
+fn readback_nca(
+    frame: Option<Res<Frame>>,
+    pipeline: Option<Res<DonutPipeline>>,
+    flip: Option<Res<NcaFlip>>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+) {
+    let (Some(frame), Some(pipeline), Some(flip)) = (frame, pipeline, flip) else {
+        return;
+    };
+    if frame.evolve != 2 {
+        return;
+    }
+    let live = if flip.0 {
+        &pipeline.nca_b
+    } else {
+        &pipeline.nca_a
+    };
+    let bytes = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_buffer_to_buffer(live, 0, &pipeline.nca_staging, 0, bytes);
+    queue.submit(Some(encoder.finish()));
+
+    let slice = pipeline.nca_staging.slice(..);
+    let (tx, rx) = mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = tx.send(result);
+    });
+    if device.poll(wgpu::PollType::wait_indefinitely()).is_err() {
+        return;
+    }
+    if rx.recv().is_err() {
+        return;
+    }
+    let Ok(mapped) = slice.get_mapped_range() else {
+        return;
+    };
+    let cells: Vec<f32> = mapped
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+    drop(mapped);
+    pipeline.nca_staging.unmap();
+
+    let version = NCA_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
+    *nca_slot().lock().expect("nca lock") = Some(NcaReadback {
+        version,
+        step: frame.step as u64,
+        cells,
+    });
+}
+
 // ---------------------------------------------------------------------------
 // The UI: the dots are the readback; the panel is the verdict
 // ---------------------------------------------------------------------------
@@ -1178,6 +1577,76 @@ fn panel(
     host: Option<Res<HostResource>>,
     name: Res<DonutName>,
 ) {
+    let Some(host) = host else {
+        return;
+    };
+    // The NCA mode reads its own slot: the machine's buffers are dormant.
+    if host.0.mode == Mode::Nca {
+        let mut out = String::new();
+        let _ = writeln!(out, "{}", name.0);
+        let _ = writeln!(
+            out,
+            "nca · {} · on the 16x16 class grid · step {}",
+            host.0.nca_preset, host.0.step
+        );
+        let slot = nca_slot().lock().expect("nca lock");
+        if let Some(gpu) = slot.as_ref() {
+            let reference = match (gpu.step, host.0.step) {
+                (g, h) if g == h => Some(&host.0.field),
+                (g, h) if g + 1 == h => Some(&host.0.prev_field),
+                _ => None,
+            };
+            if let Some(reference) = reference {
+                let mut drift = 0f32;
+                let mut total = 0f32;
+                let mut count = 0usize;
+                for (a, b) in gpu.cells.iter().zip(reference.cells.iter()) {
+                    drift = drift.max((a - b).abs());
+                    total += (a - b).abs();
+                    count += 1;
+                }
+                let mut xs: Vec<f32> = Vec::new();
+                let mut ys: Vec<f32> = Vec::new();
+                for (i, a) in gpu.cells.iter().enumerate() {
+                    if i % 4 == 0 {
+                        xs.push(*a);
+                        ys.push(reference.cells[i]);
+                    }
+                }
+                let (mx, my) = (
+                    xs.iter().sum::<f32>() / xs.len() as f32,
+                    ys.iter().sum::<f32>() / ys.len() as f32,
+                );
+                let mut cov = 0f32;
+                let mut vx = 0f32;
+                let mut vy = 0f32;
+                for (x, y) in xs.iter().zip(ys.iter()) {
+                    cov += (x - mx) * (y - my);
+                    vx += (x - mx) * (x - mx);
+                    vy += (y - my) * (y - my);
+                }
+                let corr = if vx > 0.0 && vy > 0.0 {
+                    cov / (vx.sqrt() * vy.sqrt())
+                } else {
+                    f32::NAN
+                };
+                let _ = writeln!(
+                    out,
+                    "GPU vs CPU drift · max {drift:.4} · mean {:.4} · corr {corr:.3}",
+                    total / count.max(1) as f32
+                );
+            }
+            let _ = writeln!(
+                out,
+                "canvas = the kernel's own plot write · seed = class {}",
+                seed_class(&host.0)
+            );
+        }
+        if let Ok(mut text) = texts.single_mut() {
+            text.0 = out;
+        }
+        return;
+    }
     let guard = readback_slot().lock().expect("readback lock");
     let Some(readback) = guard.as_ref() else {
         return;
@@ -1193,12 +1662,6 @@ fn panel(
         format!("VERIFY mask {}/{} OK", readback.matches, CELLS)
     };
     let _ = writeln!(out, "{verdict}");
-    let Some(host) = host.as_ref() else {
-        if let Ok(mut text) = texts.single_mut() {
-            text.0 = out;
-        }
-        return;
-    };
     match host.0.mode {
         Mode::Lap => {
             let _ = writeln!(
@@ -1229,6 +1692,69 @@ fn panel(
             if let Some((step, class)) = host.0.last_hit {
                 let _ = writeln!(out, "last hit: step {step} = class {class}");
             }
+        }
+        Mode::Nca => {
+            let _ = writeln!(
+                out,
+                "nca · {} · on the 16x16 class grid · step {}",
+                host.0.nca_preset, readback.step
+            );
+            let slot = nca_slot().lock().expect("nca lock");
+            if let Some(gpu) = slot.as_ref() {
+                // Compare the GPU state against the CPU field of the same
+                // generation (the readback lags one frame).
+                let reference = match (gpu.step, readback.step) {
+                    (g, h) if g == h => Some(&host.0.field),
+                    (g, h) if g + 1 == h => Some(&host.0.prev_field),
+                    _ => None,
+                };
+                if let Some(reference) = reference {
+                    let mut drift = 0f32;
+                    let mut total = 0f32;
+                    let mut count = 0usize;
+                    for (a, b) in gpu.cells.iter().zip(reference.cells.iter()) {
+                        drift = drift.max((a - b).abs());
+                        total += (a - b).abs();
+                        count += 1;
+                    }
+                    // correlation on channel 0 (the scalar layer)
+                    let mut xs: Vec<f32> = Vec::new();
+                    let mut ys: Vec<f32> = Vec::new();
+                    for (i, a) in gpu.cells.iter().enumerate() {
+                        if i % 4 == 0 {
+                            xs.push(*a);
+                            ys.push(reference.cells[i]);
+                        }
+                    }
+                    let (mx, my) = (
+                        xs.iter().sum::<f32>() / xs.len() as f32,
+                        ys.iter().sum::<f32>() / ys.len() as f32,
+                    );
+                    let mut cov = 0f32;
+                    let mut vx = 0f32;
+                    let mut vy = 0f32;
+                    for (x, y) in xs.iter().zip(ys.iter()) {
+                        cov += (x - mx) * (y - my);
+                        vx += (x - mx) * (x - mx);
+                        vy += (y - my) * (y - my);
+                    }
+                    let corr = if vx > 0.0 && vy > 0.0 {
+                        cov / (vx.sqrt() * vy.sqrt())
+                    } else {
+                        f32::NAN
+                    };
+                    let _ = writeln!(
+                        out,
+                        "GPU vs CPU drift · max {drift:.4} · mean {:.4} · corr {corr:.3}",
+                        total / count.max(1) as f32
+                    );
+                }
+            }
+            let _ = writeln!(
+                out,
+                "canvas = the kernel's own plot write · seed = class {}",
+                seed_class(&host.0)
+            );
         }
     }
     let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
