@@ -65,6 +65,24 @@ egui was considered and declined: it adds an immediate-mode second
 worldview to a crate that already speaks bevy's retained UI, for no
 capability feathers lacks.
 
+## The verification lane
+
+No server, no background processes. The web build is packed into ONE
+self-contained HTML (the loader's module import and the wasm become
+data: URLs — data: imports and fetches work from `file://`, where the
+dist folder's relative fetches are CORS-blocked at origin 'null'). The
+packer lives in scratch (`pack_single.py`); the loop is:
+
+    trunk build --release -C Trunk-donut.toml --features bevy3d
+    python3 pack_single.py dist-donut /tmp/web/donut.html
+
+and the preview pane opens `/tmp/web/donut.html?mode=<mode>` directly.
+Query strings survive on file:// paths — the URL is still the CLI. The
+headless-CDP rig verifies the same file silently (boot text + lit
+pixels; readback-gated modes report via the console stream, since the
+readback loop starves CDP evaluates). Native windows open only on an
+explicit ask — they steal focus.
+
 ## The discipline carried through
 
 - data registers hold state; controls ride in their own register —
