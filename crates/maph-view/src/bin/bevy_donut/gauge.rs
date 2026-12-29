@@ -23,11 +23,12 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 
 use maph::pipeline::link::{
-    Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, flux_distance, matter_from_blanket,
-    matter_sweep, plaquette, solve_gauss,
+    Links, Matter, SIDE as GAUGE_SIDE, action, blanket_charges, flux_distance, matter_from_blanket,
+    matter_sweep, plaquette, relax_sweep, solve_gauss,
 };
 
 use crate::DonutName;
+use crate::machine::{HostResource, Mode, RUN_EVERY};
 
 /// The wedge's opening: toroidal angles [0, CUT) hold no medium — the
 /// marcher skips them and the two cut faces sit at 0 and CUT·2π.
@@ -510,50 +511,11 @@ pub fn spawn_gauge(
     buffers: &mut Assets<ShaderBuffer>,
     surface_mesh: Handle<Mesh>,
 ) {
-    let charges = blanket_charges();
-    let links: Links = solve_gauss(&charges);
-    let mut matter: Matter = matter_from_blanket();
-    for _ in 0..4 {
-        matter_sweep(&links, &mut matter);
-    }
-    let mut phase = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE);
-    let mut flux = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE);
-    for i in 0..GAUGE_SIDE * GAUGE_SIDE {
-        let (y, x) = (i / GAUGE_SIDE, i % GAUGE_SIDE);
-        phase.push(matter.at(x, y) as f32 / 65536.0);
-        flux.push(flux_distance(plaquette(&links, x, y)) as f32 / 32768.0);
-    }
-    let mut field = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE * 2 + 4200);
-    for i in 0..GAUGE_SIDE * GAUGE_SIDE {
-        field.push(phase[i]);
-        field.push(flux[i]);
-    }
-    // The altitude ladder: block circular means at six coarsenings —
-    // 32², 16², 8², 4², 2², 1¹ — each stored as (cos, sin, coherence)
-    // triples. These are the nested torii: a torus of altitude k is the
-    // level set of distance-to-the-core at depth k, and it carries the
-    // field renormalized at that scale. Depth into the bulk = moving up
-    // the ladder, the RG flow as a radial coordinate.
-    let mut ladder_start = Vec::new();
-    let mut coherence_note = String::new();
-    for exponent in 0..6u32 {
-        let block = 8usize << exponent;
-        let means = block_circular_means(&phase, GAUGE_SIDE, block);
-        let n = means.len() / 3;
-        let mean_coh: f32 = (0..n).map(|i| means[i * 3 + 2]).sum::<f32>() / n as f32;
-        let _ = write!(
-            coherence_note,
-            " alt{}({block}²):{mean_coh:.3}",
-            ladder_start.len() / 3
-        );
-        ladder_start.push(field.len());
-        field.extend(means);
-    }
-    eprintln!(
-        "[gauge ladder] offsets {:?} coherence{coherence_note}",
-        ladder_start
-    );
-    let field_buffer = buffers.add(ShaderBuffer::from(field.clone()));
+    let mut state = GaugeState::new();
+    let field = field_ram(&state.links, &state.matter);
+    let field_buffer = buffers.add(ShaderBuffer::from(field));
+    state.field_buffer = field_buffer.clone();
+    commands.insert_resource(state);
     let gauge_handle = gauge_materials.add(GaugeSurfaceMaterial {
         field: field_buffer.clone(),
         params: GaugeParams {
@@ -589,4 +551,108 @@ pub fn spawn_gauge(
         GaugeSlice,
         Visibility::Hidden,
     ));
+}
+
+// ---------------------------------------------------------------------------
+// The descent: the field is not a painting, it is the system
+// ---------------------------------------------------------------------------
+
+/// The gauge field as a living state: the exact links Gauss's law solved,
+/// the charged matter riding them, the action ledger, and the handle of the
+/// field RAM so each generation can re-upload the same-sized buffer.
+#[derive(Resource)]
+pub struct GaugeState {
+    pub links: Links,
+    pub matter: Matter,
+    pub generation: u64,
+    /// The lattice action at the last generation (lower = further downhill).
+    pub action: i64,
+    /// The action at generation 0; the ledger's delta is measured from here.
+    pub action0: i64,
+    pub descending: bool,
+    pub field_buffer: Handle<ShaderBuffer>,
+}
+
+impl GaugeState {
+    /// Gauss's law solved once, the matter relaxed beside it, the ledger opened.
+    pub fn new() -> Self {
+        let charges = blanket_charges();
+        let links: Links = solve_gauss(&charges);
+        let mut matter: Matter = matter_from_blanket();
+        for _ in 0..4 {
+            matter_sweep(&links, &mut matter);
+        }
+        let action0 = action(&links);
+        Self {
+            links,
+            matter,
+            generation: 0,
+            action: action0,
+            action0,
+            descending: true,
+            field_buffer: Handle::default(),
+        }
+    }
+}
+
+/// The whole field RAM for a state: the fine phase/flux pairs plus the
+/// six-rung altitude ladder. Always the same length, so re-uploads never
+/// resize the GPU buffer under a live bind group.
+pub fn field_ram(links: &Links, matter: &Matter) -> Vec<f32> {
+    let mut field = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE * 2 + 4200);
+    for i in 0..GAUGE_SIDE * GAUGE_SIDE {
+        let (y, x) = (i / GAUGE_SIDE, i % GAUGE_SIDE);
+        field.push(matter.at(x, y) as f32 / 65536.0);
+        field.push(flux_distance(plaquette(links, x, y)) as f32 / 32768.0);
+    }
+    let phase: Vec<f32> = (0..GAUGE_SIDE * GAUGE_SIDE)
+        .map(|i| matter.at(i % GAUGE_SIDE, i / GAUGE_SIDE) as f32 / 65536.0)
+        .collect();
+    for block in [32usize, 16, 8, 4, 2, 1] {
+        field.extend(block_circular_means(&phase, GAUGE_SIDE, block));
+    }
+    field
+}
+
+/// One generation per RUN_EVERY frames: a relax sweep (the lattice's own
+/// gradient descent — the action is the Lyapunov function), a matter sweep
+/// beside it, the field RAM rebuilt and re-uploaded same-sized. The ledger
+/// records the action; the greedy is not a proven descent, so a rise is a
+/// measured fact the panel will show, not an error to hide.
+pub fn gauge_descend(
+    host: Option<Res<HostResource>>,
+    mut state: ResMut<GaugeState>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
+    mut tick: Local<u32>,
+) {
+    let Some(host) = host else { return };
+    if !state.descending || !host.0.running {
+        return;
+    }
+    if host.0.mode != Mode::Gauge && host.0.mode != Mode::Slice {
+        return;
+    }
+    *tick += 1;
+    if *tick < RUN_EVERY {
+        return;
+    }
+    *tick = 0;
+    let GaugeState { links, matter, .. } = &mut *state;
+    relax_sweep(links);
+    matter_sweep(links, matter);
+    state.generation += 1;
+    state.action = action(&state.links);
+    if state.generation % 256 == 0 {
+        eprintln!(
+            "[gauge descend] gen {} action {} (d{})",
+            state.generation,
+            state.action,
+            state.action - state.action0
+        );
+    }
+    let field = field_ram(&state.links, &state.matter);
+    if let Some(mut buffer) = buffers.get_mut(&state.field_buffer) {
+        buffer.clear();
+        buffer.extend_from_slice(&field);
+    }
 }

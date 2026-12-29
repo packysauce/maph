@@ -39,7 +39,8 @@ use bevy::shader::{Shader, ShaderRef};
 use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
 use maph::pipeline::nca::{MultiField, MultiNca};
 
-const RUN_EVERY: u32 = 14;
+/// The dispatch cadence: one machine step every RUN_EVERY frames.
+pub const RUN_EVERY: u32 = 14;
 
 /// The WGSL step: out[i] = (xor(bit, delta), delta, class/34, moved). The
 /// XOR of two 0/1 values is |a - b| — exact in f32, no branch, no drift.

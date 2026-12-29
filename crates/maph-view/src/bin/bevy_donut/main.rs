@@ -92,8 +92,8 @@ use maph::pipeline::nca::{MultiField, MultiNca};
 
 mod gauge;
 use gauge::{
-    GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeSurface,
-    GaugeSurfaceMaterial, gauge_drift, spawn_gauge,
+    GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
+    GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
 };
 mod machine;
 use machine::*;
@@ -276,6 +276,7 @@ fn main() {
             paint_surface,
             surface_visibility,
             gauge_drift,
+            gauge_descend,
         ),
     );
 
@@ -699,8 +700,15 @@ fn wireframe_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
     meshes.add(mesh)
 }
 
-fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
+fn keys(
+    mut host: ResMut<HostResource>,
+    mut state: ResMut<GaugeState>,
+    keys: Res<ButtonInput<KeyCode>>,
+) {
     let host = &mut host.0;
+    if keys.just_pressed(KeyCode::KeyD) {
+        state.descending = !state.descending;
+    }
     if keys.just_pressed(KeyCode::Space) {
         host.running = !host.running;
     }
@@ -769,19 +777,36 @@ fn write_resting_panel(
 fn panel(
     mut texts: Query<&mut Text, With<DonutPanelText>>,
     host: Option<Res<HostResource>>,
+    state: Option<Res<GaugeState>>,
     name: Res<DonutName>,
 ) {
     let Some(host) = host else {
         return;
     };
-    // The gauge mode: the resting field's own line.
+    let ledger = state.as_ref().map(|s| {
+        (
+            s.generation,
+            s.action,
+            s.action - s.action0,
+            s.descending,
+        )
+    });
+    // The gauge mode: the descent's own line — the action is the receipt.
     if host.0.mode == Mode::Gauge {
+        let tail = match ledger {
+            Some((era, a, d, on)) => format!(
+                "gen {era} · action {a} (Δ{d}) · {}",
+                if on { "descending · D pauses" } else { "paused · D resumes" }
+            ),
+            None => "the field rests".to_string(),
+        };
         write_resting_panel(
             &mut texts,
             &name,
             &[
                 "gauge · u(1) on the blanket lattice · matter phase as hue · flux as the twist",
-                "solved in a definite gauge · gauss exact · the field rests",
+                "solved in a definite gauge · gauss exact",
+                &tail,
             ],
         );
         return;
@@ -789,12 +814,20 @@ fn panel(
     // The slice mode: the bulk's own line. The readback sleeps here
     // (no compute runs), so the panel cannot wait for it.
     if host.0.mode == Mode::Slice {
+        let tail = match ledger {
+            Some((era, a, d, on)) => format!(
+                "gen {era} · action {a} (Δ{d}) · {}",
+                if on { "descending · D pauses" } else { "paused · D resumes" }
+            ),
+            None => "the march rests".to_string(),
+        };
         write_resting_panel(
             &mut texts,
             &name,
             &[
                 "slice · the bulk · depth is the renormalization ladder",
-                "six nested torii · opacity is the coherence · the march rests",
+                "six nested torii · opacity is the coherence",
+                &tail,
             ],
         );
         return;
