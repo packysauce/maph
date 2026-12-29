@@ -341,6 +341,16 @@ pub const BLANKET_KAPPA: [bool; 16] = [
 /// the starting word, which pins `b` (the Walsh words are distinct).
 /// Every neighborhood carries its own address.
 pub fn blanket() -> Blanket {
+    weave_blanket_with(|b, h| ((b >> (3 - h % 4)) & 1 == 1) ^ BLANKET_KAPPA[h])
+}
+
+/// Weave the blanket with an arbitrary starting-colour rule. The
+/// dyadic tile ladder lives here: any rule of the form "one bit of the
+/// block index per strip-row-quadrant" weaves a perfect map — there
+/// are 4! = 24 such assignments and all of them work, because the
+/// starting word is a cyclic rotation of the block index regardless
+/// of which bit sits in which quadrant.
+pub fn weave_blanket_with(colours: impl Fn(usize, usize) -> bool) -> Blanket {
     let mut sig = [0usize; 256];
     let mut run = 0usize;
     for c in 0..256 {
@@ -350,7 +360,7 @@ pub fn blanket() -> Blanket {
     let mut map = Blanket::zero();
     for b in 0..16 {
         for h in 0..16 {
-            let start = ((b >> (3 - h % 4)) & 1 == 1) ^ BLANKET_KAPPA[h];
+            let start = colours(b, h);
             let mut acc = false;
             for c in 0..256 {
                 let d = (BLANKET_D >> (15 - (h + sig[c]) % 16)) & 1 == 1;
@@ -735,6 +745,57 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_dyadic_tile_ladder_doubles_the_census() {
+        // the Windows-95 tiling, rung by rung: pure wallpaper scores
+        // exactly the strip's change-map count, and each scale level —
+        // one flip-class, one bit of the block index — doubles it.
+        let zero = |_b: usize, _h: usize| false;
+        let rung = |levels: &[(usize, usize)]| {
+            weave_blanket_with(|b, h| {
+                levels
+                    .iter()
+                    .any(|&(lvl, q)| h % 4 == q && (b >> lvl) & 1 == 1)
+            })
+        };
+        let empty: [(usize, usize); 0] = [];
+        assert_eq!(weave_blanket_with(zero).census::<4, 4>().0, 4_096);
+        assert_eq!(rung(&[(3, 0)]).census::<4, 4>().0, 8_192);
+        assert_eq!(rung(&[(3, 0), (2, 1)]).census::<4, 4>().0, 16_384);
+        assert_eq!(rung(&[(3, 0), (2, 1), (1, 2)]).census::<4, 4>().0, 32_768);
+        assert_eq!(blanket().census::<4, 4>().0, 65_536);
+        let _ = empty;
+    }
+
+    #[test]
+    fn every_bit_quadrant_assignment_weaves_a_perfect_map() {
+        // the video searched for starting colours; the space it searched
+        // is 24 points and every one of them is a solution — the word at
+        // (b, h) is a cyclic rotation of b whichever bit sits where.
+        let mut checked = 0;
+        for a in 0..4usize {
+            for b in 0..4usize {
+                if b == a {
+                    continue;
+                }
+                for c in 0..4usize {
+                    if c == a || c == b {
+                        continue;
+                    }
+                    let d = [0usize, 1, 2, 3]
+                        .iter()
+                        .position(|&x| x != a && x != b && x != c)
+                        .unwrap();
+                    let perm = [a, b, c, d];
+                    let map = weave_blanket_with(|block, h| (block >> perm[h % 4]) & 1 == 1);
+                    assert_eq!(map.census::<4, 4>(), (65_536, 65_536));
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 24);
     }
 
     #[test]
