@@ -5,7 +5,6 @@ members = [
     "crates/maph",
     "crates/maph-args",
     "crates/maph-macros",
-    "crates/maph-view",
     "crates/maph-mcp",
     "crates/maph-tactic",
     "crates/maph-view",
@@ -36,4 +35,14 @@ overflow-checks = false
 opt-level = 3
 lto = "thin"
 codegen-units = 1
+panic = "abort"
+# The web lane's wasm is bandwidth-bound, so size beats speed: the rendering
+# crate's trunk builds select this profile (`trunk build --cargo-profile web`),
+# leaving profile.release tuned for the DD's native hot loops.
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
 panic = "abort"
