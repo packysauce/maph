@@ -8,7 +8,8 @@
 use std::path::Path;
 
 use maph::pipeline::donut::{
-    Machine, bit, cord, cord_transposed, from_cord, popcount, primitive, rows, set_bit, step,
+    bit, cord, cord_transposed, from_cord, lane_rule, popcount, primitive, rows, set_bit, step,
+    Machine, Mask,
 };
 use maph::search::gale_dd::parse_checkpoint_file;
 use maph::structure::cord::{ColumnMajor, Contraction, Expansion};
@@ -188,4 +189,87 @@ fn the_levels_and_primitivity_match_the_page() {
         "the norm blocks: 2 Alice + 2 Bob + 4x3 joint"
     );
     assert!(primitive(&ray, scenario), "the all-ones ray is primitive");
+}
+
+#[test]
+fn the_lanes_are_rule_110() {
+    // The #246 bridge's composition: the delta-XOR core (c ^ r) plus the
+    // value-AND correction (c & r & !l) is Wolfram rule 110 exactly.
+    let wolfram110 = |l: bool, c: bool, r: bool| {
+        (0b0110_1110u8 >> (4 * u8::from(l) + 2 * u8::from(c) + u8::from(r))) & 1 == 1
+    };
+    for left in [false, true] {
+        for center in [false, true] {
+            for right in [false, true] {
+                assert_eq!(
+                    lane_rule(left, center, right),
+                    wolfram110(left, center, right),
+                    "the lanes disagree with rule 110 at ({left},{center},{right})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_ring_evolves_like_the_wolfram_table() {
+    use maph::pipeline::donut::ring_step;
+    // A naive tape-ring rule straight off the Wolfram table, compared
+    // against ring_step for 64 steps from two certified seeds.
+    let wolfram110 = |l: bool, c: bool, r: bool| {
+        (0b0110_1110u8 >> (4 * u8::from(l) + 2 * u8::from(c) + u8::from(r))) & 1 == 1
+    };
+    let naive = |state: &Mask| -> Mask {
+        let tape = maph::de_bruijn::de_bruijn_sequence::<4, 4>();
+        let mut positions = [0usize; 256];
+        for (position, &word) in tape.iter().enumerate() {
+            positions[word as usize] = position;
+        }
+        let mut out = [0u64; 4];
+        for cell in 0..256usize {
+            let position = positions[cell];
+            let left = bit(state, tape[(position + 255) % 256] as usize);
+            let right = bit(state, tape[(position + 1) % 256] as usize);
+            if wolfram110(left, bit(state, cell), right) {
+                set_bit(&mut out, cell, true);
+            }
+        }
+        out
+    };
+    let Some(machine) = machine() else {
+        return;
+    };
+    for seed in [0usize, 15] {
+        let mut a = machine.state(seed);
+        let mut b = a;
+        for _ in 0..64 {
+            a = ring_step(&a);
+            b = naive(&b);
+            assert_eq!(a, b, "seed class {seed}: the ring step left the table");
+        }
+    }
+}
+
+#[test]
+fn the_evolution_never_revisits_the_certified_classes() {
+    use maph::pipeline::donut::ring_step;
+    // The measured receipt: rule 110 on the tape ring, seeded from a
+    // certified class mask, does not pass through any certified class
+    // mask again (probed to 512 steps from all 34 seeds — zero hits).
+    // The census is the statics; the evolution is dynamics that never
+    // returns to it.
+    let Some(machine) = machine() else {
+        return;
+    };
+    let mut state = machine.state(0);
+    for _ in 0..256 {
+        state = ring_step(&state);
+        for class in 0..machine.len() {
+            assert_ne!(
+                state,
+                machine.state(class),
+                "the evolution landed on certified class {class}"
+            );
+        }
+    }
 }

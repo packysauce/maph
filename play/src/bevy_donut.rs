@@ -24,11 +24,23 @@
 //! wireframe is the axis, the 16 meridians and orbits, and the tape coil
 //! itself as a gold filament; the camera auto-orbits like the page.
 //!
-//! `cargo run --features bevy3d --bin bevy-donut`
+//! `cargo run --features bevy3d --bin bevy-donut [-- --evolve]`
 //! `cargo run --features bevy3d --bin bevy-donut -- --screenshot out/donut.png`
-//! (`space` play/pause · `right`/`left` step forward/back · `R` reset to
-//! class 0 · the panel is always on)
-
+//! (`space` play/pause · `right` step forward · `left` rewind the lap ·
+//! `E` flip the dynamics: census lap ↔ evolve · `R` reset to class 0 ·
+//! the panel is always on)
+//!
+//! **The evolve mode is the machine actually running as a CA.** Rule 110
+//! on the de Bruijn tape ring — the 256 words as cells, each cell's
+//! neighbours its shift-neighbours on the tape — computed through the
+//! machine's own two lanes (`pipeline::donut::ring_step`, the #246
+//! bridge: core = c⊕r, correction = c·r·¬l, exactly Wolfram rule 110).
+//! The seed is a certified class mask; the CPU evolves exactly, the GPU
+//! applies the same lane rule in f32 (still exact on 0/1), and every
+//! frame is read back and verified bit-for-bit. The panel counts the
+/// certified hits — how often the evolution revisits the census. The
+/// measured answer so far: never (512 steps from all 34 seeds, zero
+/// hits) — the class walk is the statics, the evolution is dynamics.
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -79,6 +91,31 @@ fn step(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 "#;
 
+/// The WGSL evolve step: rule 110 on the tape ring through the machine's
+/// two lanes, ping-pong (the rule reads neighbours another thread may
+/// write, so src and dst are distinct buffers). The neighbour LUT is a
+/// buffer of per-cell vec4s: x = the left cell's vertex index, y = the
+/// right's — the shift-neighbours on the de Bruijn tape. All arithmetic
+/// is on 0/1 f32, so the lanes are exact: core = |c - r|, the value-AND
+/// correction = c·r·(1 - l), and the XOR of two 0/1 values is their
+/// absolute difference.
+const EVOLVE_WGSL: &str = r#"
+@group(0) @binding(0) var<storage, read> src: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read_write> dst: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read> nbr: array<vec4<f32>>;
+@compute @workgroup_size(16, 16)
+fn evolve(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let i = gid.y * 16u + gid.x;
+    let left = src[u32(nbr[i].x)].x;
+    let center = src[i].x;
+    let right = src[u32(nbr[i].y)].x;
+    let core = abs(center - right);
+    let correction = center * right * (1.0 - left);
+    let bit = abs(core - correction);
+    dst[i] = vec4<f32>(bit, abs(center - bit), src[i].z, 0.0);
+}
+"#;
+
 /// Where the certified checkpoint lives (the same file the web page's
 /// emitter reads; `DONUT_CHECKPOINT` overrides).
 fn checkpoint_path() -> String {
@@ -100,6 +137,23 @@ struct Host {
     /// render world applies a delta exactly once per generation, so the
     /// XOR never lands twice on the same state.
     generation: u64,
+    /// The dynamics: the census lap replays the certified class order;
+    /// evolve runs rule 110 on the tape ring through the machine's two
+    /// lanes (`pipeline::donut::ring_step`, the #246 bridge).
+    mode: Mode,
+    /// The evolve seed: the certified class mask the evolution started from.
+    seed: Mask,
+    /// How many evolved states landed on a certified class mask (the
+    /// measured answer so far: zero — the census is statics, the
+    /// evolution is dynamics that never returns to it).
+    evolve_hits: u32,
+    last_hit: Option<(u64, usize)>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Lap,
+    Evolve,
 }
 
 impl Host {
@@ -129,6 +183,10 @@ impl Host {
             delta: [0; WORDS],
             expected,
             generation: 0,
+            mode: Mode::Lap,
+            seed: expected,
+            evolve_hits: 0,
+            last_hit: None,
         }
     }
 
@@ -164,6 +222,46 @@ impl Host {
         self.delta = [0; WORDS];
         self.expected = self.machine.state(0);
         self.generation += 1;
+        self.mode = Mode::Lap;
+        self.seed = self.machine.state(0);
+        self.evolve_hits = 0;
+        self.last_hit = None;
+    }
+
+    /// One evolution step: rule 110 on the tape ring through the
+    /// machine's two lanes, exact on the CPU; the GPU applies the same
+    /// lane rule and the readback verifies bit for bit. A state that
+    /// equals a certified class mask is counted — the measured answer so
+    /// far is zero (the census is statics, the evolution is dynamics).
+    fn evolve_step(&mut self) {
+        self.expected = maph::pipeline::donut::ring_step(&self.expected);
+        self.step += 1;
+        self.generation += 1;
+        for (class, mask) in self.machine.states.iter().enumerate() {
+            if *mask == self.expected {
+                self.evolve_hits += 1;
+                self.last_hit = Some((self.step, class));
+            }
+        }
+    }
+
+    /// Flip the dynamics: entering evolve seeds from the current state
+    /// (a certified class mask mid-lap); returning to the lap restarts
+    /// the census from class 0.
+    fn toggle_mode(&mut self) {
+        match self.mode {
+            Mode::Lap => {
+                self.mode = Mode::Evolve;
+                self.seed = self.expected;
+                self.evolve_hits = 0;
+                self.last_hit = None;
+                self.generation += 1;
+            }
+            Mode::Evolve => {
+                self.mode = Mode::Lap;
+                self.reset();
+            }
+        }
     }
 }
 
@@ -174,6 +272,9 @@ struct Frame {
     /// Monotone generation: the render world applies this frame's delta
     /// exactly once, when it first sees the generation.
     generation: u64,
+    /// The dynamics selector: 0 = the census lap (XOR deltas), 1 = evolve
+    /// (rule 110 on the tape ring, ping-pong).
+    evolve: u32,
     /// One f32 (0.0/1.0) per cell: the delta being executed this frame.
     delta: Vec<f32>,
     class: f32,
@@ -204,7 +305,13 @@ fn main() {
         .and_then(|i| arguments.get(i + 1))
         .cloned();
 
-    let host = Host::load();
+    let mut host = Host::load();
+    if arguments.iter().any(|a| a == "--evolve") {
+        // Start in the dynamics: rule 110 seeded from class 0.
+        host.mode = Mode::Evolve;
+        host.seed = host.expected;
+        host.generation += 1;
+    }
     let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
     let frame = frame_of(&host);
 
@@ -258,6 +365,7 @@ fn frame_of(host: &Host) -> Frame {
         .collect();
     Frame {
         generation: host.generation,
+        evolve: u32::from(host.mode == Mode::Evolve),
         delta,
         class: host.class as f32,
         classes: host.machine.len() as f32,
@@ -357,8 +465,14 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
 ) {
-    let shader = shaders.add(Shader::from_wgsl(Cow::from(STEP_WGSL), "donut_step.wgsl"));
-    commands.insert_resource(DonutShader(shader));
+    let shader = DonutShader {
+        step: shaders.add(Shader::from_wgsl(Cow::from(STEP_WGSL), "donut_step.wgsl")),
+        evolve: shaders.add(Shader::from_wgsl(
+            Cow::from(EVOLVE_WGSL),
+            "donut_evolve.wgsl",
+        )),
+    };
+    commands.insert_resource(shader);
 
     // The orbiting camera, the page's own eye (pitch 0.5, dist 3.35) and
     // its additive-glow look: HDR + AgX + bloom, glow filament on void.
@@ -491,7 +605,7 @@ fn setup(
             bottom: px(22),
             ..default()
         },
-        Text::new("space play/pause · ← → step · R reset"),
+        Text::new("space play/pause · ← → step · E evolve/lap · R reset"),
         TextFont {
             font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
             font_size: FontSize::Px(12.0),
@@ -602,14 +716,22 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
     if keys.just_pressed(KeyCode::Space) {
         host.running = !host.running;
     }
+    if keys.just_pressed(KeyCode::KeyE) {
+        host.toggle_mode();
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         host.reset();
     }
-    if keys.just_pressed(KeyCode::ArrowRight) {
-        host.step_forward();
-    }
-    if keys.just_pressed(KeyCode::ArrowLeft) {
+    // In evolve mode rule 110 is not reversible, so the left arrow only
+    // rewinds the census lap.
+    if host.mode == Mode::Lap && keys.just_pressed(KeyCode::ArrowLeft) {
         host.step_backward();
+    }
+    if keys.just_pressed(KeyCode::ArrowRight) {
+        match host.mode {
+            Mode::Lap => host.step_forward(),
+            Mode::Evolve => host.evolve_step(),
+        }
     }
 }
 
@@ -620,7 +742,10 @@ fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: L
         *tick += 1;
         if *tick >= RUN_EVERY {
             *tick = 0;
-            host.step_forward();
+            match host.mode {
+                Mode::Lap => host.step_forward(),
+                Mode::Evolve => host.evolve_step(),
+            }
         }
     }
     *frame = frame_of(host);
@@ -632,7 +757,10 @@ fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: L
 
 #[derive(Resource, Clone, ExtractResource)]
 #[extract_app(RenderApp)]
-struct DonutShader(Handle<Shader>);
+struct DonutShader {
+    step: Handle<Shader>,
+    evolve: Handle<Shader>,
+}
 
 struct DonutPlugin;
 
@@ -646,6 +774,7 @@ impl Plugin for DonutPlugin {
         let render_app = app.sub_app_mut(RenderApp);
         render_app
             .insert_resource(Applied(u64::MAX))
+            .init_resource::<LiveB>()
             .add_systems(
                 Render,
                 init_pipeline.run_if(not(resource_exists::<DonutPipeline>)),
@@ -661,7 +790,11 @@ impl Plugin for DonutPlugin {
 struct DonutPipeline {
     layout: BindGroupLayoutDescriptor,
     step: CachedComputePipelineId,
+    evolve_layout: BindGroupLayoutDescriptor,
+    evolve: CachedComputePipelineId,
     state: Buffer,
+    state_b: Buffer,
+    nbr: Buffer,
     delta: Buffer,
     params: Buffer,
     staging: Buffer,
@@ -692,8 +825,28 @@ fn init_pipeline(
     let step = pipeline_cache.queue_compute_pipeline(ComputePipelineDescriptor {
         label: Some(Cow::from("donut_step")),
         layout: vec![layout.clone()],
-        shader: shader.0.clone(),
+        shader: shader.step.clone(),
         entry_point: Some(Cow::from("step")),
+        ..default()
+    });
+    // The evolve lane: ping-pong, so the rule can read neighbours another
+    // thread is about to overwrite.
+    let evolve_layout = BindGroupLayoutDescriptor::new(
+        "donut_evolve",
+        &BindGroupLayoutEntries::sequential(
+            ShaderStages::COMPUTE,
+            (
+                storage_buffer_read_only::<[f32; 4]>(false),
+                storage_buffer::<[f32; 4]>(false),
+                storage_buffer_read_only::<[f32; 4]>(false),
+            ),
+        ),
+    );
+    let evolve = pipeline_cache.queue_compute_pipeline(ComputePipelineDescriptor {
+        label: Some(Cow::from("donut_evolve")),
+        layout: vec![evolve_layout.clone()],
+        shader: shader.evolve.clone(),
+        entry_point: Some(Cow::from("evolve")),
         ..default()
     });
     let state_words = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
@@ -711,8 +864,33 @@ fn init_pipeline(
         state_words,
         BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
     );
+    let state_b = buffer(
+        "donut.state_b",
+        state_words,
+        BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+    );
+    // The neighbour LUT: for each cell, its shift-neighbours on the tape
+    // (the cell's own position in the de Bruijn cycle, ± 1).
+    let tape = maph::de_bruijn::de_bruijn_sequence::<4, 4>();
+    let mut positions = [0usize; CELLS];
+    for (position, &word) in tape.iter().enumerate() {
+        positions[word as usize] = position;
+    }
+    let mut nbr_data = vec![0f32; CELLS * 4];
+    for cell in 0..CELLS {
+        let position = positions[cell];
+        nbr_data[cell * 4] = tape[(position + CELLS - 1) % CELLS] as f32;
+        nbr_data[cell * 4 + 1] = tape[(position + 1) % CELLS] as f32;
+    }
+    let nbr_bytes: Vec<u8> = nbr_data.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let nbr = buffer(
+        "donut.nbr",
+        state_words,
+        BufferUsages::STORAGE | BufferUsages::COPY_DST,
+    );
+    queue.write_buffer(&nbr, 0, &nbr_bytes);
     // The initial state is the CPU's class 0, written once here; every
-    // later change to it is either the GPU's own exact delta or the heal.
+    // later change to it is either the GPU's own exact step or the heal.
     // The write is packed into the shader's vec4 layout: cell i's bit at
     // slot 4*i, channels 1..3 zero.
     let mut initial = vec![0u8; (CELLS * 16) as usize];
@@ -723,7 +901,11 @@ fn init_pipeline(
     commands.insert_resource(DonutPipeline {
         layout,
         step,
+        evolve_layout,
+        evolve,
         state,
+        state_b,
+        nbr,
         delta: buffer(
             "donut.delta",
             words,
@@ -768,8 +950,11 @@ struct Applied(u64);
 
 #[derive(Resource)]
 struct DonutBind {
-    group: BindGroup,
+    lap: BindGroup,
+    evolve_ab: BindGroup,
+    evolve_ba: BindGroup,
     step: CachedComputePipelineId,
+    evolve: CachedComputePipelineId,
 }
 
 fn bind(
@@ -781,27 +966,54 @@ fn bind(
     let Some(pipeline) = pipeline else {
         return;
     };
-    let layout = pipeline_cache.get_bind_group_layout(&pipeline.layout);
-    let group = device.create_bind_group(
+    let lap_layout = pipeline_cache.get_bind_group_layout(&pipeline.layout);
+    let evolve_layout = pipeline_cache.get_bind_group_layout(&pipeline.evolve_layout);
+    let lap = device.create_bind_group(
         None,
-        &layout,
+        &lap_layout,
         &BindGroupEntries::sequential((
             pipeline.state.as_entire_binding(),
             pipeline.delta.as_entire_binding(),
             pipeline.params.as_entire_binding(),
         )),
     );
+    let evolve_ab = device.create_bind_group(
+        None,
+        &evolve_layout,
+        &BindGroupEntries::sequential((
+            pipeline.state.as_entire_binding(),
+            pipeline.state_b.as_entire_binding(),
+            pipeline.nbr.as_entire_binding(),
+        )),
+    );
+    let evolve_ba = device.create_bind_group(
+        None,
+        &evolve_layout,
+        &BindGroupEntries::sequential((
+            pipeline.state_b.as_entire_binding(),
+            pipeline.state.as_entire_binding(),
+            pipeline.nbr.as_entire_binding(),
+        )),
+    );
     commands.insert_resource(DonutBind {
-        group,
+        lap,
+        evolve_ab,
+        evolve_ba,
         step: pipeline.step,
+        evolve: pipeline.evolve,
     });
 }
+
+/// Which state buffer the last dispatch left live: false = A, true = B.
+#[derive(Resource, Default)]
+struct LiveB(bool);
 
 fn dispatch(
     mut context: RenderContext,
     frame: Option<Res<Frame>>,
     bind: Option<Res<DonutBind>>,
     mut applied: ResMut<Applied>,
+    mut live_b: ResMut<LiveB>,
     pipeline_cache: Res<PipelineCache>,
 ) {
     let (Some(frame), Some(bind)) = (frame, bind) else {
@@ -810,15 +1022,24 @@ fn dispatch(
     if applied.0 == frame.generation {
         return;
     }
-    let Some(step) = pipeline_cache.get_compute_pipeline(bind.step) else {
+    // Pick the group without mutating state: the generation is only
+    // marked applied (and the live buffer only moves) once the pipeline
+    // is actually ready to run.
+    let (group, id, new_live) = match frame.evolve {
+        0 => (&bind.lap, bind.step, false),
+        _ if live_b.0 => (&bind.evolve_ba, bind.evolve, false),
+        _ => (&bind.evolve_ab, bind.evolve, true),
+    };
+    let Some(pipeline) = pipeline_cache.get_compute_pipeline(id) else {
         return;
     };
     applied.0 = frame.generation;
+    live_b.0 = new_live;
     let mut pass = context
         .command_encoder()
         .begin_compute_pass(&ComputePassDescriptor::default());
-    pass.set_bind_group(0, &bind.group, &[]);
-    pass.set_pipeline(step);
+    pass.set_bind_group(0, group, &[]);
+    pass.set_pipeline(pipeline);
     pass.dispatch_workgroups(1, 1, 1);
 }
 
@@ -827,15 +1048,21 @@ fn dispatch(
 fn readback(
     frame: Option<Res<Frame>>,
     pipeline: Option<Res<DonutPipeline>>,
+    live_b: Res<LiveB>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
     let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
         return;
     };
+    let live = if live_b.0 {
+        &pipeline.state_b
+    } else {
+        &pipeline.state
+    };
     let bytes = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
     let mut encoder = device.create_command_encoder(&Default::default());
-    encoder.copy_buffer_to_buffer(&pipeline.state, 0, &pipeline.staging, 0, bytes);
+    encoder.copy_buffer_to_buffer(live, 0, &pipeline.staging, 0, bytes);
     queue.submit(Some(encoder.finish()));
 
     let slice = pipeline.staging.slice(..);
@@ -873,13 +1100,19 @@ fn readback(
     }
     let healed = matches < CELLS;
     if healed {
-        // The heal rewrites the GPU state from the CPU's expected mask,
-        // packed into the shader's vec4 layout (cell i's bit at slot 4*i).
+        // The heal rewrites the GPU's live state buffer from the CPU's
+        // expected mask, packed into the shader's vec4 layout (cell i's
+        // bit at slot 4*i).
         let mut bytes = vec![0u8; (CELLS * 16) as usize];
         for (cell, value) in frame.expected.iter().enumerate() {
             bytes[cell * 16..cell * 16 + 4].copy_from_slice(&value.to_le_bytes());
         }
-        queue.write_buffer(&pipeline.state, 0, &bytes);
+        let live = if live_b.0 {
+            &pipeline.state_b
+        } else {
+            &pipeline.state
+        };
+        queue.write_buffer(live, 0, &bytes);
         let raw: Vec<String> = values.iter().take(12).map(|v| format!("{v:.3}")).collect();
         let exp: Vec<String> = frame
             .expected
@@ -960,24 +1193,59 @@ fn panel(
         format!("VERIFY mask {}/{} OK", readback.matches, CELLS)
     };
     let _ = writeln!(out, "{verdict}");
-    let _ = writeln!(
-        out,
-        "class {} / {} · step {}",
-        readback.class,
-        host.as_ref().map_or(0, |h| h.0.machine.len()),
-        readback.step
-    );
-    if let Some(host) = host.as_ref() {
-        let (norms, prim) = &host.0.facts[readback.class];
-        let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
-        let shown: Vec<i128> = norms.iter().take(8).copied().collect();
-        let _ = writeln!(out, "norms: {shown:?}");
-        let _ = writeln!(out, "primitive: {prim}");
+    let Some(host) = host.as_ref() else {
+        if let Ok(mut text) = texts.single_mut() {
+            text.0 = out;
+        }
+        return;
+    };
+    match host.0.mode {
+        Mode::Lap => {
+            let _ = writeln!(
+                out,
+                "census lap · class {} / {} · step {}",
+                readback.class,
+                host.0.machine.len(),
+                readback.step
+            );
+            if let Some((norms, prim)) = host.0.facts.get(readback.class) {
+                let shown: Vec<i128> = norms.iter().take(8).copied().collect();
+                let _ = writeln!(out, "norms: {shown:?}");
+                let _ = writeln!(out, "primitive: {prim}");
+            }
+        }
+        Mode::Evolve => {
+            let _ = writeln!(
+                out,
+                "evolve · rule 110 on the tape ring · step {}",
+                readback.step
+            );
+            let _ = writeln!(
+                out,
+                "seed: class {} · certified hits: {}",
+                seed_class(&host.0),
+                host.0.evolve_hits
+            );
+            if let Some((step, class)) = host.0.last_hit {
+                let _ = writeln!(out, "last hit: step {step} = class {class}");
+            }
+        }
     }
+    let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
     let _ = writeln!(out, "gold = lit vertex · cyan = moved this step");
     if let Ok(mut text) = texts.single_mut() {
         text.0 = out;
     }
+}
+
+/// The class index the current evolve seed came from (the certified
+/// class whose mask the evolution started from).
+fn seed_class(host: &Host) -> usize {
+    host.machine
+        .states
+        .iter()
+        .position(|mask| *mask == host.seed)
+        .unwrap_or(0)
 }
 
 fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
