@@ -60,6 +60,40 @@ struct Chosen {
     initial: Initial,
 }
 
+/// A switchable configuration: one of the presets plus the random
+/// kernel, each with its own seed mode. Left/right cycles these live.
+struct Variant {
+    name: String,
+    nca: MultiNca,
+    initial: Initial,
+}
+
+#[derive(Resource)]
+struct Variants(Vec<Variant>);
+
+fn variants() -> Variants {
+    let mut out = Vec::new();
+    for (name, nca, initial) in maph::pipeline::nca::presets() {
+        out.push(Variant {
+            name: name.to_string(),
+            nca: MultiNca::from_scalar(nca),
+            initial,
+        });
+    }
+    out.push(Variant {
+        name: "random (radius 2)".to_string(),
+        nca: MultiNca::random(2, 0x5eed, true),
+        initial: Initial::Random,
+    });
+    Variants(out)
+}
+
+impl Variants {
+    fn index_of(&self, name: &str) -> Option<usize> {
+        self.0.iter().position(|v| v.name == name)
+    }
+}
+
 fn choose(arguments: &[String]) -> Chosen {
     let requested = arguments
         .iter()
@@ -97,6 +131,19 @@ fn choose(arguments: &[String]) -> Chosen {
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let mut chosen = choose(&arguments);
+    let mut all = variants();
+    let active = match all.index_of(&chosen.name) {
+        Some(index) => index,
+        None => {
+            // composites like virtual_photons are not in the preset list
+            all.0.push(Variant {
+                name: chosen.name.clone(),
+                nca: chosen.nca.clone(),
+                initial: chosen.initial,
+            });
+            all.0.len() - 1
+        }
+    };
     let under_the_hood = arguments.iter().any(|a| a == "--under-the-hood");
     let bare = arguments.iter().any(|a| a == "--bare");
     let bare_channel = arguments
@@ -116,7 +163,8 @@ fn main() {
         .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
         .cells
         .clone();
-    if arguments.iter().any(|a| a == "--seed" ) && arguments.iter().any(|a| a == "blanket") {
+    let blanket_seed = arguments.iter().any(|a| a == "--seed") && arguments.iter().any(|a| a == "blanket");
+    if blanket_seed {
         // seed channel 0 from the derived blanket: the CA eats the
         // perfect map. The map is 256x256, exactly the field.
         let map = blanket_derived();
@@ -166,14 +214,25 @@ fn main() {
         bare,
         bare_channel,
         palette,
+        active,
+        blanket_seed,
     })
+    .insert_resource(all)
     .insert_resource(InitialCells(initial_cells))
     .init_resource::<UnderHoodSeen>()
     .init_resource::<BareSeen>()
     .add_systems(Startup, setup)
     .add_systems(
         Update,
-        (keys, tick, under_hood_view, bare_view, bare_camera),
+        (
+            keys,
+            reconfigure,
+            title_update,
+            tick,
+            under_hood_view,
+            bare_view,
+            bare_camera,
+        ),
     );
     if let Some(path) = shot {
         app.insert_resource(Shot { path, frames: 0 })
@@ -195,6 +254,8 @@ struct Config {
     bare: bool,
     bare_channel: usize,
     palette: usize,
+    active: usize,
+    blanket_seed: bool,
 }
 
 #[derive(Resource, Clone, ExtractResource)]
@@ -206,6 +267,9 @@ struct Paused(bool);
 
 #[derive(Component)]
 struct Readout;
+
+#[derive(Component)]
+struct TitleText;
 
 #[derive(Component)]
 struct PlotSprite;
@@ -349,6 +413,7 @@ fn setup(
             ));
             panel.spawn((
                 Text::new(format!("{} on {PIXELS}² torus", config.name)),
+                TitleText,
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::BOLD).into(),
                     font_size: FontSize::Px(24.0),
@@ -356,22 +421,9 @@ fn setup(
                 },
                 TextColor(Color::srgb(0.62, 0.90, 0.92)),
             ));
+            
             panel.spawn((
-                Text::new(
-                    "One stencil convolution + activation per cell per channel, ping-pong f32 storage \
-                     buffers, no 8-bit quantization. Channels 0..2 are the RGB plot; channel 3 is \
-                     a hidden carrier that acts but never appears. The WGSL module is emitted by \
-                     maph::pipeline::nca; this window owns buffers, bind groups and the dispatch.",
-                ),
-                TextFont {
-                    font: assets.load(bevy::feathers::constants::fonts::REGULAR).into(),
-                    font_size: FontSize::Px(14.0),
-                    ..default()
-                },
-                TextColor(Color::srgb(0.80, 0.85, 0.88)),
-            ));
-            panel.spawn((
-                Text::new("space    pause\nR        re-seed\nB        bare grid\n1-4      bare channel\nH        under the hood\nP        palette"),
+                Text::new("←/→      preset\nS        blanket seed\nP        palette\nspace    pause\nR        re-seed\nB        bare grid\n1-4      bare channel\nH        under the hood"),
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
                     font_size: FontSize::Px(13.0),
@@ -427,7 +479,15 @@ fn setup(
         });
 }
 
-fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config: ResMut<Config>) {
+fn keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut paused: ResMut<Paused>,
+    mut config: ResMut<Config>,
+    variants: Option<Res<Variants>>,
+) {
+    let Some(variants) = variants else {
+        return;
+    };
     if keys.just_pressed(KeyCode::Space) {
         paused.0 = !paused.0;
     }
@@ -444,6 +504,18 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config:
     if keys.just_pressed(KeyCode::KeyP) {
         config.palette = (config.palette + 1) % PALETTES.len();
     }
+    if keys.just_pressed(KeyCode::ArrowRight) {
+        config.active = (config.active + 1) % variants.0.len();
+        config.restart += 1;
+    }
+    if keys.just_pressed(KeyCode::ArrowLeft) {
+        config.active = (config.active + variants.0.len() - 1) % variants.0.len();
+        config.restart += 1;
+    }
+    if keys.just_pressed(KeyCode::KeyS) {
+        config.blanket_seed = !config.blanket_seed;
+        config.restart += 1;
+    }
     for (key, channel) in [
         (KeyCode::Digit1, 0),
         (KeyCode::Digit2, 1),
@@ -458,6 +530,50 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config:
 
 /// Push the palette index into the uniform whenever the main world
 /// cycles it. The uniform is the shader's only runtime knob.
+/// Apply the selected variant: rename, swap the kernel, rebuild the
+/// seed (blanket or the variant's own), and mint the variant's WGSL.
+/// Runs only when the selection fingerprint changes, so plain re-seeds
+/// (R) don't re-mint the shader.
+fn reconfigure(
+    mut commands: Commands,
+    mut shaders: ResMut<Assets<Shader>>,
+    mut config: ResMut<Config>,
+    variants: Option<Res<Variants>>,
+    mut seen: Local<u64>,
+) {
+    let Some(variants) = variants else {
+        return;
+    };
+    let fingerprint = (config.active as u64) | ((config.blanket_seed as u64) << 32);
+    if *seen == fingerprint {
+        return;
+    }
+    *seen = fingerprint;
+    let v = &variants.0[config.active];
+    let seed_word = if config.blanket_seed { "blanket seed" } else { "own seed" };
+    config.name = format!("{} · {seed_word}", v.name);
+    config.kernel = v.nca.clone();
+    let cells = if config.blanket_seed {
+        let map = blanket_derived();
+        let side = PIXELS as usize;
+        let mut cells = v.nca.init(v.initial, side, side, 0x5eed).cells.clone();
+        for y in 0..side {
+            for x in 0..side {
+                cells[(y * side + x) * CHANNELS] = if map.get(y, x) { 1.0 } else { 0.0 };
+            }
+        }
+        cells
+    } else {
+        v.nca.init(v.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
+            .cells
+            .clone()
+    };
+    commands.insert_resource(InitialCells(cells));
+    let text = v.nca.wgsl_module(PIXELS as usize);
+    let shader = shaders.add(Shader::from_wgsl(text, "nca_kernel.wgsl"));
+    commands.insert_resource(NcaShader(shader));
+}
+
 fn paint_uniform(
     config: Option<Res<Config>>,
     buffers: Option<Res<NcaBuffers>>,
@@ -473,6 +589,16 @@ fn paint_uniform(
     }
     *seen = pal;
     queue.write_buffer(&buffers.paint, 0, &[pal, 0, 0, 0].map(|v| v.to_le_bytes()).concat().as_slice());
+}
+
+fn title_update(config: Res<Config>, mut titles: Query<&mut Text, With<TitleText>>) {
+    for mut text in &mut titles {
+        text.0 = format!(
+            "{} on {PIXELS}² torus · {}",
+            config.name,
+            PALETTES[config.palette]
+        );
+    }
 }
 
 fn tick(
@@ -492,7 +618,11 @@ fn tick(
                 config.step, config.bare_channel
             )
         } else {
-            format!("step {} · {state} · gpu f32", config.step)
+            format!(
+                "step {} · {state} · {} · gpu f32",
+                config.step,
+                PALETTES[config.palette]
+            )
         };
     }
 }
