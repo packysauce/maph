@@ -58,6 +58,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
+use bevy::input::mouse::MouseWheel;
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
@@ -574,7 +575,8 @@ fn surface_visibility(
     }
 }
 
-/// The auto-orbit state, the page's own camera rhythm.
+/// The camera rig. No auto-orbit: the camera sits where you leave it.
+/// Drag orbits, two-finger scroll (or a wheel) zooms.
 #[derive(Component)]
 struct Orbit {
     yaw: f32,
@@ -582,11 +584,36 @@ struct Orbit {
     dist: f32,
 }
 
-fn orbit(time: Res<Time>, mut cameras: Query<(&mut Orbit, &mut Transform), With<Camera3d>>) {
+fn orbit(
+    mut cameras: Query<(&mut Orbit, &mut Transform), With<Camera3d>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut cursor: MessageReader<CursorMoved>,
+    mut wheel: MessageReader<MouseWheel>,
+    mut last: Local<Option<Vec2>>,
+) {
     let Ok((mut orbit, mut transform)) = cameras.single_mut() else {
         return;
     };
-    orbit.yaw += time.delta_secs() * 0.12;
+    // Two fingers (or a wheel): dolly the eye, clamped inside the scene.
+    for spin in wheel.read() {
+        orbit.dist = (orbit.dist * (-0.08f32 * spin.y).exp()).clamp(1.15, 12.0);
+    }
+    // Drag: orbit. A fresh press re-seeds the anchor so no jump.
+    let dragging = mouse.any_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle]);
+    if mouse.any_just_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle]) {
+        *last = None;
+    }
+    for event in cursor.read() {
+        let pos = Vec2::new(event.position.x, event.position.y);
+        if dragging {
+            if let Some(prev) = *last {
+                let d = pos - prev;
+                orbit.yaw -= d.x * 0.006;
+                orbit.pitch = (orbit.pitch + d.y * 0.006).clamp(-1.45, 1.45);
+            }
+        }
+        *last = Some(pos);
+    }
     let (cy, sy, cp) = (orbit.yaw.cos(), orbit.yaw.sin(), orbit.pitch.cos());
     let sp = orbit.pitch.sin();
     let eye = Vec3::new(orbit.dist * cp * sy, orbit.dist * sp, orbit.dist * cp * cy);
@@ -783,20 +810,19 @@ fn panel(
     let Some(host) = host else {
         return;
     };
-    let ledger = state.as_ref().map(|s| {
-        (
-            s.generation,
-            s.action,
-            s.action - s.action0,
-            s.descending,
-        )
-    });
+    let ledger = state
+        .as_ref()
+        .map(|s| (s.generation, s.action, s.action - s.action0, s.descending));
     // The gauge mode: the descent's own line — the action is the receipt.
     if host.0.mode == Mode::Gauge {
         let tail = match ledger {
             Some((era, a, d, on)) => format!(
                 "gen {era} · action {a} (Δ{d}) · {}",
-                if on { "descending · D pauses" } else { "paused · D resumes" }
+                if on {
+                    "descending · D pauses"
+                } else {
+                    "paused · D resumes"
+                }
             ),
             None => "the field rests".to_string(),
         };
@@ -817,7 +843,11 @@ fn panel(
         let tail = match ledger {
             Some((era, a, d, on)) => format!(
                 "gen {era} · action {a} (Δ{d}) · {}",
-                if on { "descending · D pauses" } else { "paused · D resumes" }
+                if on {
+                    "descending · D pauses"
+                } else {
+                    "paused · D resumes"
+                }
             ),
             None => "the march rests".to_string(),
         };
