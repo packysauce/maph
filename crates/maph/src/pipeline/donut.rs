@@ -27,6 +27,49 @@
 
 use crate::structure::cord::{ColumnMajor, Expansion, RowMajor};
 
+/// The machine's faithful cellular automaton: **rule 110 through the
+/// machine's own two lanes**, run on the de Bruijn tape ring.
+///
+/// The #246 bridge measured the composition bit-for-bit: the delta-XOR
+/// core (the registered rule-90 step evaluated on `(center, right)`),
+/// corrected by the value-indexed zero-set AND selection — together they
+/// are Wolfram rule 110 exactly:
+///
+/// ```text
+///   next = (c ^ r) ^ (c & r & !l)     the two lanes, one rule
+/// ```
+///
+/// The ring is the tape: the 256 words of `B(4, 4)`
+/// (`number::de_bruijn_sequence::<4, 4>`) as cells, each cell's
+/// neighbours its shift-neighbours on the tape — so the CA's space is the
+/// de Bruijn ring the donut draws, one cell per dot, and a certified
+/// class mask is a legal seed.
+pub fn ring_step(state: &Mask) -> Mask {
+    let tape = crate::de_bruijn::de_bruijn_sequence::<4, 4>();
+    let mut positions = [0usize; CELLS];
+    for (position, &word) in tape.iter().enumerate() {
+        positions[word as usize] = position;
+    }
+    let mut out = [0u64; WORDS];
+    for cell in 0..CELLS {
+        let position = positions[cell];
+        let left = bit(state, tape[(position + CELLS - 1) % CELLS] as usize);
+        let center = bit(state, cell);
+        let right = bit(state, tape[(position + 1) % CELLS] as usize);
+        if (center ^ right) ^ (center & right & !left) {
+            set_bit(&mut out, cell, true);
+        }
+    }
+    out
+}
+
+/// The lanes' rule on one neighbourhood — the compositing kernel
+/// [`ring_step`] applies, exposed so tests can check it against the
+/// Wolfram table directly.
+pub fn lane_rule(left: bool, center: bool, right: bool) -> bool {
+    (center ^ right) ^ (center & right & !left)
+}
+
 /// The torus side: 16x16 cells.
 pub const SIDE: usize = 16;
 /// The torus's cell count: 256 bits, one Bell polytope vertex per cell.
