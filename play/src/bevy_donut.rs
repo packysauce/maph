@@ -190,13 +190,12 @@ struct GaugeFragmentIn {
 // group 2 was the older convention and left the surface undrawn.
 @group(3) @binding(0) var<storage, read> gauge_field: array<f32>;
 
-/// The control register: the basis-change phase, 16 bytes, rewritten
-/// per frame. Data registers hold state; controls ride separately.
+/// The control register in WGSL: drift + camera position.
 struct GaugeParams {
     hue_drift: f32,
-    _p0: f32,
-    _p1: f32,
-    _p2: f32,
+    cam_x: f32,
+    cam_y: f32,
+    cam_z: f32,
 }
 @group(3) @binding(1) var<uniform> gauge_params: GaugeParams;
 
@@ -264,15 +263,331 @@ fn fragment(mesh: GaugeFragmentIn) -> @location(0) vec4<f32> {
 
 static GAUGE_SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
 
-/// The control register's Rust side: one basis-change phase and
-/// padding, 16 bytes. The WGSL declares the same shape itself — the
-/// derive makes the layout, not the type.
+/// The WGSL slice: the bulk. Each fragment is an entry point on the
+/// torus surface; the ray marches the tube's interior — the distance
+/// field is the signed distance to the tube's own surface, and depth
+/// into the bulk is 1 − d/r, the same level-set function whose level
+/// torii are the nested shells. The colour at a sample comes from the
+/// altitude ladder: depth picks the coarsening (the RG flow as a
+/// radial coordinate), (u, ψ) picks the block, bilinear with wrap.
+/// Opacity is the coherence — incoherent gas stays see-through, which
+/// the ladder's measured receipt says is most of it.
+const GAUGE_SLICE_WGSL: &str = r#"
+struct GaugeFragmentIn {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+@group(3) @binding(0) var<storage, read> gauge_field: array<f32>;
+
+struct GaugeParams {
+    hue_drift: f32,
+    cam_x: f32,
+    cam_y: f32,
+    cam_z: f32,
+}
+@group(3) @binding(1) var<uniform> gauge_params: GaugeParams;
+
+// Ladder level offsets: [131072, 134144, 134912, 135104, 135152, 135164),
+// grids 32², 16², 8², 4², 2², 1¹.
+const LADDER: array<u32, 6> = array<u32, 6>(
+    131072u, 134144u, 134912u, 135104u, 135152u, 135164u
+);
+const R: f32 = 1.0;
+const TUBE: f32 = 0.42;
+const CUT: f32 = 0.125;   // the open wedge: toroidal angles [0, CUT)
+
+fn hue6(t: f32) -> vec3<f32> {
+    let k = (vec3<f32>(t * 6.0) + vec3<f32>(0.0, 4.0, 2.0)) % 6.0;
+    return clamp(abs(k - 3.0) - 1.0, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+/// The signed distance to the tube's surface — the field the march walks.
+fn sd_torus(p: vec3<f32>) -> f32 {
+    return length(vec2<f32>(length(p.xz) - R, p.y)) - TUBE;
+}
+
+/// One ladder cell: (cos, sin, coherence) at (x, y) of an n×n grid.
+fn cell_at(base: u32, n: u32, x: u32, y: u32) -> vec3<f32> {
+    let idx = base + (y * n + x) * 3u;
+    return vec3<f32>(gauge_field[idx], gauge_field[idx + 1u], gauge_field[idx + 2u]);
+}
+
+/// One ladder level at one (u, ψ), bilinear with torus wrap. The grid
+/// is n×n; block (bx, by) carries (cos, sin, coherence).
+fn ladder_at(k: u32, u01: f32, psi01: f32) -> vec3<f32> {
+    let n = 32u >> k;
+    let nf = f32(n);
+    let p = vec2<f32>(u01, psi01) * nf - vec2<f32>(0.5);
+    let fl = floor(p);
+    let f = fract(p);
+    let base = LADDER[k];
+    let bx = i32(fl.x);
+    let by = i32(fl.y);
+    let x0 = u32((bx + i32(n)) % i32(n));
+    let y0 = u32((by + i32(n)) % i32(n));
+    let x1 = (x0 + 1u) % n;
+    let y1 = (y0 + 1u) % n;
+    let c00 = cell_at(base, n, x0, y0);
+    let c10 = cell_at(base, n, x1, y0);
+    let c01 = cell_at(base, n, x0, y1);
+    let c11 = cell_at(base, n, x1, y1);
+    let cosv = mix(mix(c00.x, c10.x, f.x), mix(c01.x, c11.x, f.x), f.y);
+    let sinv = mix(mix(c00.y, c10.y, f.x), mix(c01.y, c11.y, f.x), f.y);
+    let coh = mix(mix(c00.z, c10.z, f.x), mix(c01.z, c11.z, f.x), f.y);
+    return vec3<f32>(cosv, sinv, coh);
+}
+
+/// The field inside the tube: depth into the bulk picks the ladder
+/// level (the RG flow as a radial coordinate), (u, ψ) picks the block.
+/// Returns (hue, coherence).
+fn field_at(p: vec3<f32>) -> vec2<f32> {
+    let u = atan2(p.z, p.x);
+    let centre = vec3<f32>(R * cos(u), 0.0, R * sin(u));
+    let v = p - centre;
+    let d = length(v);
+    let radial = vec3<f32>(cos(u), 0.0, sin(u));
+    let psi = atan2(v.y, dot(v, radial));
+    let depth = clamp(1.0 - d / TUBE, 0.0, 1.0);
+    let lf = depth * 5.0;
+    let k0 = u32(min(floor(lf), 4.0));
+    let f = lf - floor(lf);
+    let u01 = u / 6.28318530718;
+    let psi01 = psi / 6.28318530718 + 0.5;
+    let a = ladder_at(k0, u01, psi01);
+    let b = ladder_at(k0 + 1u, u01, psi01);
+    let cosv = mix(a.x, b.x, f);
+    let sinv = mix(a.y, b.y, f);
+    let coh = mix(a.z, b.z, f);
+    let hue = (atan2(sinv, cosv) / 6.28318530718 + 1.0) % 1.0;
+    return vec2<f32>(hue, coh);
+}
+
+/// The march: enter at the fragment, walk the tube's interior, and
+/// composite the gas front-to-back. Opacity is the coherence, so the
+/// measured incoherence of the matter field keeps the bulk airy; the
+/// flux twist's crispness lives at the surface shader instead.
+@fragment
+fn fragment(mesh: GaugeFragmentIn) -> @location(0) vec4<f32> {
+    let cam = vec3<f32>(gauge_params.cam_x, gauge_params.cam_y, gauge_params.cam_z);
+    var p = mesh.world_position.xyz;
+    let dir = normalize(p - cam);
+    var colour = vec3<f32>(0.0);
+    var trans = 1.0;
+    let h = (2.0 * TUBE) / 56.0;
+    for (var i = 0; i < 56; i++) {
+        p = p + dir * h;
+        // The wedge is open: toroidal angles [0, CUT) hold no medium,
+        // and the two cut faces are drawn by the cut shader instead.
+        // The wedge test is folded into the alpha (a zero-weight
+        // sample) rather than a `continue`, which naga's uniformity
+        // analysis chokes on silently here.
+        if (sd_torus(p) > 0.0) {
+            break;
+        }
+        var u01 = atan2(p.z, p.x) / 6.28318530718;
+        u01 = (u01 + 1.0) % 1.0;
+        let s = field_at(p);
+        let wedge = select(1.0, 0.0, u01 < CUT);
+        // optical depth: mid-tube chords saturate, grazing rays stay
+        // light — brightness tracks chord length, the volumetric tell
+        let alpha = 0.11 * (0.25 + 0.75 * s.y) * wedge;
+        let lit = hue6(s.x + gauge_params.hue_drift) * (0.35 + 0.65 * s.y);
+        colour = colour + trans * lit * alpha;
+        trans = trans * (1.0 - alpha);
+        if (trans < 0.02) {
+            break;
+        }
+    }
+    return vec4<f32>(colour, 1.0 - trans);
+}
+"#;
+
+static GAUGE_SLICE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
+
+/// The WGSL cut face: the cross-section the wedge exposes. The face is
+/// the tube's disk — uv.y is the radial depth d/TUBE, uv.x the poloidal
+/// angle ψ — and the toroidal angle comes from the world position (the
+/// whole face shares one). Depth picks the ladder level exactly as the
+/// march does, so the nested torii read as concentric hue rings, with
+/// a dark rung at each level boundary: the ladder, drawn.
+const GAUGE_CUT_WGSL: &str = r#"
+struct GaugeCutIn {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+@group(3) @binding(0) var<storage, read> gauge_field: array<f32>;
+
+struct GaugeParams {
+    hue_drift: f32,
+    cam_x: f32,
+    cam_y: f32,
+    cam_z: f32,
+}
+@group(3) @binding(1) var<uniform> gauge_params: GaugeParams;
+
+const LADDER: array<u32, 6> = array<u32, 6>(
+    131072u, 134144u, 134912u, 135104u, 135152u, 135164u
+);
+const R: f32 = 1.0;
+const TUBE: f32 = 0.42;
+const CUT: f32 = 0.125;
+
+fn hue6(t: f32) -> vec3<f32> {
+    let k = (vec3<f32>(t * 6.0) + vec3<f32>(0.0, 4.0, 2.0)) % 6.0;
+    return clamp(abs(k - 3.0) - 1.0, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn cell_at(base: u32, n: u32, x: u32, y: u32) -> vec3<f32> {
+    let idx = base + (y * n + x) * 3u;
+    return vec3<f32>(gauge_field[idx], gauge_field[idx + 1u], gauge_field[idx + 2u]);
+}
+
+fn ladder_at(k: u32, u01: f32, psi01: f32) -> vec3<f32> {
+    let n = 32u >> k;
+    let nf = f32(n);
+    let p = vec2<f32>(u01, psi01) * nf - vec2<f32>(0.5);
+    let fl = floor(p);
+    let f = fract(p);
+    let base = LADDER[k];
+    let bx = i32(fl.x);
+    let by = i32(fl.y);
+    let x0 = u32((bx + i32(n)) % i32(n));
+    let y0 = u32((by + i32(n)) % i32(n));
+    let x1 = (x0 + 1u) % n;
+    let y1 = (y0 + 1u) % n;
+    let c00 = cell_at(base, n, x0, y0);
+    let c10 = cell_at(base, n, x1, y0);
+    let c01 = cell_at(base, n, x0, y1);
+    let c11 = cell_at(base, n, x1, y1);
+    let cosv = mix(mix(c00.x, c10.x, f.x), mix(c01.x, c11.x, f.x), f.y);
+    let sinv = mix(mix(c00.y, c10.y, f.x), mix(c01.y, c11.y, f.x), f.y);
+    let coh = mix(mix(c00.z, c10.z, f.x), mix(c01.z, c11.z, f.x), f.y);
+    return vec3<f32>(cosv, sinv, coh);
+}
+
+@fragment
+fn fragment(mesh: GaugeCutIn) -> @location(0) vec4<f32> {
+    // the face's toroidal angle: the whole disk shares one half-plane
+    var u01 = atan2(mesh.world_position.z, mesh.world_position.x) / 6.28318530718;
+    u01 = (u01 + 1.0) % 1.0;
+    // clamp into the wedge with a small inset so the bilinear edge
+    // does not sample the un-cut field across the plane
+    let pad = 0.008;
+    u01 = clamp(u01, pad, CUT - pad);
+    let psi01 = fract(mesh.uv.x);
+    let depth = clamp(1.0 - mesh.uv.y, 0.0, 1.0);
+    let lf = depth * 5.0;
+    let k0 = u32(min(floor(lf), 4.0));
+    let f = lf - floor(lf);
+    let a = ladder_at(k0, u01, psi01);
+    let b = ladder_at(k0 + 1u, u01, psi01);
+    let cosv = mix(a.x, b.x, f);
+    let sinv = mix(a.y, b.y, f);
+    let coh = mix(a.z, b.z, f);
+    let hue = (atan2(sinv, cosv) / 6.28318530718 + 1.0) % 1.0;
+    // the rungs: a dark ring at each level boundary, the ladder's ticks
+    let edge = min(fract(lf), 1.0 - fract(lf));
+    let ring = 1.0 - smoothstep(0.0, 0.05, edge);
+    // the rim: the outer surface edge (uv.y -> 1) sits in shadow
+    let rim = smoothstep(0.86, 1.0, mesh.uv.y);
+    let lam = 0.55 + 0.45 * (1.0 - rim);
+    let sat = 0.30 + 0.70 * coh;
+    let base = hue6(hue + gauge_params.hue_drift) * sat * lam;
+    return vec4<f32>(base * (1.0 - 0.55 * ring), 1.0);
+}
+"#;
+
+static GAUGE_CUT_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
+
+/// The cut face's material: the cross-section the wedge exposes —
+/// the same field RAM and control register, painted flat.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+struct GaugeCutMaterial {
+    #[storage(0, read_only)]
+    field: Handle<ShaderBuffer>,
+    #[uniform(1)]
+    params: GaugeParams,
+}
+
+impl Material for GaugeCutMaterial {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Handle(
+            GAUGE_CUT_SHADER
+                .get()
+                .expect("the cut shader is registered in setup")
+                .clone(),
+        )
+    }
+
+    /// Double-sided: both wedge walls show the cross-section.
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// The slice's material: the bulk. Same field RAM (one upload), same
+/// control register; the fragment ray-marches the tube's interior and
+/// composites the gas by depth through the altitude ladder. Blended:
+/// the surface stays the boundary, the slice is the volume behind it.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+struct GaugeSliceMaterial {
+    #[storage(0, read_only)]
+    field: Handle<ShaderBuffer>,
+    #[uniform(1)]
+    params: GaugeParams,
+}
+
+impl Material for GaugeSliceMaterial {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Handle(
+            GAUGE_SLICE_SHADER
+                .get()
+                .expect("the slice shader is registered in setup")
+                .clone(),
+        )
+    }
+
+    /// Premultiplied: the march accumulates colour already weighted by
+    /// transmittance, which is exactly premultiplied-alpha form.
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Premultiplied
+    }
+
+    /// Double-sided: rays enter the near wall, and the far wall's
+    /// fragments contribute nothing (their march starts outside).
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// The control register's Rust side: the basis-change phase plus the
+/// camera position — the transform pushed onto the stack each frame.
+/// The WGSL declares the same shape itself — the derive makes the
+/// layout, not the type.
 #[derive(ShaderType, Clone)]
 struct GaugeParams {
     hue_drift: f32,
-    _p0: f32,
-    _p1: f32,
-    _p2: f32,
+    cam_x: f32,
+    cam_y: f32,
+    cam_z: f32,
 }
 
 /// The gauge surface's material: the exact field bound as one read-only
@@ -321,6 +636,12 @@ struct NcaSurface;
 
 #[derive(Component)]
 struct GaugeSurface;
+
+#[derive(Component)]
+struct GaugeSlice;
+
+#[derive(Component)]
+struct GaugeCut;
 
 /// The WGSL evolve step: rule 110 on the tape ring through the machine's
 /// two lanes, ping-pong (the rule reads neighbours another thread may
@@ -405,6 +726,10 @@ enum Mode {
     /// lattice as the surface — the matter phase as hue, the plaquette
     /// flux as the twist layer. Static: the field is exact and rests.
     Gauge,
+    /// The bulk: the same field ray-marched through the tube's
+    /// interior, depth through the altitude ladder — the nested torii
+    /// as renormalization shells behind the boundary surface.
+    Slice,
 }
 
 /// The certified checkpoint, inlined for the web (a browser has no
@@ -533,7 +858,7 @@ impl Host {
     /// the census from class 0.
     fn toggle_mode(&mut self) {
         match self.mode {
-            Mode::Lap | Mode::Nca | Mode::Gauge => {
+            Mode::Lap | Mode::Nca | Mode::Gauge | Mode::Slice => {
                 self.mode = Mode::Evolve;
                 self.seed = self.expected;
                 self.evolve_hits = 0;
@@ -627,6 +952,7 @@ fn web_arguments() -> Vec<String> {
                         "evolve" => out.push("--evolve".into()),
                         "nca" => out.push("--nca".into()),
                         "gauge" => out.push("--gauge".into()),
+                        "slice" => out.push("--slice".into()),
                         _ => {}
                     },
                     "class" => out.extend(["--class".into(), value.into()]),
@@ -680,6 +1006,10 @@ fn main() {
         host.mode = Mode::Gauge;
         host.generation += 1;
     }
+    if arguments.iter().any(|a| a == "--slice") {
+        host.mode = Mode::Slice;
+        host.generation += 1;
+    }
     let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
     let frame = frame_of(&host);
 
@@ -722,6 +1052,22 @@ fn main() {
             "donut_gauge_surface.wgsl",
         ));
     let _ = GAUGE_SURFACE_SHADER.set(gauge_shader);
+    let slice_shader = app
+        .world_mut()
+        .resource_mut::<Assets<Shader>>()
+        .add(Shader::from_wgsl(
+            Cow::from(GAUGE_SLICE_WGSL),
+            "donut_gauge_slice.wgsl",
+        ));
+    let _ = GAUGE_SLICE_SHADER.set(slice_shader);
+    let cut_shader = app
+        .world_mut()
+        .resource_mut::<Assets<Shader>>()
+        .add(Shader::from_wgsl(
+            Cow::from(GAUGE_CUT_WGSL),
+            "donut_gauge_cut.wgsl",
+        ));
+    let _ = GAUGE_CUT_SHADER.set(cut_shader);
 
     // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
     // window live. Native only — bevy_remote 0.20 has no web transport.
@@ -733,6 +1079,8 @@ fn main() {
     app.add_plugins((
         MaterialPlugin::<NcaSurfaceMaterial>::default(),
         MaterialPlugin::<GaugeSurfaceMaterial>::default(),
+        MaterialPlugin::<GaugeSliceMaterial>::default(),
+        MaterialPlugin::<GaugeCutMaterial>::default(),
         DonutPlugin,
     ))
     .insert_resource(UiTheme(create_dark_theme()))
@@ -797,6 +1145,7 @@ fn frame_of(host: &Host) -> Frame {
             Mode::Evolve => 1,
             Mode::Nca => 2,
             Mode::Gauge => 3,
+            Mode::Slice => 4,
         },
         nca_epoch: host.nca_epoch,
         nca_seed: host.field.cells.clone(),
@@ -1205,12 +1554,19 @@ fn block_circular_means(phase: &[f32], side: usize, block: usize) -> Vec<f32> {
     out
 }
 
+/// The wedge's opening: toroidal angles [0, CUT) hold no medium — the
+/// marcher skips them and the two cut faces sit at 0 and CUT·2π.
+/// (Mirrored in the WGSL consts.)
+const CUT: f32 = 0.125;
+
 fn setup_surface(
     mut commands: Commands,
     host: Res<HostResource>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut surface_materials: ResMut<Assets<NcaSurfaceMaterial>>,
     mut gauge_materials: ResMut<Assets<GaugeSurfaceMaterial>>,
+    mut slice_materials: ResMut<Assets<GaugeSliceMaterial>>,
+    mut cut_materials: ResMut<Assets<GaugeCutMaterial>>,
     mut buffers: ResMut<Assets<ShaderBuffer>>,
 ) {
     eprintln!("[setup-surface] ran");
@@ -1280,9 +1636,9 @@ fn setup_surface(
         field: field_buffer.clone(),
         params: GaugeParams {
             hue_drift: 0.0,
-            _p0: 0.0,
-            _p1: 0.0,
-            _p2: 0.0,
+            cam_x: 0.0,
+            cam_y: 0.0,
+            cam_z: 0.0,
         },
     });
     let gauge_mesh = surface_mesh(meshes.as_mut());
@@ -1292,17 +1648,127 @@ fn setup_surface(
         GaugeSurface,
         Visibility::Hidden,
     ));
+    // The slice: the bulk. The same mesh (fragments are entry points),
+    // the same field RAM, the same control register — only the march
+    // differs. Hidden until the slice mode shows it.
+    let slice_handle = slice_materials.add(GaugeSliceMaterial {
+        field: field_buffer.clone(),
+        params: GaugeParams {
+            hue_drift: 0.0,
+            cam_x: 0.0,
+            cam_y: 0.0,
+            cam_z: 0.0,
+        },
+    });
+    let slice_mesh = surface_mesh(meshes.as_mut());
+    commands.spawn((
+        Mesh3d(slice_mesh),
+        MeshMaterial3d(slice_handle),
+        GaugeSlice,
+        Visibility::Hidden,
+    ));
+    // The cut faces: the two disks the wedge exposes, at toroidal
+    // angles 0 and CUT. Built once in the u = 0 half-plane (the x-y
+    // plane), the second rotated onto the other wall. The shader reads
+    // the toroidal angle from the world position, so one mesh serves
+    // both faces.
+    let cut_handle = cut_materials.add(GaugeCutMaterial {
+        field: field_buffer.clone(),
+        params: GaugeParams {
+            hue_drift: 0.0,
+            cam_x: 0.0,
+            cam_y: 0.0,
+            cam_z: 0.0,
+        },
+    });
+    let cut_mesh = cut_face_mesh(meshes.as_mut());
+    let wedge = CUT * std::f32::consts::TAU;
+    for face in 0..2 {
+        let angle = if face == 0 { 0.0 } else { wedge };
+        commands.spawn((
+            Mesh3d(cut_mesh.clone()),
+            MeshMaterial3d(cut_handle.clone()),
+            Transform::from_rotation(Quat::from_rotation_y(angle)),
+            GaugeCut,
+            Visibility::Hidden,
+        ));
+    }
+}
+
+/// The wedge's cross-section disk: concentric rings × angular
+/// segments over the tube's disk, uv = (ψ/2π, d/r). Built in the
+/// u = 0 half-plane (the x-y plane, disk centred at (R, 0, 0)).
+fn cut_face_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+    const RINGS: usize = 10;
+    const SEGMENTS: usize = 40;
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(RINGS * SEGMENTS * 6);
+    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(RINGS * SEGMENTS * 6);
+    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(RINGS * SEGMENTS * 6);
+    let point = |d01: f32, psi01: f32| {
+        let d = d01 * R_TUBE;
+        let psi = psi01 * std::f32::consts::TAU;
+        (
+            [R_MAJOR + d * psi.cos(), d * psi.sin(), 0.0],
+            [psi01, d01],
+        )
+    };
+    for ring in 0..RINGS {
+        for seg in 0..SEGMENTS {
+            let (d0, d1) = (ring as f32 / RINGS as f32, (ring + 1) as f32 / RINGS as f32);
+            let (p0, p1) = (seg as f32 / SEGMENTS as f32, (seg + 1) as f32 / SEGMENTS as f32);
+            for (a, b) in [(d0, p0), (d1, p0), (d1, p1), (d0, p0), (d1, p1), (d0, p1)] {
+                let (pos, uv) = point(a, b);
+                positions.push(pos);
+                uvs.push(uv);
+                normals.push([0.0, 0.0, 1.0]);
+            }
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    meshes.add(mesh)
 }
 
 /// The control register's writer: the gas's global hue advances one
-/// full turn every 40 seconds. A uniform phase rotation is a global
-/// gauge transform — every covariant difference is bit-exactly
-/// invariant, the links do not move — so this recolours without
-/// disturbing a single observable. 16 bytes per frame; the field RAM
-/// above is never touched after setup.
-fn gauge_drift(time: Res<Time>, mut materials: ResMut<Assets<GaugeSurfaceMaterial>>) {
-    for (_, material) in materials.iter_mut() {
-        material.params.hue_drift = time.elapsed_secs() / 40.0;
+/// full turn every 40 seconds (a global gauge transform — every
+/// covariant difference is bit-exactly invariant, the links do not
+/// move), and the camera position is the transform pushed onto the
+/// stack each frame. 16 bytes per material per frame; the field RAM
+/// is never touched after setup.
+fn gauge_drift(
+    time: Res<Time>,
+    cameras: Query<&Transform, With<Camera3d>>,
+    mut surfaces: ResMut<Assets<GaugeSurfaceMaterial>>,
+    mut slices: ResMut<Assets<GaugeSliceMaterial>>,
+    mut cuts: ResMut<Assets<GaugeCutMaterial>>,
+) {
+    let Ok(cam) = cameras.single() else {
+        return;
+    };
+    let c = cam.translation;
+    let drift = time.elapsed_secs() / 40.0;
+    for (_, material) in surfaces.iter_mut() {
+        material.params.hue_drift = drift;
+        material.params.cam_x = c.x;
+        material.params.cam_y = c.y;
+        material.params.cam_z = c.z;
+    }
+    for (_, material) in slices.iter_mut() {
+        material.params.hue_drift = drift;
+        material.params.cam_x = c.x;
+        material.params.cam_y = c.y;
+        material.params.cam_z = c.z;
+    }
+    for (_, material) in cuts.iter_mut() {
+        material.params.hue_drift = drift;
+        material.params.cam_x = c.x;
+        material.params.cam_y = c.y;
+        material.params.cam_z = c.z;
     }
 }
 
@@ -1311,8 +1777,19 @@ fn gauge_drift(time: Res<Time>, mut materials: ResMut<Assets<GaugeSurfaceMateria
 /// (the certified dots carry those).
 fn surface_visibility(
     host: Option<Res<HostResource>>,
-    mut nca: Query<&mut Visibility, (With<NcaSurface>, Without<GaugeSurface>)>,
-    mut gauge: Query<&mut Visibility, With<GaugeSurface>>,
+    mut nca: Query<&mut Visibility, (With<NcaSurface>, Without<GaugeSurface>, Without<GaugeSlice>, Without<GaugeCut>)>,
+    mut gauge: Query<
+        &mut Visibility,
+        (With<GaugeSurface>, Without<GaugeSlice>, Without<GaugeCut>),
+    >,
+    mut slice: Query<
+        &mut Visibility,
+        (With<GaugeSlice>, Without<GaugeSurface>, Without<GaugeCut>),
+    >,
+    mut cuts: Query<
+        &mut Visibility,
+        (With<GaugeCut>, Without<GaugeSlice>, Without<GaugeSurface>),
+    >,
 ) {
     let Some(host) = host else {
         return;
@@ -1326,6 +1803,20 @@ fn surface_visibility(
     }
     if let Ok(mut v) = gauge.single_mut() {
         *v = if host.0.mode == Mode::Gauge {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+    if let Ok(mut v) = slice.single_mut() {
+        *v = if host.0.mode == Mode::Slice {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+    for mut v in cuts.iter_mut() {
+        *v = if host.0.mode == Mode::Slice {
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -1478,6 +1969,14 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
             host.generation += 1;
         }
     }
+    if keys.just_pressed(KeyCode::KeyS) {
+        if host.mode == Mode::Slice {
+            host.reset();
+        } else {
+            host.mode = Mode::Slice;
+            host.generation += 1;
+        }
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         host.reset();
     }
@@ -1491,7 +1990,7 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
             Mode::Lap => host.step_forward(),
             Mode::Evolve => host.evolve_step(),
             Mode::Nca => host.nca_step(),
-            Mode::Gauge => {}
+            Mode::Gauge | Mode::Slice => {}
         }
     }
 }
@@ -1507,7 +2006,7 @@ fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: L
                 Mode::Lap => host.step_forward(),
                 Mode::Evolve => host.evolve_step(),
                 Mode::Nca => host.nca_step(),
-                Mode::Gauge => {}
+                Mode::Gauge | Mode::Slice => {}
             }
         }
     }
@@ -2196,6 +2695,26 @@ fn panel(
         }
         return;
     }
+    // The slice mode: the bulk's own line. The readback sleeps here
+    // (no compute runs), so the panel cannot wait for it.
+    if host.0.mode == Mode::Slice {
+        let mut out = String::new();
+        let _ = writeln!(out, "{}", name.0);
+        let _ = writeln!(
+            out,
+            "slice · the bulk · depth is the renormalization ladder"
+        );
+        let _ = writeln!(
+            out,
+            "six nested torii · opacity is the coherence · the march rests"
+        );
+        for (idx, mut t) in texts.iter_mut().enumerate() {
+            if idx == 0 {
+                **t = out.clone();
+            }
+        }
+        return;
+    }
     // The NCA mode reads its own slot: the machine's buffers are dormant.
     if host.0.mode == Mode::Nca {
         let mut out = String::new();
@@ -2378,6 +2897,9 @@ fn panel(
                 "the surface is the field · the interior is fixed by gauss's law",
             );
         }
+        // Slice returned above: its readback never arrives, so this
+        // arm exists only to keep the match exhaustive.
+        Mode::Slice => {}
     }
     let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
     let _ = writeln!(out, "gold = lit vertex · cyan = moved this step");
