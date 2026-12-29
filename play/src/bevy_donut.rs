@@ -13,14 +13,16 @@
 //! a reset race), the CPU rewrites the state buffer and the panel says so —
 //! the window cannot drift from the mathematics it displays.
 //!
-//! The torus is the machine's own bipartite structure made geometric. The
-//! vertex enumeration (`search::facets::behaviours`, the order the certified
-//! masks index) is `v = fa * fibres_b + fb` with `fibres_a = fibres_b = 16`
-//! — Alice's answer function and Bob's — so vertex `v` sits at torus angles
-//! `(u, v) = (2π·fa/16, 2π·fb/16)` and glows in Alice's (Z/2)² phase color,
-//! the same four phases the web page paints. Gold = lit vertex, white-hot =
-//! the bits this step moved, void = dark. The wireframe is the axis, the 16
-//! meridians and the 16 orbits, and the camera auto-orbits like the page.
+//! The torus is the tape: the vertex index is an 8-bit word `a1 a0 b1 b0`
+//! over `Z/4` (the de Bruijn graph `B(4, 4)`, `number::de_bruijn`'s own
+//! framing of the behaviour space), and the 256 dots sit at their word's
+//! position in the de Bruijn cycle — the shift order where consecutive
+//! words share three of four letters — wound on the donut as a (16, 1)
+//! coil, 16 poloidal laps per toroidal lap. Gold = lit vertex, white-hot =
+//! the bits this step moved, void = dark; the phase colors are the word's
+//! Alice digits mod 2, the same four phases the web page paints. The
+//! wireframe is the axis, the 16 meridians and orbits, and the tape coil
+//! itself as a gold filament; the camera auto-orbits like the page.
 //!
 //! `cargo run --features bevy3d --bin bevy-donut`
 //! `cargo run --features bevy3d --bin bevy-donut -- --screenshot out/donut.png`
@@ -298,16 +300,33 @@ const PHASE_COLORS: [(f32, f32, f32); 4] = [
     (1.000, 0.420, 0.545), // rose
 ];
 
-/// The vertex's torus angles: `behaviours(2,4,2,4)` enumerates
-/// `v = fa * fibres_b + fb` with `fibres_a = fibres_b = 16`, so Alice's
-/// answer function is the u angle and Bob's the v angle.
+/// The vertex's position on the tape: the word's index in the de Bruijn
+/// cycle (`number::de_bruijn_sequence::<4, 4>`), the order where
+/// consecutive words are shift-related — each drops its oldest letter and
+/// appends one, sharing three of its four letters with its neighbour.
+fn tape_positions() -> &'static [usize; CELLS] {
+    static POSITIONS: OnceLock<[usize; CELLS]> = OnceLock::new();
+    POSITIONS.get_or_init(|| {
+        let mut positions = [0usize; CELLS];
+        for (position, &word) in maph::de_bruijn::de_bruijn_sequence::<4, 4>()
+            .iter()
+            .enumerate()
+        {
+            positions[word as usize] = position;
+        }
+        positions
+    })
+}
+
+/// The vertex's torus angles, on the tape: the word's de Bruijn position,
+/// wound as a (16, 1) coil — 16 poloidal laps per toroidal lap — so the
+/// tape reads along the donut the way the machine's own clock reads it,
+/// shift by shift, not in flat index order.
 fn vertex_angles(vertex: usize) -> (f32, f32) {
-    const FIBRES: usize = SIDE * 4; // 16 answer functions per side
-    let fa = vertex / FIBRES;
-    let fb = vertex % FIBRES;
+    let position = tape_positions()[vertex];
     (
-        std::f32::consts::TAU * fa as f32 / FIBRES as f32,
-        std::f32::consts::TAU * fb as f32 / FIBRES as f32,
+        std::f32::consts::TAU * (position % 16) as f32 / 16.0,
+        std::f32::consts::TAU * position as f32 / CELLS as f32,
     )
 }
 
@@ -409,9 +428,9 @@ fn setup(
         entities: dots,
     });
 
-    // The wireframe: the axis, 16 meridians (u fixed, v sweeping), 16
-    // orbits (v fixed, u sweeping) — the page's scaffold at the machine's
-    // own grid.
+    // The wireframe: the axis, 16 meridians, 16 orbits — the page's
+    // scaffold — plus the tape itself: the de Bruijn coil through all 256
+    // positions, the filament the dots ride.
     let wire = wireframe_mesh(meshes.as_mut());
     let wire_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.30, 0.42, 0.62),
@@ -420,6 +439,14 @@ fn setup(
         ..default()
     });
     commands.spawn((Mesh3d(wire), MeshMaterial3d(wire_material)));
+    let tape = tape_mesh(meshes.as_mut());
+    let tape_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.55, 0.45, 0.20),
+        emissive: LinearRgba::rgb(0.55, 0.45, 0.20),
+        unlit: true,
+        ..default()
+    });
+    commands.spawn((Mesh3d(tape), MeshMaterial3d(tape_material)));
 
     commands
         .spawn((
@@ -508,6 +535,27 @@ fn orbit(time: Res<Time>, mut cameras: Query<(&mut Orbit, &mut Transform), With<
     let sp = orbit.pitch.sin();
     let eye = Vec3::new(orbit.dist * cp * sy, orbit.dist * sp, orbit.dist * cp * cy);
     *transform = Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y);
+}
+
+/// The tape as one LineList filament: the (16, 1) coil through all 256
+/// de Bruijn positions, the curve the vertex dots ride.
+fn tape_mesh(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(CELLS * 2);
+    for position in 0..CELLS {
+        let (u, v) = (
+            std::f32::consts::TAU * (position % 16) as f32 / 16.0,
+            std::f32::consts::TAU * position as f32 / CELLS as f32,
+        );
+        let next = (
+            std::f32::consts::TAU * ((position + 1) % 16) as f32 / 16.0,
+            std::f32::consts::TAU * (position + 1) as f32 / CELLS as f32,
+        );
+        positions.push(torus_point(u, v).to_array());
+        positions.push(torus_point(next.0, next.1).to_array());
+    }
+    let mut mesh = Mesh::new(PrimitiveTopology::LineList, RenderAssetUsages::default());
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    meshes.add(mesh)
 }
 
 /// The wireframe as one LineList mesh: the axis, 16 meridians, 16 orbits.
