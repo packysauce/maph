@@ -9,6 +9,11 @@
 //! `cargo run --features bevy --bin bevy-nca -- --preset fabric --screenshot out/nca.png`
 //! `cargo run --features bevy --bin bevy-nca -- --preset worms --under-the-hood`
 //! `cargo run --features bevy --bin bevy-nca -- --preset worms --bare [--channel N]`
+//! `cargo run --features bevy --bin bevy-nca -- --seed blanket --palette 2`
+//!
+//! `--seed blanket` seeds channel 0 from [`maph::pipeline::universe::blanket_derived`]
+//! (the 256x256 perfect map, every 4x4 window exactly once); `--palette N` picks the
+//! plot palette (0 gray, 1 ember, 2 ice, 3 orchid, 4 spectrum) and `P` cycles it live.
 //! (`B` toggles the bare grid: nearest-neighbour, no abs, no bloom, no tonemap, no dither;
 //!  `1`-`4` choose the channel in bare mode; `H` toggles the raw readback panel)
 
@@ -32,7 +37,7 @@ use bevy::render::render_resource::{
     BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
     ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages, StorageTextureAccess,
     TextureDimension, TextureFormat, TextureUsages,
-    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
+    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d, uniform_buffer},
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::texture::GpuImage;
@@ -41,7 +46,8 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_dis
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
-use maph::pipeline::nca::{CHANNELS, Initial, MultiNca};
+use maph::pipeline::nca::{CHANNELS, Initial, MultiNca, PALETTES};
+use maph::pipeline::universe::blanket_derived;
 
 /// The field's side in pixels, and the workgroup's side.
 const PIXELS: u32 = 256;
@@ -90,7 +96,7 @@ fn choose(arguments: &[String]) -> Chosen {
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let chosen = choose(&arguments);
+    let mut chosen = choose(&arguments);
     let under_the_hood = arguments.iter().any(|a| a == "--under-the-hood");
     let bare = arguments.iter().any(|a| a == "--bare");
     let bare_channel = arguments
@@ -99,24 +105,42 @@ fn main() {
         .and_then(|w| w[1].parse::<usize>().ok())
         .filter(|channel| *channel < CHANNELS)
         .unwrap_or(0);
+    let palette = arguments
+        .windows(2)
+        .find(|w| w[0] == "--palette")
+        .and_then(|w| w[1].parse::<usize>().ok())
+        .filter(|p| *p < PALETTES.len())
+        .unwrap_or(1);
+    let mut initial_cells = chosen
+        .nca
+        .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
+        .cells
+        .clone();
+    if arguments.iter().any(|a| a == "--seed" ) && arguments.iter().any(|a| a == "blanket") {
+        // seed channel 0 from the derived blanket: the CA eats the
+        // perfect map. The map is 256x256, exactly the field.
+        let map = blanket_derived();
+        let side = PIXELS as usize;
+        for y in 0..side {
+            for x in 0..side {
+                initial_cells[(y * side + x) * CHANNELS] =
+                    if map.get(y, x) { 1.0 } else { 0.0 };
+            }
+        }
+        chosen.name.push_str(" · seeded from the blanket");
+    }
     let shot = arguments
         .iter()
         .position(|a| a == "--screenshot")
         .and_then(|i| arguments.get(i + 1))
         .cloned();
 
-    let initial_cells = chosen
-        .nca
-        .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
-        .cells
-        .clone();
-
     let mut app = App::new();
     app.add_plugins((
         DefaultPlugins
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    title: format!("maph · NCA · {} · f32 compute", chosen.name),
+                    title: format!("maph · NCA · {} · {} · f32 compute", chosen.name, PALETTES[palette]),
                     resolution: (1024u32, 1024u32).into(),
                     ..default()
                 }),
@@ -141,6 +165,7 @@ fn main() {
         under_the_hood,
         bare,
         bare_channel,
+        palette,
     })
     .insert_resource(InitialCells(initial_cells))
     .init_resource::<UnderHoodSeen>()
@@ -169,6 +194,7 @@ struct Config {
     under_the_hood: bool,
     bare: bool,
     bare_channel: usize,
+    palette: usize,
 }
 
 #[derive(Resource, Clone, ExtractResource)]
@@ -345,7 +371,7 @@ fn setup(
                 TextColor(Color::srgb(0.80, 0.85, 0.88)),
             ));
             panel.spawn((
-                Text::new("space    pause\nR        re-seed\nB        bare grid\n1-4      bare channel\nH        under the hood"),
+                Text::new("space    pause\nR        re-seed\nB        bare grid\n1-4      bare channel\nH        under the hood\nP        palette"),
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
                     font_size: FontSize::Px(13.0),
@@ -415,6 +441,9 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config:
     if keys.just_pressed(KeyCode::KeyB) {
         config.bare = !config.bare;
     }
+    if keys.just_pressed(KeyCode::KeyP) {
+        config.palette = (config.palette + 1) % PALETTES.len();
+    }
     for (key, channel) in [
         (KeyCode::Digit1, 0),
         (KeyCode::Digit2, 1),
@@ -425,6 +454,25 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut paused: ResMut<Paused>, mut config:
             config.bare_channel = channel;
         }
     }
+}
+
+/// Push the palette index into the uniform whenever the main world
+/// cycles it. The uniform is the shader's only runtime knob.
+fn paint_uniform(
+    config: Option<Res<Config>>,
+    buffers: Option<Res<NcaBuffers>>,
+    queue: Res<RenderQueue>,
+    mut seen: Local<u32>,
+) {
+    let (Some(config), Some(buffers)) = (config, buffers) else {
+        return;
+    };
+    let pal = config.palette as u32;
+    if *seen == pal {
+        return;
+    }
+    *seen = pal;
+    queue.write_buffer(&buffers.paint, 0, &[pal, 0, 0, 0].map(|v| v.to_le_bytes()).concat().as_slice());
 }
 
 fn tick(
@@ -698,6 +746,7 @@ impl Plugin for NcaComputePlugin {
                 init_pipeline.run_if(not(resource_exists::<NcaPipeline>)),
             )
             .add_systems(Render, reset_buffers.in_set(RenderSystems::Prepare))
+            .add_systems(Render, paint_uniform.in_set(RenderSystems::Prepare))
             .add_systems(
                 Render,
                 prepare_bind_groups.in_set(RenderSystems::PrepareBindGroups),
@@ -718,6 +767,7 @@ struct NcaBuffers {
     a: Buffer,
     b: Buffer,
     staging: Buffer,
+    paint: Buffer,
 }
 
 #[derive(Resource, Default)]
@@ -763,6 +813,7 @@ fn init_pipeline(
                 storage_buffer_read_only::<[f32; 4]>(false),
                 storage_buffer::<[f32; 4]>(false),
                 texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
+                uniform_buffer::<[u32; 4]>(false),
             ),
         ),
     );
@@ -792,6 +843,12 @@ fn init_pipeline(
             label: Some("nca.readback"),
             size: bytes,
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }),
+        paint: device.create_buffer(&BufferDescriptor {
+            label: Some("nca.paint"),
+            size: 16,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }),
     });
@@ -846,6 +903,7 @@ fn prepare_bind_groups(
                 src.as_entire_binding(),
                 dst.as_entire_binding(),
                 &colour.texture_view,
+                buffers.paint.as_entire_binding(),
             )),
         )
     };

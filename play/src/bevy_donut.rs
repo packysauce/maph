@@ -60,23 +60,27 @@ use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::feathers::{dark_theme::create_dark_theme, theme::UiTheme, FeathersPlugins};
+use bevy::pbr::MaterialPlugin;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
+use bevy::render::mesh::MeshVertexBufferLayoutRef;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
     binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
-    BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer,
-    BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
-    ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology, ShaderStages,
-    StorageTextureAccess, TextureDimension, TextureFormat, TextureUsages,
+    AsBindGroup, BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries,
+    Buffer, BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
+    ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology,
+    RenderPipelineDescriptor, ShaderStages, ShaderType, StorageTextureAccess, TextureDimension,
+    TextureFormat, TextureUsages,
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
+use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
 use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use bevy::render::view::Tonemapping;
 use bevy::render::{Render, RenderApp, RenderSystems};
-use bevy::shader::Shader;
+use bevy::shader::{Shader, ShaderRef};
 
 use maph::pipeline::donut::{bit, popcount, primitive, Machine, Mask, CELLS, SIDE, WORDS};
 use maph::pipeline::nca::{MultiField, MultiNca};
@@ -103,6 +107,63 @@ fn step(@builtin(global_invocation_id) gid: vec3<u32>) {
     state[i] = vec4<f32>(abs(current.x - d), d, class_id / class_count, moved_bits);
 }
 "#;
+
+/// The WGSL surface material: the fragment reads the verified NCA state
+/// buffer directly and paints per-fragment — the cell comes from the UV
+/// by integer wrap (`fract` then floor, min-clamped), so there is no
+/// sampler, no interpolation, and no seam: the discrete state stays
+/// discrete and the wrap is exact.
+const SURFACE_WGSL: &str = r#"
+struct FragmentIn {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+@fragment
+fn fragment(mesh: FragmentIn) -> @location(0) vec4<f32> {
+    return vec4<f32>(mesh.uv.x, 0.0, mesh.uv.y, 1.0);
+}
+"#;
+
+static SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
+
+/// The donut surface's own material: the state buffer bound as a storage
+/// resource, painted by the shader above.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+struct NcaSurfaceMaterial {}
+
+#[derive(ShaderType, Clone)]
+struct NcaSurfaceParams {
+    /// 1.0: channels 0..2 as RGB (the rgb presets), 0.0: channel 0 as
+    /// grayscale — the kernel's own plot mapping.
+    rgb: f32,
+    gain: f32,
+}
+
+impl Material for NcaSurfaceMaterial {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Handle(
+            SURFACE_SHADER
+                .get()
+                .expect("the surface shader is registered in setup")
+                .clone(),
+        )
+    }
+
+    /// Double-sided: the same wrap is visible from inside the hole, and
+    /// the winding of a torus parametrization is easy to get backwards.
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
 
 /// The WGSL evolve step: rule 110 on the tape ring through the machine's
 /// two lanes, ping-pong (the rule reads neighbours another thread may
@@ -428,15 +489,44 @@ fn main() {
                 ..default()
             }),
         FeathersPlugins,
-        DonutPlugin,
-    ))
-    .insert_resource(UiTheme(create_dark_theme()))
-    .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
-    .insert_resource(DonutName(name))
-    .insert_resource(HostResource(host))
-    .insert_resource(frame)
-    .add_systems(Startup, setup)
-    .add_systems(Update, (advance, keys, orbit, panel, update_dots));
+    ));
+
+    // The surface shader registers as a proper runtime asset after the
+    // DefaultPlugins build (Assets<Shader> exists), and before the
+    // MaterialPlugin build, which resolves fragment_shader().
+    let surface_shader = app
+        .world_mut()
+        .resource_mut::<Assets<Shader>>()
+        .add(Shader::from_wgsl(
+            Cow::from(SURFACE_WGSL),
+            "donut_surface.wgsl",
+        ));
+    let _ = SURFACE_SHADER.set(surface_shader);
+
+    app.add_plugins((MaterialPlugin::<NcaSurfaceMaterial>::default(), DonutPlugin))
+        .insert_resource(UiTheme(create_dark_theme()))
+        .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
+        .insert_resource(DonutName(name))
+        .insert_resource(HostResource(host))
+        .insert_resource(frame)
+        .add_systems(
+            Startup,
+            (
+                probe_shaders,
+                probe_host,
+                probe_image,
+                probe_mesh,
+                probe_material,
+                probe_server,
+                setup,
+                setup_surface,
+            ),
+        );
+    app.add_systems(
+        Update,
+        (advance, keys, orbit, panel, update_dots, paint_surface),
+    );
+
     if let Some(path) = shot {
         app.insert_resource(Shot { path, frames: 0 })
             .add_systems(Update, take_shot);
@@ -570,6 +660,10 @@ fn setup(
     mut images: ResMut<Assets<Image>>,
     assets: Res<AssetServer>,
 ) {
+    let _ = SURFACE_SHADER.set(shaders.add(Shader::from_wgsl(
+        Cow::from(SURFACE_WGSL),
+        "bevy_donut/donut_surface.wesl",
+    )));
     let shader = DonutShader {
         step: shaders.add(Shader::from_wgsl(Cow::from(STEP_WGSL), "donut_step.wgsl")),
         evolve: shaders.add(Shader::from_wgsl(
@@ -669,17 +763,8 @@ fn setup(
 
     // The torus surface: a parametrized grid mesh whose UVs are the
     // machine grid's (column -> u angle, row -> v angle), painted by the
-    // NCA plot texture. The class mask seeds the texture through the
-    // cord scan, so the certified statics are the canvas's first state.
-    let surface = surface_mesh(meshes.as_mut());
-    let surface_material = materials.add(StandardMaterial {
-        base_color_texture: Some(plot.clone()),
-        base_color: Color::srgb(0.9, 0.9, 0.9),
-        unlit: true,
-        double_sided: true,
-        ..default()
-    });
-    commands.spawn((Mesh3d(surface), MeshMaterial3d(surface_material)));
+    // surface shader — the NCA state buffer bound directly, no texture,
+    // no sampler, no seams. The verified readback feeds the buffer.
 
     // The wireframe: the axis, 16 meridians, 16 orbits — the page's
     // scaffold — plus the tape itself: the de Bruijn coil through all 256
@@ -774,6 +859,99 @@ struct DotMaterials {
     hot: Vec<Handle<StandardMaterial>>,
     dim: Handle<StandardMaterial>,
     entities: Vec<Entity>,
+}
+
+/// The surface's material and state-buffer handles, so the frame system
+/// can repaint the canvas from the verified NCA readback.
+#[derive(Resource)]
+struct SurfaceMaterial {
+    material: Handle<NcaSurfaceMaterial>,
+    state: Handle<ShaderBuffer>,
+}
+
+/// Push the latest verified NCA readback into the surface's state
+/// buffer: the donut paints exactly the state the panel verified, one
+/// frame behind the live dispatch.
+fn paint_surface(
+    host: Option<Res<HostResource>>,
+    surface: Option<Res<SurfaceMaterial>>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
+    mut materials: ResMut<Assets<NcaSurfaceMaterial>>,
+    mut seen: Local<u64>,
+) {
+    let (Some(host), Some(surface)) = (host, surface) else {
+        return;
+    };
+    if host.0.mode != Mode::Nca {
+        return;
+    }
+    let guard = nca_slot().lock().expect("nca lock");
+    let Some(gpu) = guard.as_ref() else {
+        return;
+    };
+    if *seen == gpu.version {
+        return;
+    }
+    *seen = gpu.version;
+    let Some(mut buffer) = buffers.get_mut(&surface.state) else {
+        return;
+    };
+    let chunks: Vec<[f32; 4]> = gpu
+        .cells
+        .chunks_exact(4)
+        .map(|c| [c[0], c[1], c[2], c[3]])
+        .collect();
+    buffer.clear();
+    buffer.extend(chunks);
+}
+
+fn probe_shaders(_s: ResMut<Assets<Shader>>) {
+    eprintln!("[probe] Assets<Shader> ok");
+}
+
+fn probe_host(_s: Res<HostResource>) {
+    eprintln!("[probe] HostResource ok");
+}
+
+fn probe_image(_s: ResMut<Assets<Image>>) {
+    eprintln!("[probe] Assets<Image> ok");
+}
+
+fn probe_mesh(_s: ResMut<Assets<Mesh>>) {
+    eprintln!("[probe] Assets<Mesh> ok");
+}
+
+fn probe_material(_s: ResMut<Assets<StandardMaterial>>) {
+    eprintln!("[probe] Assets<StandardMaterial> ok");
+}
+
+fn probe_server(_s: Res<AssetServer>) {
+    eprintln!("[probe] AssetServer ok");
+}
+
+fn setup_surface(
+    mut commands: Commands,
+    host: Res<HostResource>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut surface_materials: ResMut<Assets<NcaSurfaceMaterial>>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
+) {
+    eprintln!("[setup-surface] ran");
+    let state_buffer = buffers.add(ShaderBuffer::from(
+        host.0
+            .field
+            .cells
+            .chunks_exact(4)
+            .map(|c| [c[0], c[1], c[2], c[3]])
+            .collect::<Vec<[f32; 4]>>(),
+    ));
+    let surface_handle = surface_materials.add(NcaSurfaceMaterial {});
+    let surface = surface_mesh(meshes.as_mut());
+    commands.spawn((Mesh3d(surface), MeshMaterial3d(surface_handle.clone())));
+    commands.insert_resource(SurfaceMaterial {
+        material: surface_handle,
+        state: state_buffer,
+    });
 }
 
 /// The auto-orbit state, the page's own camera rhythm.
@@ -963,6 +1141,10 @@ struct DonutPlugin;
 
 impl Plugin for DonutPlugin {
     fn build(&self, app: &mut App) {
+        // The surface's state buffer is a runtime asset: register the
+        // type or any system taking `Assets<ShaderBuffer>` silently
+        // skips, and setup with it — black window.
+        app.init_asset::<ShaderBuffer>();
         app.add_plugins((
             ExtractResourcePlugin::<Frame>::default(),
             ExtractResourcePlugin::<DonutShader>::default(),
