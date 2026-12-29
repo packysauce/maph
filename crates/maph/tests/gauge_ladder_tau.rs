@@ -194,4 +194,43 @@ fn ladder_tau_receipt() {
             println!("\ncoarse/fine ratio: {:.2}", coarse / fine);
         }
     }
+    // The fixed-lag table: even where tau is censored, the correlation
+    // VALUES at a shared lag compare the levels directly — the question
+    // "did big stuff correlate faster?" reads off this table.
+    let lags = [10usize, 50, 100, 300.min(window - 1)];
+    println!("\nfixed-lag correlations (mean over sampled blocks):");
+    print!("  lag |");
+    for &block in &blocks {
+        print!(" {:>7}²", block);
+    }
+    println!();
+    for &lag in &lags {
+        print!(" {:>4} |", lag);
+        for (k, _) in blocks.iter().enumerate() {
+            let mut c = 0.0f64;
+            for b in 0..samples * samples {
+                c += lag_correlation(&series[k], b, lag);
+            }
+            print!(" {:8.4}", c / (samples * samples) as f64);
+        }
+        println!();
+    }
+    // Coherence: the mean |sum|/n² per level. A block whose sum vector is
+    // near zero has no well-defined direction — its "fast decorrelation"
+    // is a noise lottery, not motion. This column separates real mobility
+    // from incoherent jitter.
+    print!("  coh |");
+    for (k, &block) in blocks.iter().enumerate() {
+        let mut coh = 0.0f64;
+        let n2 = (block * block) as f64;
+        for b in 0..samples * samples {
+            for t in 0..series[k].len() {
+                let (c, s) = series[k][t][b];
+                coh += (c.hypot(s)) / n2;
+            }
+        }
+        let count = (samples * samples * series[k].len()) as f64;
+        print!(" {:8.4}", coh / count);
+    }
+    println!();
 }
