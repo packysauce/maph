@@ -5,21 +5,26 @@
 //! THE FOUR PIECES, exactly as designed:
 //!
 //! 1. THE FAMILY ENUMERATOR ([`crate::structure::vanishing`], riding this
-//!    module's [`enumerate_families`]): the binary-row template law — the
-//!    wheel-arc families p = 1, 3, 5, 7 with (p+1)/2 members each, the
-//!    B-wheel exclusions peeling the powers of two, the J-staircases
-//!    peeling the odds — plus the positivity limit. No pairwise calls.
+//!    module's [`enumerate_families`]): the closed-form template law —
+//!    the staggered staircase at ANY even rung q, the wheel-arc families
+//!    p = 1 and the odd primes p ≤ q−1 with (p+1)/2 members each, the
+//!    B-wheel exclusions peeling the binary tower first, the
+//!    J-staircases peeling the transposed arc (the wide families) or
+//!    the ascending arc (the narrow ones) — plus the positivity limit.
+//!    No pairwise calls.
 //!
 //! 2. THE MODE-ASSIGNMENT PRUNER ([`prune`]): the candidate's
 //!    coefficients must sit in the small-integer alphabet (|c| ≤ 3 —
 //!    the verified facet alphabet), the candidate's wheel structure is
-//!    checked against the classical length law, and the scenario group's
-//!    orbit canonicalisation collapses the rotations — the marginal
-//!    orbit signature dedupes classes BEFORE any facet pair is touched.
+//!    checked against the family table, and the scenario group's
+//!    orbit canonicalisation collapses the rotations — the orbit
+//!    minimum while the orbit walks under [`ORBIT_CAP`], the
+//!    row-lit-count invariant beyond it, and either way the dedupe
+//!    fires BEFORE any facet pair is touched.
 //!
 //! 3. THE ZERO-SET EVALUATOR ([`evaluate`]): the candidate functional,
-//!    in the Collins–Gisin affine basis (the walked 45-wide basis the
-//!    banked rays live in), evaluated at EVERY vertex of the product
+//!    in the Collins–Gisin affine basis (the 6q−3-wide basis the
+//!    walked rays live in), evaluated at EVERY vertex of the product
 //!    lattice by exact integer dot products; the zero set = the tight
 //!    mask.
 //!
@@ -29,9 +34,14 @@
 //!    ([`crate::search::gale_dd::ray_from_tight_mask`] — nullity one,
 //!    the convexity certificate); the class dedupes by orbit signature.
 //!
-//! The exam (examples/spitter_exam.rs) grades this against the banked
-//! `bell_2228_classes.masks` oracle: 11 classes, 129,096 facets, the
-//! byte-comparison of the tight-mask sets.
+//! The exam (examples/spitter_exam.rs) grades this twice: against the
+//! banked `bell_2228_classes.masks` oracle (11 classes, 129,096
+//! facets, the byte-comparison of the tight-mask sets, fresh
+//! orbit-equal walks at q = 2, 4, 6), and — the closed form's first
+//! new-rung run — at q = 12: 17 candidates, 17 certified classes, the
+//! pre-registered oracles (the birth law's 17, the mode law's 69, the
+//! machine laws, the corner embedding, the 31,407,656-facet orbit
+//! ledger), ZERO pairwise work.
 
 use std::collections::HashMap;
 
@@ -103,39 +113,30 @@ pub fn cg_table(sa: usize, oa: usize, sb: usize, ob: usize) -> Vec<Vec<i128>> {
     out
 }
 
-/// The wheel positions 1..=q-1 with `excluded` removed (the B-wheel set T).
-fn wheel_without(excluded: &[usize], q: usize) -> Vec<usize> {
-    (1..q).filter(|b| !excluded.contains(b)).collect()
-}
-
 /// PIECE 1 — the family enumerator: the binary-row template law's
-/// candidates at rung q, plus the positivity limit.
+/// candidates at even rung q, plus the positivity limit.
 ///
-/// The candidates come from the walked family table
-/// ([`crate::structure::vanishing::binary_row_family_table`]): family p
-/// carries (p+1)/2 members at staggered staircase positions; the
-/// member's CG shape: A = (0, +1) (the x=1 marginal), B(y=1) = +1 on the
-/// member's B-wheel set T, J(0,0) = +1 on the member's staircase set S,
-/// J(1,0) = −1 on the same, J(0,1) = −1 on T, J(1,1) = −1 on T,
-/// homogeneous tail 0. The positivity limit: T full, S empty, J(1,1) =
-/// −1, tail −1. The count crosses the nesting accumulator
-/// (`families(q) − 1` templates + positivity).
+/// The candidates come from the closed-form family table
+/// ([`crate::structure::vanishing::binary_row_family_table_q`]): family
+/// p (the odd primes ≤ q−1 descending, then the base p = 1) staggers by
+/// s = (q−1−p)/2 and carries (p+1)/2 members; the member's CG shape:
+/// A = (0, +1) (the x=1 marginal), B(y=1) = +1 on the member's B-wheel
+/// set T, J(0,0) = +1 on the member's staircase set S, J(1,0) = −1 on
+/// the same, J(0,1) = −1 on T, J(1,1) = −1 on T, homogeneous tail 0.
+/// The positivity limit: T full, S empty, J(1,1) = −1, tail −1. The
+/// count crosses the nesting accumulator (`families(q) − 1` templates
+/// + positivity) at every rung — the composite rows stay silent.
 pub fn enumerate_families(q: usize) -> Vec<Candidate> {
     let mut out = Vec::new();
     let wheel: Vec<usize> = (1..q).collect();
-    if q == 8 {
-        for (family, member, t_set, s_set) in crate::structure::vanishing::binary_row_family_table()
-        {
-            out.push(Candidate {
-                family,
-                member,
-                positivity: false,
-                row: template_row(q, &t_set, &s_set, 0),
-            });
-        }
-    } else {
-        // the wider rungs are the named sequel; refuse honestly
-        panic!("the template table is walked at q = 8; q = {q} is the sequel");
+    for (family, member, t_set, s_set) in crate::structure::vanishing::binary_row_family_table_q(q)
+    {
+        out.push(Candidate {
+            family,
+            member,
+            positivity: false,
+            row: template_row(q, &t_set, &s_set, 0),
+        });
     }
     // the positivity limit: the degenerate member (T full, S empty)
     out.push(Candidate {
@@ -153,40 +154,40 @@ pub fn enumerate_families(q: usize) -> Vec<Candidate> {
     out
 }
 
-/// The template's CG row at q = 8 from its (T, S) wheel sets.
+/// The template's CG row at even rung q from its (T, S) wheel sets.
 ///
-/// Layout: [alice(2)] [bob y=0 (7)] [bob y=1 (7)] [joint (0,0) (7)]
-/// [(0,1) (7)] [(1,0) (7)] [(1,1) (7)] [hom]. q = 8 hard-binds the
-/// block widths (2, 7, 7, 7, 7, 7, 7, 1) — the rung the exam walks.
+/// Layout: [alice(2)] [bob y=0 (q−1)] [bob y=1 (q−1)] [joint (0,0)
+/// (q−1)] [(0,1) (q−1)] [(1,0) (q−1)] [(1,1) (q−1)] [hom] — width
+/// 6q − 3, the legal-mode count (the mode law: the walked widths
+/// 9, 21, 33, 45 at q = 2, 4, 6, 8; 69 at q = 12).
 fn template_row(q: usize, t_set: &[usize], s_set: &[usize], hom: i128) -> Vec<i128> {
-    assert_eq!(q, 8, "the template law is walked at q = 8");
     let in_set = |set: &[usize], b: usize| set.contains(&b);
-    let mut row = Vec::with_capacity(45);
+    let mut row = Vec::with_capacity(6 * q - 3);
     // alice: (x=0,a=1), (x=1,a=1): the x=1 marginal carries the anchor +1
     row.push(0);
     row.push(1);
     // bob y=0: zeros
-    for _ in 0..7 {
+    for _ in 0..q - 1 {
         row.push(0);
     }
     // bob y=1: +1 on T
-    for b in 1..8 {
+    for b in 1..q {
         row.push(in_set(t_set, b) as i128);
     }
     // joint (0,0): +1 on S
-    for b in 1..8 {
+    for b in 1..q {
         row.push(in_set(s_set, b) as i128);
     }
     // joint (0,1): -1 on T
-    for b in 1..8 {
+    for b in 1..q {
         row.push(-(in_set(t_set, b) as i128));
     }
     // joint (1,0): -1 on S
-    for b in 1..8 {
+    for b in 1..q {
         row.push(-(in_set(s_set, b) as i128));
     }
     // joint (1,1): -1 on T
-    for b in 1..8 {
+    for b in 1..q {
         row.push(-(in_set(t_set, b) as i128));
     }
     row.push(hom);
@@ -194,29 +195,28 @@ fn template_row(q: usize, t_set: &[usize], s_set: &[usize], hom: i128) -> Vec<i1
 }
 
 /// The positivity limit's CG row: A = (0,+1), B(y=1) full, J(1,1) = −1,
-/// tail −1 (the decoded positivity functional, verified zeros = the
-/// 240-tight oracle mask).
+/// tail −1 (the decoded positivity functional; the tight count is the
+/// closed form 2q(2q−1) — 240 at q = 8, 552 at q = 12).
 fn positivity_row(q: usize, wheel: &[usize]) -> Vec<i128> {
-    assert_eq!(q, 8, "the positivity limit is walked at q = 8");
-    let mut row = Vec::with_capacity(45);
+    let mut row = Vec::with_capacity(6 * q - 3);
     row.push(0);
     row.push(1);
-    for _ in 0..7 {
+    for _ in 0..q - 1 {
         row.push(0);
     }
-    for b in 1..8 {
+    for b in 1..q {
         row.push(wheel.contains(&b) as i128);
     }
-    for _ in 0..7 {
+    for _ in 0..q - 1 {
         row.push(0); // joint (0,0)
     }
-    for _ in 0..7 {
+    for _ in 0..q - 1 {
         row.push(0); // joint (0,1)
     }
-    for _ in 0..7 {
+    for _ in 0..q - 1 {
         row.push(0); // joint (1,0)
     }
-    for _ in 0..7 {
+    for _ in 0..q - 1 {
         row.push(-1); // joint (1,1)
     }
     row.push(-1);
@@ -265,21 +265,18 @@ pub struct PruneCensus {
 
 /// The wheel-structure gate: the candidate's B-wheel set T and
 /// J-staircase set S, read back off the CG row, must be a row of the
-/// walked family table — the classical lane's structural constraint on
-/// the family assignment. The positivity limit carries its own
-/// degenerate shape and passes by its flag.
+/// closed-form family table — the classical lane's structural
+/// constraint on the family assignment. The positivity limit carries
+/// its own degenerate shape and passes by its flag.
 fn wheel_structure_legal(cand: &Candidate, q: usize) -> bool {
     if cand.positivity {
         return true;
     }
-    if q != 8 {
-        return false; // the walked law is the q = 8 instance
-    }
-    // read T off the bob-y=1 block (row entries 9..16 are b = 1..7) and
-    // S off the joint (0,0) block (entries 16..23)
-    let t_set: Vec<usize> = (1..8).filter(|&b| cand.row[8 + b] == 1).collect();
-    let s_set: Vec<usize> = (1..8).filter(|&b| cand.row[15 + b] == 1).collect();
-    crate::structure::vanishing::binary_row_family_table()
+    // read T off the bob-y=1 block (entry q + b for b in 1..q) and S
+    // off the joint (0,0) block (entry 2q + b − 1)
+    let t_set: Vec<usize> = (1..q).filter(|&b| cand.row[q + b] == 1).collect();
+    let s_set: Vec<usize> = (1..q).filter(|&b| cand.row[2 * q + b - 1] == 1).collect();
+    crate::structure::vanishing::binary_row_family_table_q(q)
         .iter()
         .any(|(_, _, t, s)| *t == t_set && *s == s_set)
 }
@@ -361,9 +358,115 @@ pub struct ClassRecord {
     pub member: usize,
     pub positivity: bool,
     pub mask: Vec<u64>,
+    /// The orbit-minimum canonical form while the orbit stays under
+    /// [`ORBIT_CAP`] (the exact route, byte-identical to
+    /// [`crate::search::pivot::canonical_mask_by_orbit`]); beyond the
+    /// cap, the row-lit-count invariant key — an orbit constant, so
+    /// still a sound dedupe signature, four words long.
     pub canonical: Vec<u64>,
     pub ray: Vec<i128>,
     pub tight: usize,
+}
+
+/// The orbit-walk cap for the exact canonical route: orbits larger than
+/// this fall back to the row-lit-count invariant. Every q8 class walks
+/// under the cap (the largest banked orbit is 31,360); at q12 the six
+/// smallest do.
+pub const ORBIT_CAP: usize = 100_000;
+
+/// The exact orbit minimum with a size cap: the BFS over the scenario
+/// group's generators, mirroring
+/// [`crate::search::pivot::canonical_mask_by_orbit`], aborted when the
+/// orbit exceeds `cap` — `None` then, and the caller falls back to the
+/// orbit invariant.
+fn orbit_min_capped(
+    mask: &[u64],
+    generators: &[Vec<usize>],
+    n: usize,
+    cap: usize,
+) -> Option<Vec<u64>> {
+    let words = n.div_ceil(64);
+    let mut seen: std::collections::HashSet<Vec<u64>> = std::collections::HashSet::new();
+    let mut min = mask.to_vec();
+    let mut stack = vec![mask.to_vec()];
+    seen.insert(mask.to_vec());
+    while let Some(cur) = stack.pop() {
+        for g in generators {
+            let mut img = vec![0u64; words];
+            for v in 0..n {
+                if (cur[v / 64] >> (v % 64)) & 1 == 1 {
+                    let w = g[v];
+                    img[w / 64] |= 1u64 << (w % 64);
+                }
+            }
+            if seen.insert(img.clone()) {
+                if img < min {
+                    min = img.clone();
+                }
+                if seen.len() > cap {
+                    return None;
+                }
+                stack.push(img);
+            }
+        }
+    }
+    Some(min)
+}
+
+/// The row-lit-count invariant of a binary-row mask: the sorted
+/// per-Alice-row popcounts. The relabels permute the four rows and
+/// relabel each row's columns, so the count multiset is an orbit
+/// constant — distinct keys certify distinct orbits (a template's
+/// counts are (qa, qb, q²−qb, q²−qa) for its complement pair
+/// (a, b); positivity's are (q(q−1), q², q², q²)).
+fn row_count_invariant(mask: &[u64], q: usize) -> Vec<u64> {
+    let cols = q * q;
+    let mut counts = [0u64; 4];
+    for (i, c) in counts.iter_mut().enumerate() {
+        let mut lit = 0u64;
+        for v in i * cols..(i + 1) * cols {
+            if (mask[v / 64] >> (v % 64)) & 1 == 1 {
+                lit += 1;
+            }
+        }
+        *c = lit;
+    }
+    counts.sort_unstable();
+    counts.to_vec()
+}
+
+/// The stabiliser law (the orbit ledger, closed form): the template
+/// class of complement pair (a, b) — a = |C_T| ≤ b = |C_S| ≤ q/2 —
+/// has orbit
+///
+/// `16·(q!)² / [a!(q−a)! · b!(q−b)! · δ]`,
+///
+/// `δ = 2·[a=b] · 2·[b=q/2] · 2·[a=b=q/2]`: the axis exchange on the
+/// diagonal spellings, the B-side half-swap (Alice's setting relabel
+/// composed with the B ↔ C_B flip) at the half-complement, and the
+/// both-flip at the corner. Verified against the banked q8 orbit table
+/// 11/11 and BFS-walked fresh at q = 4 (total 424) and q = 6 (total
+/// 7,736, the walked ledger).
+pub fn template_orbit_size(q: usize, a: usize, b: usize) -> u128 {
+    let f = crate::search::periodic::factorial;
+    let group = 16 * f(q) * f(q);
+    let mut denom = f(a) * f(q - a) * f(b) * f(q - b);
+    if a == b {
+        denom *= 2;
+    }
+    if b == q / 2 {
+        denom *= 2;
+    }
+    if a == b && a == q / 2 {
+        denom *= 2;
+    }
+    group / denom
+}
+
+/// The positivity limit's orbit: `8q` (the banked 64 at q = 8; the
+/// reserved pair's router face).
+pub const fn positivity_orbit_size(q: usize) -> u128 {
+    8 * q as u128
 }
 
 /// The full four-piece run at the binary row (2,2,2,q): enumerate,
@@ -380,6 +483,11 @@ pub struct SpitReport {
     pub certified: usize,
     pub refused_cert: Vec<String>,
     pub classes: Vec<ClassRecord>,
+    /// The classes whose canonical was the exact orbit minimum.
+    pub canonical_exact: usize,
+    /// The classes deduped by the row-lit-count invariant (orbit
+    /// beyond [`ORBIT_CAP`]).
+    pub canonical_invariant: usize,
     pub pairwise_pairs_touched: u64,
     pub elapsed_s: f64,
 }
@@ -411,12 +519,16 @@ pub fn spit_binary_row(q: usize) -> Result<SpitReport, String> {
     let values: Vec<Vec<i128>> = candidates.iter().map(|c| evaluate(c, &table)).collect();
 
     // PIECE 2: prune (alphabet + wheel law + orbit canonicalisation).
-    // The canonical form is the FULL orbit minimum
-    // ([`crate::search::pivot::canonical_mask_by_orbit`]): the hybrid's
-    // grid fallback is a subgroup invariant at this rung and collides
-    // distinct classes, so the spitter pays the exact orbit walk.
-    let canonical =
-        |mask: &[u64]| crate::search::pivot::canonical_mask_by_orbit(sa, oa, sb, ob, mask);
+    // The canonical form is the FULL orbit minimum while the orbit
+    // walks under [`ORBIT_CAP`] — byte-identical to the exact route
+    // ([`crate::search::pivot::canonical_mask_by_orbit`]) at every
+    // walked rung — and the row-lit-count invariant beyond it (the
+    // q12 giant orbits): an orbit constant, so the dedupe stays sound.
+    let generators = crate::search::facets::vertex_generators(sa, oa, sb, ob);
+    let canonical = |mask: &[u64]| match orbit_min_capped(mask, &generators, vertices, ORBIT_CAP) {
+        Some(min) => min,
+        None => row_count_invariant(mask, q),
+    };
     let (keep, census) = prune(&candidates, &values, words, q, &canonical);
 
     // PIECE 4: certify each survivor; the class dedupe by orbit signature
@@ -450,6 +562,14 @@ pub fn spit_binary_row(q: usize) -> Result<SpitReport, String> {
         }
     }
 
+    // the canonical route's honest census: the exact orbit minima vs
+    // the invariant keys (the giant orbits beyond the cap)
+    let canonical_exact = classes
+        .iter()
+        .filter(|c| c.canonical.len() == words)
+        .count();
+    let canonical_invariant = classes.len() - canonical_exact;
+
     Ok(SpitReport {
         q,
         vertices,
@@ -461,6 +581,8 @@ pub fn spit_binary_row(q: usize) -> Result<SpitReport, String> {
         certified: classes.len(),
         refused_cert,
         classes,
+        canonical_exact,
+        canonical_invariant,
         pairwise_pairs_touched: 0,
         elapsed_s: t0.elapsed().as_secs_f64(),
     })
@@ -487,9 +609,152 @@ mod tests {
 
     #[test]
     fn the_template_enumeration_counts_the_nesting_law() {
+        // every even rung: templates + positivity = the accumulator
+        for (q, census) in [(2usize, 2usize), (4, 4), (6, 7), (8, 11), (12, 17)] {
+            let candidates = enumerate_families(q);
+            assert_eq!(
+                candidates.len(),
+                crate::search::periodic::families(q),
+                "the enumerator left the nesting law at q = {q}"
+            );
+            assert_eq!(candidates.len(), census, "the census at q = {q}");
+            assert_eq!(candidates.iter().filter(|c| c.positivity).count(), 1);
+        }
+        // q = 8's walked shape: 10 templates (1 + 2 + 3 + 4) + positivity
         let candidates = enumerate_families(8);
-        // 10 templates (1 + 2 + 3 + 4) + the positivity limit = 11
         assert_eq!(candidates.len(), 11);
-        assert_eq!(candidates.iter().filter(|c| c.positivity).count(), 1);
+    }
+
+    #[test]
+    fn the_candidate_rows_are_the_closed_form_byte_for_byte() {
+        // the emitted CG rows are exactly the closed-form table's
+        // spellings — the q8 instance is the walked oracle decode
+        let table = crate::structure::vanishing::binary_row_family_table_q(8);
+        let all = enumerate_families(8);
+        let candidates: Vec<&Candidate> = all.iter().filter(|c| !c.positivity).collect();
+        assert_eq!(candidates.len(), table.len());
+        for (c, (p, m, t, s)) in candidates.iter().zip(table.iter()) {
+            assert_eq!(c.family, *p);
+            assert_eq!(c.member, *m);
+            // the row IS the (T, S) spelling: read it back through the
+            // same offsets the wheel gate uses
+            let t_set: Vec<usize> = (1..8).filter(|&b| c.row[8 + b] == 1).collect();
+            let s_set: Vec<usize> = (1..8).filter(|&b| c.row[15 + b] == 1).collect();
+            assert_eq!(t_set, *t, "family {p} member {m} T-set");
+            assert_eq!(s_set, *s, "family {p} member {m} S-set");
+        }
+    }
+
+    #[test]
+    fn the_width_is_the_mode_law_six_q_minus_three() {
+        // the template row's width = the legal-mode count 6q-3, the
+        // pre-registered oracle at q12 (69)
+        for q in [2usize, 4, 6, 8, 12] {
+            let candidates = enumerate_families(q);
+            assert!(
+                candidates.iter().all(|c| c.row.len() == 6 * q - 3),
+                "a candidate left the mode law's width at q = {q}"
+            );
+            assert_eq!(
+                crate::search::gale_dd::cg_affine_dim(2, 2, 2, q) + 1,
+                6 * q - 3,
+                "the CG affine width left the mode law at q = {q}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_stabiliser_law_reproduces_the_banked_q8_orbit_table() {
+        // the banked table (theorems.rs's Q8_ORBIT_TABLE, the certified
+        // q8 census 129,096): the closed form must reproduce it 11/11
+        let banked: [u128; 11] = [
+            64, 512, 3584, 7168, 4480, 6272, 25088, 15680, 25088, 31360, 9800,
+        ];
+        let mut mine = vec![positivity_orbit_size(8)];
+        for (p, members) in [(7usize, 4usize), (5, 3), (3, 2), (1, 1)] {
+            let s = (8 - 1 - p) / 2;
+            for m in 0..members {
+                mine.push(template_orbit_size(8, s + 1, s + 1 + m));
+            }
+        }
+        mine.sort_unstable();
+        let mut banked_sorted = banked;
+        banked_sorted.sort_unstable();
+        assert_eq!(
+            mine, banked_sorted,
+            "the stabiliser law left the banked table"
+        );
+        assert_eq!(
+            mine.iter().sum::<u128>(),
+            129_096,
+            "the ledger total must stay the banked 129,096"
+        );
+        // the generic template orbit 8q^2 and the positivity orbit 8q
+        assert_eq!(template_orbit_size(8, 1, 1), 512);
+        // the q12 prediction: 31,407,656 facets across 17 classes
+        let mut q12 = vec![positivity_orbit_size(12)];
+        for (p, members) in [(11usize, 6usize), (7, 4), (5, 3), (3, 2), (1, 1)] {
+            let s = (12 - 1 - p) / 2;
+            for m in 0..members {
+                q12.push(template_orbit_size(12, s + 1, s + 1 + m));
+            }
+        }
+        assert_eq!(q12.len(), 17);
+        assert_eq!(
+            q12.iter().sum::<u128>(),
+            31_407_656,
+            "the q12 facet-census prediction moved"
+        );
+    }
+
+    #[test]
+    fn the_tight_counts_follow_the_closed_form_at_q12() {
+        // templates: exactly 2q^2 tight; positivity: 2q(2q-1)
+        let (q, sa, oa, sb, ob) = (12usize, 2usize, 2usize, 2usize, 12usize);
+        let table = cg_table(sa, oa, sb, ob);
+        let candidates = enumerate_families(q);
+        for cand in &candidates {
+            let values = evaluate(cand, &table);
+            let tight = values.iter().filter(|&&x| x == 0).count();
+            let expect = if cand.positivity {
+                2 * q * (2 * q - 1)
+            } else {
+                2 * q * q
+            };
+            assert_eq!(
+                tight, expect,
+                "family {} member {} left the tight-count law",
+                cand.family, cand.member
+            );
+        }
+    }
+
+    #[test]
+    fn the_row_count_invariant_separates_the_q12_candidates() {
+        // the invariant keys of the 17 candidates are pairwise distinct
+        // — the giant-orbit dedupe route is sound at the pulse rung
+        let (sa, oa, sb, ob) = (2usize, 2usize, 2usize, 12usize);
+        let table = cg_table(sa, oa, sb, ob);
+        let candidates = enumerate_families(12);
+        let mut keys: Vec<Vec<u64>> = Vec::new();
+        for cand in &candidates {
+            let values = evaluate(cand, &table);
+            let mask = tight_mask(&values, table.len().div_ceil(64));
+            keys.push(row_count_invariant(&mask, 12));
+        }
+        let before = keys.len();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(
+            before,
+            keys.len(),
+            "two q12 candidates share an invariant key"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the even-rung law")]
+    fn the_odd_rungs_are_refused() {
+        let _ = enumerate_families(7);
     }
 }
