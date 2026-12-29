@@ -1,10 +1,14 @@
 # the playground — one workstation, many views
 
 The rendering surface of maph collapses into a single Bevy application.
-`play/src/bevy_donut.rs` (2,768 lines) and `play/src/bevy_nca.rs` (1,310)
+`bevy_donut.rs` (2,768 lines) and `bevy_nca.rs` (1,310)
 each re-implement an app skeleton, and jscpd (min-tokens 30, mild) measures
-3,468 duplicated lines — 18.56% — across `play/src` and the `maph-view`
-examples. This file is the spec the refactor implements against.
+3,468 duplicated lines — 18.56% — across the old `play/` tree and the
+`maph-view` examples. This file is the spec the refactor implements against.
+
+(The fold already happened: the whole `play/` tree lives under
+`crates/maph-view/src/bin/` now — each bin a directory carrying its own
+modules — and the wasm lane rides the workspace's `[profile.web]`.)
 
 ## Measured duplication (the work list, ordered by payoff)
 
@@ -68,16 +72,18 @@ capability feathers lacks.
 ## The verification lane
 
 No server, no background processes. The web build is packed into ONE
-self-contained HTML by the committed Rust helper `play/tools/pack_web.rs`
-(std-only; `rustc -O --edition 2024 play/tools/pack_web.rs -o /tmp/pack_web`):
+self-contained HTML by the committed bin `pack-web`
+(`cargo run -p maph-view --bin pack-web -- <dist> <out.html> [--probe]`;
+std-only, so building it never compiles bevy):
 the loader's module import and the wasm become data: URLs — data: imports
 and fetches work from `file://`, where the dist folder's relative fetches
 are CORS-blocked at origin 'null'. `--probe` injects a never-hiding status
 corner (console/error capture + adapter probe) for diagnosing a black
 frame inside an embedded webview. The loop is:
 
-    trunk build --release -C Trunk-donut.toml --features bevy3d
-    /tmp/pack_web play/dist-donut /tmp/web/donut.html --probe
+    cd crates/maph-view
+    trunk build --release --cargo-profile web -C Trunk-donut.toml --features bevy3d
+    cargo run -p maph-view --bin pack-web -- dist-donut /tmp/web/donut.html --probe
 
 and the preview pane or chat widget opens `/tmp/web/donut.html?mode=<mode>`
 directly. Query strings survive on file:// paths — the URL is still the
