@@ -44,5 +44,7 @@ pub mod toolbox;
 pub mod tools;
 #[cfg(feature = "std")]
 pub mod transcribe;
+#[cfg(feature = "std")]
+pub mod universe;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod work;
