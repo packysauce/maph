@@ -294,7 +294,12 @@ pub fn de_bruijn_sequence<const K: usize, const N: usize>() -> Vec<u16> {
 /// — the de Bruijn sequence of order `M + 1`. Hierholzer's algorithm from
 /// word 0, always the smallest untried letter, so the order is
 /// deterministic.
-fn circuit_words(k: usize, m: usize) -> Vec<u16> {
+///
+/// Public so the perfect-map constructors can reach the runtime engine:
+/// stable Rust takes bare const parameters as generic const args but
+/// rejects expressions like `1 << N`, while runtime arguments take any
+/// expression the shape traits carry.
+pub fn circuit_words(k: usize, m: usize) -> Vec<u16> {
     assert!(m >= 1, "the circuit's words hold at least one letter");
     let circuit_words = power(k, m);
     assert!(
