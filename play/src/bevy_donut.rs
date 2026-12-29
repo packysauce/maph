@@ -58,10 +58,10 @@ fn step(@builtin(global_invocation_id) gid: vec3<u32>) {
     let i = gid.y * 16u + gid.x;
     let current = state[i];
     let d = delta[i];
-    let class = params[0].x;
-    let classes = params[0].y;
-    let moved = params[0].w;
-    state[i] = vec4<f32>(abs(current.x - d), d, class / classes, moved);
+    let class_id = params[0].x;
+    let class_count = params[0].y;
+    let moved_bits = params[0].w;
+    state[i] = vec4<f32>(abs(current.x - d), d, class_id / class_count, moved_bits);
 }
 "#;
 
@@ -82,6 +82,10 @@ struct Host {
     running: bool,
     delta: Mask,
     expected: Mask,
+    /// Monotone execution counter: bumped on every execute and reset. The
+    /// render world applies a delta exactly once per generation, so the
+    /// XOR never lands twice on the same state.
+    generation: u64,
 }
 
 impl Host {
@@ -111,6 +115,7 @@ impl Host {
             running: true,
             delta: [0; WORDS],
             expected,
+            generation: 0,
         }
     }
 
@@ -123,6 +128,7 @@ impl Host {
         self.class = to;
         self.expected = self.machine.state(to);
         self.step += 1;
+        self.generation += 1;
     }
 
     fn step_forward(&mut self) {
@@ -144,6 +150,7 @@ impl Host {
         self.step = 0;
         self.delta = [0; WORDS];
         self.expected = self.machine.state(0);
+        self.generation += 1;
     }
 }
 
@@ -151,6 +158,9 @@ impl Host {
 #[derive(Resource, Clone, ExtractResource)]
 #[extract_app(RenderApp)]
 struct Frame {
+    /// Monotone generation: the render world applies this frame's delta
+    /// exactly once, when it first sees the generation.
+    generation: u64,
     /// One f32 (0.0/1.0) per cell: the delta being executed this frame.
     delta: Vec<f32>,
     class: f32,
@@ -232,6 +242,7 @@ fn frame_of(host: &Host) -> Frame {
     }
     let expected = (0..CELLS).map(|cell| f32::from(bit(&host.expected, cell))).collect();
     Frame {
+        generation: host.generation,
         delta,
         class: host.class as f32,
         classes: host.machine.len() as f32,
@@ -286,7 +297,7 @@ fn setup(
     );
     image.sampler = ImageSampler::nearest();
     let sprite = images.add(image);
-    commands.insert_resource(DonutImage(sprite));
+    commands.insert_resource(DonutImage(sprite.clone()));
 
     let shader = shaders.add(Shader::from_wgsl(Cow::from(STEP_WGSL), "donut_step.wgsl"));
     commands.insert_resource(DonutShader(shader));
@@ -403,6 +414,7 @@ impl Plugin for DonutPlugin {
         ));
         let render_app = app.sub_app_mut(RenderApp);
         render_app
+            .insert_resource(Applied(u64::MAX))
             .add_systems(
                 Render,
                 init_pipeline.run_if(not(resource_exists::<DonutPipeline>)),
@@ -453,7 +465,7 @@ fn init_pipeline(
         entry_point: Some(Cow::from("step")),
         ..default()
     });
-    let cells = (CELLS * 4) as u64;
+    let state_words = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
     let words = (CELLS * core::mem::size_of::<f32>()) as u64;
     let buffer = |label: &'static str, size: u64, usage: BufferUsages| {
         device.create_buffer(&BufferDescriptor {
@@ -465,7 +477,7 @@ fn init_pipeline(
     };
     let state = buffer(
         "donut.state",
-        cells,
+        state_words,
         BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
     );
     // The initial state is the CPU's class 0, written once here; every
@@ -488,14 +500,15 @@ fn init_pipeline(
         ),
         staging: buffer(
             "donut.readback",
-            cells,
+            state_words,
             BufferUsages::MAP_READ | BufferUsages::COPY_DST,
         ),
     });
 }
 
-/// Upload this frame's delta + params (the state buffer only ever changes
-/// through the GPU's own step or the heal).
+/// Upload this frame's delta + params every frame (idempotent writes; the
+/// state buffer only ever changes through the GPU's own step or the heal).
+/// The dispatch applies each generation exactly once.
 fn upload_frame(
     frame: Option<Res<Frame>>,
     pipeline: Option<Res<DonutPipeline>>,
@@ -513,6 +526,10 @@ fn upload_frame(
     queue.write_buffer(&pipeline.params, 0, &params);
 }
 
+/// Which generation the render world last applied.
+#[derive(Resource)]
+struct Applied(u64);
+
 #[derive(Resource)]
 struct DonutBind {
     group: BindGroup,
@@ -528,9 +545,7 @@ fn bind(
     let Some(pipeline) = pipeline else {
         return;
     };
-    let Some(layout) = pipeline_cache.get_bind_group_layout(&pipeline.layout) else {
-        return;
-    };
+    let layout = pipeline_cache.get_bind_group_layout(&pipeline.layout);
     let group = device.create_bind_group(
         None,
         &layout,
@@ -548,15 +563,21 @@ fn bind(
 
 fn dispatch(
     mut context: RenderContext,
+    frame: Option<Res<Frame>>,
     bind: Option<Res<DonutBind>>,
+    mut applied: ResMut<Applied>,
     pipeline_cache: Res<PipelineCache>,
 ) {
-    let Some(bind) = bind else {
+    let (Some(frame), Some(bind)) = (frame, bind) else {
         return;
     };
+    if applied.0 == frame.generation {
+        return;
+    }
     let Some(step) = pipeline_cache.get_compute_pipeline(bind.step) else {
         return;
     };
+    applied.0 = frame.generation;
     let mut pass = context
         .command_encoder()
         .begin_compute_pass(&ComputePassDescriptor::default());
@@ -576,7 +597,7 @@ fn readback(
     let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
         return;
     };
-    let bytes = (CELLS * 4) as u64;
+    let bytes = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
     let mut encoder = device.create_command_encoder(&Default::default());
     encoder.copy_buffer_to_buffer(&pipeline.state, 0, &pipeline.staging, 0, bytes);
     queue.submit(Some(encoder.finish()));
@@ -620,6 +641,14 @@ fn readback(
         queue.write_buffer(&pipeline.state, 0, &bytes);
     }
     let version = READBACK_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
+    if std::env::var("DONUT_TRACE").is_ok() && readback_slot().lock().map(|g| g.is_some()).unwrap_or(false) {
+        let prev = readback_slot().lock().unwrap().as_ref().unwrap();
+        eprintln!(
+            "[trace] readback gen {} step {} class {} matches {} (prev: gen {} step {} class {} matches {})",
+            frame.generation, frame.step as u64, frame.class as usize, matches,
+            prev.step, prev.step, prev.class, prev.matches
+        );
+    }
     *readback_slot().lock().expect("readback lock") = Some(Readback {
         version,
         step: frame.step as u64,
