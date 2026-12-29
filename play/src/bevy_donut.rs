@@ -190,11 +190,25 @@ struct GaugeFragmentIn {
 // group 2 was the older convention and left the surface undrawn.
 @group(3) @binding(0) var<storage, read> gauge_field: array<f32>;
 
+/// The control register: the basis-change phase, 16 bytes, rewritten
+/// per frame. Data registers hold state; controls ride separately.
+struct GaugeParams {
+    hue_drift: f32,
+    _p0: f32,
+    _p1: f32,
+    _p2: f32,
+}
+@group(3) @binding(1) var<uniform> gauge_params: GaugeParams;
+
 const FINE: u32 = 131072u;   // 65536 sites x 2 (phase, flux)
 const BLOCKS: u32 = 32u;     // 32x32 coarse blocks over the 256x256
-// The buffer's last slot: the global hue drift, rewritten by the CPU
-// each frame — a basis change costs one float.
-const DRIFT: u32 = 134144u;
+// The altitude ladder's six levels live at [131072, 134144, 134912,
+// 135104, 135152, 135164) — block circular means at 32², 16², 8², 4²,
+// 2², 1¹ (cos, sin, coherence triples). 135167 floats, uploaded once.
+// The hue drift is NOT in this RAM: it is a control register
+// (gauge_params below), written per frame at 16 bytes — the FPGA rule
+// that data registers hold state and controls ride in their own
+// register, never by re-burning the data bank.
 
 fn hue6(t: f32) -> vec3<f32> {
     let k = (vec3<f32>(t * 6.0) + vec3<f32>(0.0, 4.0, 2.0)) % 6.0;
@@ -225,7 +239,7 @@ fn gas_hue(uv: vec2<f32>) -> vec3<f32> {
     let sinv = mix(mix(c00.y, c10.y, f.x), mix(c01.y, c11.y, f.x), f.y);
     let coh = mix(mix(c00.z, c10.z, f.x), mix(c01.z, c11.z, f.x), f.y);
     let hue = (atan2(sinv, cosv) / 6.28318530718 + 1.0) % 1.0;
-    return vec3<f32>(hue + gauge_field[DRIFT], coh, 0.0);
+    return vec3<f32>(hue + gauge_params.hue_drift, coh, 0.0);
 }
 
 @fragment
@@ -250,22 +264,34 @@ fn fragment(mesh: GaugeFragmentIn) -> @location(0) vec4<f32> {
 
 static GAUGE_SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
 
+/// The control register's Rust side: one basis-change phase and
+/// padding, 16 bytes. The WGSL declares the same shape itself — the
+/// derive makes the layout, not the type.
+#[derive(ShaderType, Clone)]
+struct GaugeParams {
+    hue_drift: f32,
+    _p0: f32,
+    _p1: f32,
+    _p2: f32,
+}
+
 /// The gauge surface's material: the exact field bound as one read-only
-/// storage array, uploaded once — the configuration rests. The global
-/// hue drift rides in the buffer's last slot rather than a uniform: the
-/// storage path is the one this window already proves every frame.
+/// storage array, uploaded once — the configuration rests, a fixed-shape
+/// data register. The global hue drift is the separate control register
+/// (`params`), 16 bytes rewritten per frame.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 struct GaugeSurfaceMaterial {
     /// One buffer, three regions:
     /// `[0 .. 131072)`        — fine field, `site * 2` the matter phase,
     ///                          `site * 2 + 1` the plaquette flux distance;
-    /// `[131072 .. 134144)`   — coarse field, 32x32 blocks of 8x8 sites,
-    ///                          `block * 3` = (cos, sin, coherence) of the
-    ///                          block's circular mean: the renormalized
-    ///                          field the hue reads;
-    /// `[134144]`             — the global hue drift.
+    /// `[131072 .. 135167)`   — the altitude ladder, six coarsenings
+    ///                          (32² … 1¹) as (cos, sin, coherence) triples:
+    ///                          the nested torii the bulk reads.
     #[storage(0, read_only)]
     field: Handle<ShaderBuffer>,
+    /// The control register: the basis-change phase.
+    #[uniform(1)]
+    params: GaugeParams,
 }
 
 impl Material for GaugeSurfaceMaterial {
@@ -1144,6 +1170,41 @@ fn probe_server(_s: Res<AssetServer>) {
     eprintln!("[probe] AssetServer ok");
 }
 
+/// Block circular means over the lattice: each `block × block` window's
+/// phases averaged as unit vectors, returned as (cos, sin, coherence)
+/// triples, row-major, torus-wrapped. The averaging runs on the unit
+/// vectors so a global phase rotation rotates every mean exactly — the
+/// drift stays the basis change the theorem says it is.
+fn block_circular_means(phase: &[f32], side: usize, block: usize) -> Vec<f32> {
+    let blocks = side / block;
+    let mut out = Vec::with_capacity(blocks * blocks * 3);
+    for by in 0..blocks {
+        for bx in 0..blocks {
+            let mut cs = 0.0f32;
+            let mut sn = 0.0f32;
+            for dy in 0..block {
+                for dx in 0..block {
+                    let angle =
+                        phase[(by * block + dy) * side + bx * block + dx] * std::f32::consts::TAU;
+                    cs += angle.cos();
+                    sn += angle.sin();
+                }
+            }
+            let n = (block * block) as f32;
+            let length = (cs * cs + sn * sn).sqrt();
+            let (unit_cs, unit_sn) = if length > 1e-6 {
+                (cs / length, sn / length)
+            } else {
+                (1.0, 0.0)
+            };
+            out.push(unit_cs);
+            out.push(unit_sn);
+            out.push(length / n);
+        }
+    }
+    out
+}
+
 fn setup_surface(
     mut commands: Commands,
     host: Res<HostResource>,
@@ -1187,52 +1248,42 @@ fn setup_surface(
         phase.push(matter.at(x, y) as f32 / 65536.0);
         flux.push(flux_distance(plaquette(&links, x, y)) as f32 / 32768.0);
     }
-    let mut field = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE * 2);
+    let mut field = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE * 2 + 4200);
     for i in 0..GAUGE_SIDE * GAUGE_SIDE {
         field.push(phase[i]);
         field.push(flux[i]);
     }
-    // The coarse field: 32x32 blocks of 8x8 sites, each carrying the
-    // circular mean of its sites' phases as (cos, sin, coherence).
-    // The hue reads this renormalized field; the flux twist stays at
-    // site resolution. The mean is computed on the block's unit
-    // vectors, so a global phase rotation rotates it exactly — the
-    // drift stays the basis change the theorem says it is.
-    const BLOCK: usize = 8;
-    let blocks = GAUGE_SIDE / BLOCK;
-    for by in 0..blocks {
-        for bx in 0..blocks {
-            let mut cs = 0.0f32;
-            let mut sn = 0.0f32;
-            for dy in 0..BLOCK {
-                for dx in 0..BLOCK {
-                    let angle = phase[(by * BLOCK + dy) * GAUGE_SIDE + bx * BLOCK + dx]
-                        * std::f32::consts::TAU;
-                    cs += angle.cos();
-                    sn += angle.sin();
-                }
-            }
-            let n = (BLOCK * BLOCK) as f32;
-            let length = (cs * cs + sn * sn).sqrt();
-            let (unit_cs, unit_sn) = if length > 1e-6 {
-                (cs / length, sn / length)
-            } else {
-                (1.0, 0.0)
-            };
-            field.push(unit_cs);
-            field.push(unit_sn);
-            field.push(length / n);
-        }
+    // The altitude ladder: block circular means at six coarsenings —
+    // 32², 16², 8², 4², 2², 1¹ — each stored as (cos, sin, coherence)
+    // triples. These are the nested torii: a torus of altitude k is the
+    // level set of distance-to-the-core at depth k, and it carries the
+    // field renormalized at that scale. Depth into the bulk = moving up
+    // the ladder, the RG flow as a radial coordinate.
+    let mut ladder_start = Vec::new();
+    let mut coherence_note = String::new();
+    for exponent in 0..6u32 {
+        let block = 8usize << exponent;
+        let means = block_circular_means(&phase, GAUGE_SIDE, block);
+        let n = means.len() / 3;
+        let mean_coh: f32 = (0..n).map(|i| means[i * 3 + 2]).sum::<f32>() / n as f32;
+        let _ = write!(
+            coherence_note,
+            " alt{}({block}²):{mean_coh:.3}",
+            ladder_start.len() / 3
+        );
+        ladder_start.push(field.len());
+        field.extend(means);
     }
-    // The drift slot: a basis change costs one float.
-    field.push(0.0);
+    eprintln!("[gauge ladder] offsets {:?} coherence{coherence_note}", ladder_start);
     let field_buffer = buffers.add(ShaderBuffer::from(field.clone()));
     let gauge_handle = gauge_materials.add(GaugeSurfaceMaterial {
         field: field_buffer.clone(),
-    });
-    commands.insert_resource(GaugeDriftBuffer {
-        field,
-        buffer: field_buffer,
+        params: GaugeParams {
+            hue_drift: 0.0,
+            _p0: 0.0,
+            _p1: 0.0,
+            _p2: 0.0,
+        },
     });
     let gauge_mesh = surface_mesh(meshes.as_mut());
     commands.spawn((
@@ -1243,35 +1294,16 @@ fn setup_surface(
     ));
 }
 
-/// The frozen field plus its live buffer: a ShaderBuffer rewrites
-/// whole, so the drift frame replaces the buffer's last slot by
-/// re-extending the full frozen field with the new drift value.
-#[derive(Resource)]
-struct GaugeDriftBuffer {
-    field: Vec<f32>,
-    buffer: Handle<ShaderBuffer>,
-}
-
-/// The basis drift: the gas's global hue advances one full turn every
-/// 40 seconds. A uniform phase rotation is a global gauge transform —
-/// every covariant difference is bit-exactly invariant, the links do
-/// not move — so this recolours without disturbing a single observable.
-/// Slow on purpose: it is a demonstration of gauge freedom, not fireworks.
-fn gauge_drift(
-    time: Res<Time>,
-    drift: Option<Res<GaugeDriftBuffer>>,
-    mut buffers: ResMut<Assets<ShaderBuffer>>,
-) {
-    let Some(drift) = drift else {
-        return;
-    };
-    let Some(mut buffer) = buffers.get_mut(&drift.buffer) else {
-        return;
-    };
-    let mut whole = drift.field.clone();
-    whole.push(time.elapsed_secs() / 40.0);
-    buffer.clear();
-    buffer.extend(whole);
+/// The control register's writer: the gas's global hue advances one
+/// full turn every 40 seconds. A uniform phase rotation is a global
+/// gauge transform — every covariant difference is bit-exactly
+/// invariant, the links do not move — so this recolours without
+/// disturbing a single observable. 16 bytes per frame; the field RAM
+/// above is never touched after setup.
+fn gauge_drift(time: Res<Time>, mut materials: ResMut<Assets<GaugeSurfaceMaterial>>) {
+    for (_, material) in materials.iter_mut() {
+        material.params.hue_drift = time.elapsed_secs() / 40.0;
+    }
 }
 
 /// Show the surface the mode names: the NCA texture in texture mode,
@@ -1723,17 +1755,24 @@ fn init_pipeline(
     });
 }
 
-/// Upload this frame's delta + params every frame (idempotent writes; the
-/// state buffer only ever changes through the GPU's own step or the heal).
-/// The dispatch applies each generation exactly once.
+/// Upload this frame's delta + params — strobed: only when the
+/// generation actually moved. Registers are written on their enable,
+/// not on every clock; the delta RAM holds its last value otherwise.
+/// (Prepare runs before the render graph, so a strobed write lands
+/// before dispatch reads it.)
 fn upload_frame(
     frame: Option<Res<Frame>>,
     pipeline: Option<Res<DonutPipeline>>,
     queue: Res<RenderQueue>,
+    mut written: Local<u64>,
 ) {
     let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
         return;
     };
+    if *written == frame.generation {
+        return;
+    }
+    *written = frame.generation;
     let delta_bytes: Vec<u8> = frame.delta.iter().flat_map(|v| v.to_le_bytes()).collect();
     queue.write_buffer(&pipeline.delta, 0, &delta_bytes);
     let params: Vec<u8> = [frame.class, frame.classes, frame.step, frame.moved]
