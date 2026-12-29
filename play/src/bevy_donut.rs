@@ -186,37 +186,84 @@ struct GaugeFragmentIn {
     @location(2) uv: vec2<f32>,
 }
 
-@group(2) @binding(0) var<storage, read> gauge_field: array<f32>;
+// Materials bind at group 3 in this bevy (MATERIAL_BIND_GROUP_INDEX);
+// group 2 was the older convention and left the surface undrawn.
+@group(3) @binding(0) var<storage, read> gauge_field: array<f32>;
+
+const FINE: u32 = 131072u;   // 65536 sites x 2 (phase, flux)
+const BLOCKS: u32 = 32u;     // 32x32 coarse blocks over the 256x256
+// The buffer's last slot: the global hue drift, rewritten by the CPU
+// each frame — a basis change costs one float.
+const DRIFT: u32 = 134144u;
 
 fn hue6(t: f32) -> vec3<f32> {
     let k = (vec3<f32>(t * 6.0) + vec3<f32>(0.0, 4.0, 2.0)) % 6.0;
     return clamp(abs(k - 3.0) - 1.0, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+/// The coarse field at block `(bx, bx_wrap, by)`, torus-wrapped: the
+/// circular mean's (cos, sin, coherence) triple.
+fn coarse(bx: i32, by: i32) -> vec3<f32> {
+    let x = u32((bx + 32) % 32);
+    let y = u32((by + 32) % 32);
+    let base = FINE + (y * BLOCKS + x) * 3u;
+    return vec3<f32>(gauge_field[base], gauge_field[base + 1u], gauge_field[base + 2u]);
+}
+
+/// Bilinear sample of the coarse circular-mean field at the fragment's
+/// UV, wrap-aware: the smooth rainbow gas over the block lattice.
+fn gas_hue(uv: vec2<f32>) -> vec3<f32> {
+    let p = vec2<f32>(uv.x, uv.y) * f32(BLOCKS) - vec2<f32>(0.5);
+    let fl = floor(p);
+    let f = fract(p);
+    let c00 = coarse(i32(fl.x), i32(fl.y));
+    let c10 = coarse(i32(fl.x) + 1, i32(fl.y));
+    let c01 = coarse(i32(fl.x), i32(fl.y) + 1);
+    let c11 = coarse(i32(fl.x) + 1, i32(fl.y) + 1);
+    // average the (cos, sin) pairs, then coherence = mean |vector|
+    let cosv = mix(mix(c00.x, c10.x, f.x), mix(c01.x, c11.x, f.x), f.y);
+    let sinv = mix(mix(c00.y, c10.y, f.x), mix(c01.y, c11.y, f.x), f.y);
+    let coh = mix(mix(c00.z, c10.z, f.x), mix(c01.z, c11.z, f.x), f.y);
+    let hue = (atan2(sinv, cosv) / 6.28318530718 + 1.0) % 1.0;
+    return vec3<f32>(hue + gauge_field[DRIFT], coh, 0.0);
+}
+
 @fragment
 fn fragment(mesh: GaugeFragmentIn) -> @location(0) vec4<f32> {
+    let gas = gas_hue(mesh.uv);
+    let h = hue6(gas.x);
     let x = u32(min(mesh.uv.x, 0.99999) * 256.0);
     let y = u32(min(mesh.uv.y, 0.99999) * 256.0);
     let site = x + 256u * y;
-    let h = hue6(gauge_field[site * 2u]);
+    // the twist layer stays at site resolution: the chutes are crisp
+    let twist = 1.0 - 0.55 * gauge_field[site * 2u + 1u];
+    // incoherent gas washes toward gray: saturation is the coherence
+    let sat = 0.30 + 0.70 * gas.y;
     let lam = max(
         dot(normalize(mesh.world_normal), normalize(vec3<f32>(0.45, -0.5, 0.74))),
         0.0,
     );
-    let shade = 0.28 + 0.72 * lam;
-    let twist = 1.0 - 0.55 * gauge_field[site * 2u + 1u];
-    return vec4<f32>(h * shade * twist, 1.0);
+    let shade = 0.34 + 0.66 * lam;
+    return vec4<f32>(h * sat * shade * twist, 1.0);
 }
 "#;
 
 static GAUGE_SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
 
-/// The gauge surface's material: the exact field bound as two read-only
-/// storage arrays, uploaded once — the configuration rests.
+/// The gauge surface's material: the exact field bound as one read-only
+/// storage array, uploaded once — the configuration rests. The global
+/// hue drift rides in the buffer's last slot rather than a uniform: the
+/// storage path is the one this window already proves every frame.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 struct GaugeSurfaceMaterial {
-    /// Interleaved: `site * 2` is the matter phase, `site * 2 + 1` the
-    /// plaquette flux distance — one storage binding carries the field.
+    /// One buffer, three regions:
+    /// `[0 .. 131072)`        — fine field, `site * 2` the matter phase,
+    ///                          `site * 2 + 1` the plaquette flux distance;
+    /// `[131072 .. 134144)`   — coarse field, 32x32 blocks of 8x8 sites,
+    ///                          `block * 3` = (cos, sin, coherence) of the
+    ///                          block's circular mean: the renormalized
+    ///                          field the hue reads;
+    /// `[134144]`             — the global hue drift.
     #[storage(0, read_only)]
     field: Handle<ShaderBuffer>,
 }
@@ -334,9 +381,20 @@ enum Mode {
     Gauge,
 }
 
+/// The certified checkpoint, inlined for the web (a browser has no
+/// filesystem) and read from disk on the native targets.
+#[cfg(target_arch = "wasm32")]
+const CHECKPOINT_TEXT: &str = include_str!("../assets/bell_2244_34classes.masks");
+
 impl Host {
     fn load() -> Self {
+        #[cfg(target_arch = "wasm32")]
+        let (scenario, rays, masks) =
+            maph::search::gale_dd::parse_checkpoint_text(CHECKPOINT_TEXT)
+                .expect("the embedded checkpoint parses");
+        #[cfg(not(target_arch = "wasm32"))]
         let path = checkpoint_path();
+        #[cfg(not(target_arch = "wasm32"))]
         let (scenario, rays, masks) =
             maph::search::gale_dd::parse_checkpoint_file(std::path::Path::new(&path))
                 .unwrap_or_else(|e| panic!("the donut checkpoint ({path}): {e}"));
@@ -679,6 +737,7 @@ fn main() {
             update_dots,
             paint_surface,
             surface_visibility,
+            gauge_drift,
         ),
     );
 
@@ -1133,9 +1192,47 @@ fn setup_surface(
         field.push(phase[i]);
         field.push(flux[i]);
     }
-    let field_buffer = buffers.add(ShaderBuffer::from(field));
+    // The coarse field: 32x32 blocks of 8x8 sites, each carrying the
+    // circular mean of its sites' phases as (cos, sin, coherence).
+    // The hue reads this renormalized field; the flux twist stays at
+    // site resolution. The mean is computed on the block's unit
+    // vectors, so a global phase rotation rotates it exactly — the
+    // drift stays the basis change the theorem says it is.
+    const BLOCK: usize = 8;
+    let blocks = GAUGE_SIDE / BLOCK;
+    for by in 0..blocks {
+        for bx in 0..blocks {
+            let mut cs = 0.0f32;
+            let mut sn = 0.0f32;
+            for dy in 0..BLOCK {
+                for dx in 0..BLOCK {
+                    let angle = phase[(by * BLOCK + dy) * GAUGE_SIDE + bx * BLOCK + dx]
+                        * std::f32::consts::TAU;
+                    cs += angle.cos();
+                    sn += angle.sin();
+                }
+            }
+            let n = (BLOCK * BLOCK) as f32;
+            let length = (cs * cs + sn * sn).sqrt();
+            let (unit_cs, unit_sn) = if length > 1e-6 {
+                (cs / length, sn / length)
+            } else {
+                (1.0, 0.0)
+            };
+            field.push(unit_cs);
+            field.push(unit_sn);
+            field.push(length / n);
+        }
+    }
+    // The drift slot: a basis change costs one float.
+    field.push(0.0);
+    let field_buffer = buffers.add(ShaderBuffer::from(field.clone()));
     let gauge_handle = gauge_materials.add(GaugeSurfaceMaterial {
-        field: field_buffer,
+        field: field_buffer.clone(),
+    });
+    commands.insert_resource(GaugeDriftBuffer {
+        field,
+        buffer: field_buffer,
     });
     let gauge_mesh = surface_mesh(meshes.as_mut());
     commands.spawn((
@@ -1144,6 +1241,37 @@ fn setup_surface(
         GaugeSurface,
         Visibility::Hidden,
     ));
+}
+
+/// The frozen field plus its live buffer: a ShaderBuffer rewrites
+/// whole, so the drift frame replaces the buffer's last slot by
+/// re-extending the full frozen field with the new drift value.
+#[derive(Resource)]
+struct GaugeDriftBuffer {
+    field: Vec<f32>,
+    buffer: Handle<ShaderBuffer>,
+}
+
+/// The basis drift: the gas's global hue advances one full turn every
+/// 40 seconds. A uniform phase rotation is a global gauge transform —
+/// every covariant difference is bit-exactly invariant, the links do
+/// not move — so this recolours without disturbing a single observable.
+/// Slow on purpose: it is a demonstration of gauge freedom, not fireworks.
+fn gauge_drift(
+    time: Res<Time>,
+    drift: Option<Res<GaugeDriftBuffer>>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
+) {
+    let Some(drift) = drift else {
+        return;
+    };
+    let Some(mut buffer) = buffers.get_mut(&drift.buffer) else {
+        return;
+    };
+    let mut whole = drift.field.clone();
+    whole.push(time.elapsed_secs() / 40.0);
+    buffer.clear();
+    buffer.extend(whole);
 }
 
 /// Show the surface the mode names: the NCA texture in texture mode,
