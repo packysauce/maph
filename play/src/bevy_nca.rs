@@ -12,7 +12,9 @@
 //! `cargo run --features bevy --bin bevy-nca -- --seed blanket --palette 2`
 //!
 //! `--seed blanket` seeds channel 0 from [`maph::pipeline::universe::blanket_derived`]
-//! (the 256x256 perfect map, every 4x4 window exactly once); `--palette N` picks the
+//! (the 256x256 perfect map, every 4x4 window exactly once); `--seed gauge` seeds
+//! channel 0 with the solved matter phase and channel 1 with the plaquette flux
+//! (`S` cycles own -> blanket -> gauge); `--palette N` picks the
 //! plot palette (0 gray, 1 ember, 2 ice, 3 orchid, 4 spectrum) and `P` cycles it live.
 //! (`B` toggles the bare grid: nearest-neighbour, no abs, no bloom, no tonemap, no dither;
 //!  `1`-`4` choose the channel in bare mode; `H` toggles the raw readback panel)
@@ -46,8 +48,52 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_dis
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
+use maph::pipeline::link::{
+    Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, coupled_action, flux_distance,
+    matter_from_blanket, matter_sweep, plaquette, solve_gauss,
+};
 use maph::pipeline::nca::{CHANNELS, Initial, MultiNca, PALETTES};
 use maph::pipeline::universe::blanket_derived;
+
+/// The initial condition: the variant's own noise, the certified
+/// blanket, or the solved gauge field (matter phase on channel 0,
+/// plaquette flux on channel 1).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Seed {
+    Own,
+    Blanket,
+    Gauge,
+}
+
+impl Seed {
+    fn word(self) -> &'static str {
+        match self {
+            Seed::Own => "own seed",
+            Seed::Blanket => "blanket seed",
+            Seed::Gauge => "gauge seed",
+        }
+    }
+    fn next(self) -> Self {
+        match self {
+            Seed::Own => Seed::Blanket,
+            Seed::Blanket => Seed::Gauge,
+            Seed::Gauge => Seed::Own,
+        }
+    }
+}
+
+/// Solve Gauss's law on the blanket's charges and relax the matter a
+/// few sweeps, so the seed is a live gauge configuration, not a
+/// formula. Deterministic, run once.
+fn gauge_seed() -> (Links, Matter) {
+    let charges = blanket_charges();
+    let links = solve_gauss(&charges);
+    let mut matter = matter_from_blanket();
+    for _ in 0..4 {
+        matter_sweep(&links, &mut matter);
+    }
+    (links, matter)
+}
 
 /// The field's side in pixels, and the workgroup's side.
 const PIXELS: u32 = 256;
@@ -163,19 +209,43 @@ fn main() {
         .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
         .cells
         .clone();
-    let blanket_seed = arguments.iter().any(|a| a == "--seed") && arguments.iter().any(|a| a == "blanket");
-    if blanket_seed {
+    let seed = if arguments.iter().any(|a| a == "--seed")
+        && arguments.iter().any(|a| a == "blanket")
+    {
+        Seed::Blanket
+    } else if arguments.iter().any(|a| a == "--seed") && arguments.iter().any(|a| a == "gauge") {
+        Seed::Gauge
+    } else {
+        Seed::Own
+    };
+    if seed == Seed::Blanket {
         // seed channel 0 from the derived blanket: the CA eats the
         // perfect map. The map is 256x256, exactly the field.
         let map = blanket_derived();
         let side = PIXELS as usize;
         for y in 0..side {
             for x in 0..side {
-                initial_cells[(y * side + x) * CHANNELS] =
-                    if map.get(y, x) { 1.0 } else { 0.0 };
+                initial_cells[(y * side + x) * CHANNELS] = if map.get(y, x) { 1.0 } else { 0.0 };
             }
         }
         chosen.name.push_str(" · seeded from the blanket");
+        if seed == Seed::Gauge {
+            // seed channel 0 with the matter phase and channel 1 with the
+            // plaquette flux: the charged scalar and its magnetic field,
+            // both exact, over the certified map
+            let (links, matter) = gauge_seed();
+            let side = PIXELS as usize;
+            for y in 0..side {
+                for x in 0..side {
+                    let gy = y % GAUGE_SIDE;
+                    let gx = x % GAUGE_SIDE;
+                    let idx = (y * side + x) * CHANNELS;
+                    initial_cells[idx] = matter.at(gx, gy) as f32 / 65536.0;
+                    initial_cells[idx + 1] =
+                        flux_distance(plaquette(&links, gx, gy)) as f32 / 32768.0;
+                }
+            }
+        }
     }
     let shot = arguments
         .iter()
@@ -188,7 +258,10 @@ fn main() {
         DefaultPlugins
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    title: format!("maph · NCA · {} · {} · f32 compute", chosen.name, PALETTES[palette]),
+                    title: format!(
+                        "maph · NCA · {} · {} · f32 compute",
+                        chosen.name, PALETTES[palette]
+                    ),
                     resolution: (1024u32, 1024u32).into(),
                     ..default()
                 }),
@@ -215,7 +288,7 @@ fn main() {
         bare_channel,
         palette,
         active,
-        blanket_seed,
+        seed,
     })
     .insert_resource(all)
     .insert_resource(InitialCells(initial_cells))
@@ -255,7 +328,7 @@ struct Config {
     bare_channel: usize,
     palette: usize,
     active: usize,
-    blanket_seed: bool,
+    seed: Seed,
 }
 
 #[derive(Resource, Clone, ExtractResource)]
@@ -513,7 +586,7 @@ fn keys(
         config.restart += 1;
     }
     if keys.just_pressed(KeyCode::KeyS) {
-        config.blanket_seed = !config.blanket_seed;
+        config.seed = config.seed.next();
         config.restart += 1;
     }
     for (key, channel) in [
@@ -544,29 +617,46 @@ fn reconfigure(
     let Some(variants) = variants else {
         return;
     };
-    let fingerprint = (config.active as u64) | ((config.blanket_seed as u64) << 32);
+    let fingerprint =
+        (config.active as u64) | ((config.seed as u64) << 32) | ((config.seed as u64) << 33);
     if *seen == fingerprint {
         return;
     }
     *seen = fingerprint;
     let v = &variants.0[config.active];
-    let seed_word = if config.blanket_seed { "blanket seed" } else { "own seed" };
+    let seed_word = config.seed.word();
     config.name = format!("{} · {seed_word}", v.name);
     config.kernel = v.nca.clone();
-    let cells = if config.blanket_seed {
-        let map = blanket_derived();
-        let side = PIXELS as usize;
-        let mut cells = v.nca.init(v.initial, side, side, 0x5eed).cells.clone();
-        for y in 0..side {
-            for x in 0..side {
-                cells[(y * side + x) * CHANNELS] = if map.get(y, x) { 1.0 } else { 0.0 };
+    let cells = match config.seed {
+        Seed::Gauge => {
+            let (links, matter) = gauge_seed();
+            let side = PIXELS as usize;
+            let mut cells = v.nca.init(v.initial, side, side, 0x5eed).cells.clone();
+            for y in 0..side {
+                for x in 0..side {
+                    let idx = (y * side + x) * CHANNELS;
+                    cells[idx] = matter.at(x, y) as f32 / 65536.0;
+                    cells[idx + 1] = flux_distance(plaquette(&links, x, y)) as f32 / 32768.0;
+                }
             }
+            cells
         }
-        cells
-    } else {
-        v.nca.init(v.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
+        Seed::Own => v
+            .nca
+            .init(v.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
             .cells
-            .clone()
+            .clone(),
+        Seed::Blanket => {
+            let map = blanket_derived();
+            let side = PIXELS as usize;
+            let mut cells = v.nca.init(v.initial, side, side, 0x5eed).cells.clone();
+            for y in 0..side {
+                for x in 0..side {
+                    cells[(y * side + x) * CHANNELS] = if map.get(y, x) { 1.0 } else { 0.0 };
+                }
+            }
+            cells
+        }
     };
     commands.insert_resource(InitialCells(cells));
     let text = v.nca.wgsl_module(PIXELS as usize);
@@ -588,15 +678,18 @@ fn paint_uniform(
         return;
     }
     *seen = pal;
-    queue.write_buffer(&buffers.paint, 0, &[pal, 0, 0, 0].map(|v| v.to_le_bytes()).concat().as_slice());
+    queue.write_buffer(
+        &buffers.paint,
+        0,
+        &[pal, 0, 0, 0].map(|v| v.to_le_bytes()).concat().as_slice(),
+    );
 }
 
 fn title_update(config: Res<Config>, mut titles: Query<&mut Text, With<TitleText>>) {
     for mut text in &mut titles {
         text.0 = format!(
             "{} on {PIXELS}² torus · {}",
-            config.name,
-            PALETTES[config.palette]
+            config.name, PALETTES[config.palette]
         );
     }
 }
@@ -620,8 +713,7 @@ fn tick(
         } else {
             format!(
                 "step {} · {state} · {} · gpu f32",
-                config.step,
-                PALETTES[config.palette]
+                config.step, PALETTES[config.palette]
             )
         };
     }
@@ -683,7 +775,10 @@ fn format_snapshot(snapshot: &RawSnapshot) -> String {
     let _ = writeln!(
         out,
         "buffer {} · FNV-1a 0x{:016x} · radius {} (side {})",
-        snapshot.source, snapshot.hash, k.radius, k.side()
+        snapshot.source,
+        snapshot.hash,
+        k.radius,
+        k.side()
     );
     let acts: Vec<&str> = k.activations.iter().map(|a| a.name()).collect();
     let _ = writeln!(
@@ -729,16 +824,15 @@ fn format_snapshot(snapshot: &RawSnapshot) -> String {
     let cy = w / 2;
     let cell = cy * w + cx;
     let base = cell * CHANNELS;
-    let _ = writeln!(out, "─ center cell ({cx},{cy}) · index {cell} · byte offset {} ─", base * 4);
+    let _ = writeln!(
+        out,
+        "─ center cell ({cx},{cy}) · index {cell} · byte offset {} ─",
+        base * 4
+    );
     let mut raw_bytes = String::new();
     for ch in 0..CHANNELS {
         let v = snapshot.cells[base + ch];
-        let _ = writeln!(
-            out,
-            "  ch{ch}  {:+.9}  bits 0x{:08x}",
-            v,
-            v.to_bits()
-        );
+        let _ = writeln!(out, "  ch{ch}  {:+.9}  bits 0x{:08x}", v, v.to_bits());
         for b in v.to_le_bytes() {
             let _ = write!(raw_bytes, "{b:02x}");
         }
@@ -956,8 +1050,7 @@ fn init_pipeline(
     });
     commands.insert_resource(NcaPipeline { layout, step });
 
-    let bytes =
-        (PIXELS as usize * PIXELS as usize * CHANNELS * core::mem::size_of::<f32>()) as u64;
+    let bytes = (PIXELS as usize * PIXELS as usize * CHANNELS * core::mem::size_of::<f32>()) as u64;
     let buffer = |label: &'static str| {
         device.create_buffer(&BufferDescriptor {
             label: Some(label),
@@ -999,11 +1092,7 @@ fn reset_buffers(
         return;
     }
     seen.0 = config.restart;
-    let bytes: Vec<u8> = initial
-        .0
-        .iter()
-        .flat_map(|v| v.to_le_bytes())
-        .collect();
+    let bytes: Vec<u8> = initial.0.iter().flat_map(|v| v.to_le_bytes()).collect();
     queue.write_buffer(&buffers.a, 0, &bytes);
     queue.write_buffer(&buffers.b, 0, &bytes);
     flip.0 = false;
@@ -1062,7 +1151,11 @@ fn dispatch(
     let side = PIXELS.div_ceil(WORKGROUP);
     let passes = if config.kernel.skip_frames { 4 } else { 1 };
     for _ in 0..passes {
-        let group = if flip.0 { &groups.b_to_a } else { &groups.a_to_b };
+        let group = if flip.0 {
+            &groups.b_to_a
+        } else {
+            &groups.a_to_b
+        };
         let mut pass = context
             .command_encoder()
             .begin_compute_pass(&ComputePassDescriptor::default());

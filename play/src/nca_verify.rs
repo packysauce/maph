@@ -144,7 +144,9 @@ fn gpu_run(nca: &MultiNca, initial: &[f32], frames: usize) -> Vec<f32> {
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device polls");
-        rx.recv().expect("the map callback fires").expect("mapping works");
+        rx.recv()
+            .expect("the map callback fires")
+            .expect("mapping works");
         let mapped = slice.get_mapped_range().expect("mapped range");
         let floats: Vec<f32> = mapped
             .chunks_exact(4)
@@ -217,11 +219,7 @@ fn corr(a: &[f32], b: &[f32]) -> f32 {
         db += y * y;
     }
     if da == 0.0 || db == 0.0 {
-        if da == db {
-            1.0
-        } else {
-            0.0
-        }
+        if da == db { 1.0 } else { 0.0 }
     } else {
         (num / (da * db).sqrt()) as f32
     }
@@ -240,7 +238,11 @@ fn iou(a: &[f32], b: &[f32], threshold: f32) -> f32 {
             union += 1;
         }
     }
-    if union == 0 { 1.0 } else { inter as f32 / union as f32 }
+    if union == 0 {
+        1.0
+    } else {
+        inter as f32 / union as f32
+    }
 }
 
 fn components(mask: &[f32], threshold: f32) -> (usize, usize) {

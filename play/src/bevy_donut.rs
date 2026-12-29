@@ -54,12 +54,12 @@
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, mpsc};
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
-use bevy::feathers::{dark_theme::create_dark_theme, theme::UiTheme, FeathersPlugins};
+use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
 use bevy::pbr::MaterialPlugin;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
@@ -67,22 +67,22 @@ use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::mesh::MeshVertexBufferLayoutRef;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
     AsBindGroup, BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries,
     Buffer, BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
     ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology,
     RenderPipelineDescriptor, ShaderStages, ShaderType, StorageTextureAccess, TextureDimension,
     TextureFormat, TextureUsages,
+    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
-use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use bevy::render::view::Tonemapping;
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::{Shader, ShaderRef};
 
-use maph::pipeline::donut::{bit, popcount, primitive, Machine, Mask, CELLS, SIDE, WORDS};
+use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
 use maph::pipeline::nca::{MultiField, MultiNca};
 
 /// The torus side the window shows; the machine's own [`SIDE`].
