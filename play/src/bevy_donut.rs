@@ -38,6 +38,9 @@
 //! `cargo run --features bevy3d --bin bevy-donut -- --screenshot out/donut.png`
 //! (`space` play/pause · `right` step forward · `left` rewind the lap ·
 //! `E` flip census lap ↔ evolve · `N` flip the NCA texture mode ·
+//! `G` the gauge mode: the solved U(1) field on the blanket lattice as
+//! the donut's surface — the matter phase as hue (the rainbow gas), the
+//! plaquette flux as the twist layer; `--gauge` starts there.
 //! `R` reset to class 0 · the panel is always on)
 //!
 //! **The evolve mode is the machine actually running as a CA.** Rule 110
@@ -72,7 +75,7 @@ use bevy::render::render_resource::{
     ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology,
     RenderPipelineDescriptor, ShaderStages, ShaderType, StorageTextureAccess, TextureDimension,
     TextureFormat, TextureUsages,
-    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d},
+    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d, uniform_buffer},
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::storage::ShaderBuffer;
@@ -83,6 +86,10 @@ use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::{Shader, ShaderRef};
 
 use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
+use maph::pipeline::link::{
+    Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, flux_distance, matter_from_blanket,
+    matter_sweep, plaquette, solve_gauss,
+};
 use maph::pipeline::nca::{MultiField, MultiNca};
 
 /// The torus side the window shows; the machine's own [`SIDE`].
@@ -165,6 +172,83 @@ impl Material for NcaSurfaceMaterial {
     }
 }
 
+/// The WGSL surface for the gauge mode: the solved U(1) field bound as
+/// two storage arrays (the matter phase, the plaquette flux distance),
+/// painted per fragment — hue from the phase, the rainbow gas; the flux
+/// distance darkens in the twist layer, the chutes you cannot paint
+/// out; a fixed-key lambert sells the tube. The cell comes from the UV
+/// by integer wrap, no sampler, no seam.
+const GAUGE_SURFACE_WGSL: &str = r#"
+struct GaugeFragmentIn {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+@group(2) @binding(0) var<storage, read> gauge_field: array<f32>;
+
+fn hue6(t: f32) -> vec3<f32> {
+    let k = (vec3<f32>(t * 6.0) + vec3<f32>(0.0, 4.0, 2.0)) % 6.0;
+    return clamp(abs(k - 3.0) - 1.0, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+@fragment
+fn fragment(mesh: GaugeFragmentIn) -> @location(0) vec4<f32> {
+    let x = u32(min(mesh.uv.x, 0.99999) * 256.0);
+    let y = u32(min(mesh.uv.y, 0.99999) * 256.0);
+    let site = x + 256u * y;
+    let h = hue6(gauge_field[site * 2u]);
+    let lam = max(
+        dot(normalize(mesh.world_normal), normalize(vec3<f32>(0.45, -0.5, 0.74))),
+        0.0,
+    );
+    let shade = 0.28 + 0.72 * lam;
+    let twist = 1.0 - 0.55 * gauge_field[site * 2u + 1u];
+    return vec4<f32>(h * shade * twist, 1.0);
+}
+"#;
+
+static GAUGE_SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
+
+/// The gauge surface's material: the exact field bound as two read-only
+/// storage arrays, uploaded once — the configuration rests.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+struct GaugeSurfaceMaterial {
+    /// Interleaved: `site * 2` is the matter phase, `site * 2 + 1` the
+    /// plaquette flux distance — one storage binding carries the field.
+    #[storage(0, read_only)]
+    field: Handle<ShaderBuffer>,
+}
+
+impl Material for GaugeSurfaceMaterial {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Handle(
+            GAUGE_SURFACE_SHADER
+                .get()
+                .expect("the gauge surface shader is registered in setup")
+                .clone(),
+        )
+    }
+
+    /// Double-sided: the same wrap is visible from inside the hole.
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+#[derive(Component)]
+struct NcaSurface;
+
+#[derive(Component)]
+struct GaugeSurface;
+
 /// The WGSL evolve step: rule 110 on the tape ring through the machine's
 /// two lanes, ping-pong (the rule reads neighbours another thread may
 /// write, so src and dst are distinct buffers). The neighbour LUT is a
@@ -244,6 +328,10 @@ enum Mode {
     /// the 16x16 grid, seeded from a certified class mask via the cord
     /// scan, painted onto the donut surface as a live texture.
     Nca,
+    /// The rainbow gas: the solved U(1) gauge field on the blanket
+    /// lattice as the surface — the matter phase as hue, the plaquette
+    /// flux as the twist layer. Static: the field is exact and rests.
+    Gauge,
 }
 
 impl Host {
@@ -361,7 +449,7 @@ impl Host {
     /// the census from class 0.
     fn toggle_mode(&mut self) {
         match self.mode {
-            Mode::Lap | Mode::Nca => {
+            Mode::Lap | Mode::Nca | Mode::Gauge => {
                 self.mode = Mode::Evolve;
                 self.seed = self.expected;
                 self.evolve_hits = 0;
@@ -382,6 +470,7 @@ impl Host {
         if self.mode == Mode::Nca {
             self.reset();
         } else {
+            let _ = Mode::Gauge; // gauge -> nca is also a plain enter
             self.mode = Mode::Nca;
             self.field = Self::seed_field(&self.expected);
             self.prev_field = self.field.clone();
@@ -470,6 +559,10 @@ fn main() {
         host.nca_epoch += 1;
         host.generation += 1;
     }
+    if arguments.iter().any(|a| a == "--gauge") {
+        host.mode = Mode::Gauge;
+        host.generation += 1;
+    }
     let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
     let frame = frame_of(&host);
 
@@ -502,29 +595,49 @@ fn main() {
             "donut_surface.wgsl",
         ));
     let _ = SURFACE_SHADER.set(surface_shader);
+    let gauge_shader = app
+        .world_mut()
+        .resource_mut::<Assets<Shader>>()
+        .add(Shader::from_wgsl(
+            Cow::from(GAUGE_SURFACE_WGSL),
+            "donut_gauge_surface.wgsl",
+        ));
+    let _ = GAUGE_SURFACE_SHADER.set(gauge_shader);
 
-    app.add_plugins((MaterialPlugin::<NcaSurfaceMaterial>::default(), DonutPlugin))
-        .insert_resource(UiTheme(create_dark_theme()))
-        .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
-        .insert_resource(DonutName(name))
-        .insert_resource(HostResource(host))
-        .insert_resource(frame)
-        .add_systems(
-            Startup,
-            (
-                probe_shaders,
-                probe_host,
-                probe_image,
-                probe_mesh,
-                probe_material,
-                probe_server,
-                setup,
-                setup_surface,
-            ),
-        );
+    app.add_plugins((
+        MaterialPlugin::<NcaSurfaceMaterial>::default(),
+        MaterialPlugin::<GaugeSurfaceMaterial>::default(),
+        DonutPlugin,
+    ))
+    .insert_resource(UiTheme(create_dark_theme()))
+    .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
+    .insert_resource(DonutName(name))
+    .insert_resource(HostResource(host))
+    .insert_resource(frame)
+    .add_systems(
+        Startup,
+        (
+            probe_shaders,
+            probe_host,
+            probe_image,
+            probe_mesh,
+            probe_material,
+            probe_server,
+            setup,
+            setup_surface,
+        ),
+    );
     app.add_systems(
         Update,
-        (advance, keys, orbit, panel, update_dots, paint_surface),
+        (
+            advance,
+            keys,
+            orbit,
+            panel,
+            update_dots,
+            paint_surface,
+            surface_visibility,
+        ),
     );
 
     if let Some(path) = shot {
@@ -556,6 +669,7 @@ fn frame_of(host: &Host) -> Frame {
             Mode::Lap => 0,
             Mode::Evolve => 1,
             Mode::Nca => 2,
+            Mode::Gauge => 3,
         },
         nca_epoch: host.nca_epoch,
         nca_seed: host.field.cells.clone(),
@@ -934,6 +1048,7 @@ fn setup_surface(
     host: Res<HostResource>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut surface_materials: ResMut<Assets<NcaSurfaceMaterial>>,
+    mut gauge_materials: ResMut<Assets<GaugeSurfaceMaterial>>,
     mut buffers: ResMut<Assets<ShaderBuffer>>,
 ) {
     eprintln!("[setup-surface] ran");
@@ -947,11 +1062,73 @@ fn setup_surface(
     ));
     let surface_handle = surface_materials.add(NcaSurfaceMaterial {});
     let surface = surface_mesh(meshes.as_mut());
-    commands.spawn((Mesh3d(surface), MeshMaterial3d(surface_handle.clone())));
+    commands.spawn((
+        Mesh3d(surface),
+        MeshMaterial3d(surface_handle.clone()),
+        NcaSurface,
+    ));
     commands.insert_resource(SurfaceMaterial {
         material: surface_handle,
         state: state_buffer,
     });
+    // The gauge surface: the same torus mesh, the exact field as its
+    // material, hidden unless the gauge mode shows it.
+    let charges = blanket_charges();
+    let links: Links = solve_gauss(&charges);
+    let mut matter: Matter = matter_from_blanket();
+    for _ in 0..4 {
+        matter_sweep(&links, &mut matter);
+    }
+    let mut phase = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE);
+    let mut flux = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE);
+    for i in 0..GAUGE_SIDE * GAUGE_SIDE {
+        let (y, x) = (i / GAUGE_SIDE, i % GAUGE_SIDE);
+        phase.push(matter.at(x, y) as f32 / 65536.0);
+        flux.push(flux_distance(plaquette(&links, x, y)) as f32 / 32768.0);
+    }
+    let mut field = Vec::with_capacity(GAUGE_SIDE * GAUGE_SIDE * 2);
+    for i in 0..GAUGE_SIDE * GAUGE_SIDE {
+        field.push(phase[i]);
+        field.push(flux[i]);
+    }
+    let field_buffer = buffers.add(ShaderBuffer::from(field));
+    let gauge_handle = gauge_materials.add(GaugeSurfaceMaterial {
+        field: field_buffer,
+    });
+    let gauge_mesh = surface_mesh(meshes.as_mut());
+    commands.spawn((
+        Mesh3d(gauge_mesh),
+        MeshMaterial3d(gauge_handle),
+        GaugeSurface,
+        Visibility::Hidden,
+    ));
+}
+
+/// Show the surface the mode names: the NCA texture in texture mode,
+/// the gauge field in gauge mode, neither in the lap/evolve modes
+/// (the certified dots carry those).
+fn surface_visibility(
+    host: Option<Res<HostResource>>,
+    mut nca: Query<&mut Visibility, (With<NcaSurface>, Without<GaugeSurface>)>,
+    mut gauge: Query<&mut Visibility, With<GaugeSurface>>,
+) {
+    let Some(host) = host else {
+        return;
+    };
+    if let Ok(mut v) = nca.single_mut() {
+        *v = if host.0.mode == Mode::Nca {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+    if let Ok(mut v) = gauge.single_mut() {
+        *v = if host.0.mode == Mode::Gauge {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
 }
 
 /// The auto-orbit state, the page's own camera rhythm.
@@ -1091,6 +1268,14 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
     if keys.just_pressed(KeyCode::KeyN) {
         host.toggle_nca();
     }
+    if keys.just_pressed(KeyCode::KeyG) {
+        if host.mode == Mode::Gauge {
+            host.reset();
+        } else {
+            host.mode = Mode::Gauge;
+            host.generation += 1;
+        }
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         host.reset();
     }
@@ -1104,6 +1289,7 @@ fn keys(mut host: ResMut<HostResource>, keys: Res<ButtonInput<KeyCode>>) {
             Mode::Lap => host.step_forward(),
             Mode::Evolve => host.evolve_step(),
             Mode::Nca => host.nca_step(),
+            Mode::Gauge => {}
         }
     }
 }
@@ -1119,6 +1305,7 @@ fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: L
                 Mode::Lap => host.step_forward(),
                 Mode::Evolve => host.evolve_step(),
                 Mode::Nca => host.nca_step(),
+                Mode::Gauge => {}
             }
         }
     }
@@ -1178,6 +1365,7 @@ struct DonutPipeline {
     evolve: CachedComputePipelineId,
     nca_layout: BindGroupLayoutDescriptor,
     nca: CachedComputePipelineId,
+    paint: Buffer,
     state: Buffer,
     state_b: Buffer,
     nbr: Buffer,
@@ -1249,6 +1437,7 @@ fn init_pipeline(
                 storage_buffer_read_only::<[f32; 4]>(false),
                 storage_buffer::<[f32; 4]>(false),
                 texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
+                uniform_buffer::<[f32; 4]>(false),
             ),
         ),
     );
@@ -1323,6 +1512,15 @@ fn init_pipeline(
         state_words,
         BufferUsages::MAP_READ | BufferUsages::COPY_DST,
     );
+    // The paint uniform: binding 3 of the kernel module (the palette
+    // index). The donut's own look predates the palette — 0 = gray keeps
+    // it, and the buffer exists because the module validates against it.
+    let paint = buffer(
+        "donut.nca_paint",
+        16,
+        BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+    );
+    queue.write_buffer(&paint, 0, &0f32.to_le_bytes());
     commands.insert_resource(DonutPipeline {
         layout,
         step,
@@ -1330,6 +1528,7 @@ fn init_pipeline(
         evolve,
         nca_layout,
         nca,
+        paint,
         state,
         state_b,
         nbr,
@@ -1450,6 +1649,7 @@ fn bind(
             pipeline.nca_a.as_entire_binding(),
             pipeline.nca_b.as_entire_binding(),
             &colour.texture_view,
+            pipeline.paint.as_entire_binding(),
         )),
     );
     let nca_ba = device.create_bind_group(
@@ -1459,6 +1659,7 @@ fn bind(
             pipeline.nca_b.as_entire_binding(),
             pipeline.nca_a.as_entire_binding(),
             &colour.texture_view,
+            pipeline.paint.as_entire_binding(),
         )),
     );
     commands.insert_resource(DonutBind {
@@ -1521,6 +1722,11 @@ fn dispatch(
     // Pick the group without mutating state: the generation is only
     // marked applied (and the live buffer only moves) once the pipeline
     // is actually ready to run.
+    if frame.evolve >= 3 {
+        // The gauge mode is a resting field: no compute dispatch runs,
+        // the surface texture is the exact configuration, static.
+        return;
+    }
     let (group, id, new_live) = match frame.evolve {
         0 => (&bind.lap, bind.step, false),
         1 if live_b.0 => (&bind.evolve_ba, bind.evolve, false),
@@ -1561,9 +1767,9 @@ fn readback(
     let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
         return;
     };
-    if frame.evolve == 2 {
+    if frame.evolve >= 2 {
         // The NCA texture mode: the machine's buffers are dormant, and
-        // the NCA lane has its own readback.
+        // the NCA lane has its own readback. The gauge mode rests.
         return;
     }
     let live = if live_b.0 {
@@ -1762,6 +1968,25 @@ fn panel(
     let Some(host) = host else {
         return;
     };
+    // The gauge mode: the resting field's own line.
+    if host.0.mode == Mode::Gauge {
+        let mut out = String::new();
+        let _ = writeln!(out, "{}", name.0);
+        let _ = writeln!(
+            out,
+            "gauge · u(1) on the blanket lattice · matter phase as hue · flux as the twist"
+        );
+        let _ = writeln!(
+            out,
+            "solved in a definite gauge · gauss exact · the field rests"
+        );
+        for (idx, mut t) in texts.iter_mut().enumerate() {
+            if idx == 0 {
+                **t = out.clone();
+            }
+        }
+        return;
+    }
     // The NCA mode reads its own slot: the machine's buffers are dormant.
     if host.0.mode == Mode::Nca {
         let mut out = String::new();
@@ -1936,6 +2161,12 @@ fn panel(
                 out,
                 "canvas = the kernel's own plot write · seed = class {}",
                 seed_class(&host.0)
+            );
+        }
+        Mode::Gauge => {
+            let _ = writeln!(
+                out,
+                "the surface is the field · the interior is fixed by gauss's law",
             );
         }
     }
