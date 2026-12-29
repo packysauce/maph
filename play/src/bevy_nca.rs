@@ -174,8 +174,40 @@ fn choose(arguments: &[String]) -> Chosen {
     chosen
 }
 
+/// On the web the query string is the command line: `?preset=worms`
+/// becomes `--preset worms`, so the pane's URL IS the launch flags.
+#[cfg(target_arch = "wasm32")]
+fn web_arguments() -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(window) = web_sys::window() {
+        if let Ok(search) = window.location().search() {
+            let query = search.trim_start_matches('?');
+            for pair in query.split('&').filter(|p| !p.is_empty()) {
+                let mut halves = pair.splitn(2, '=');
+                let key = halves.next().unwrap_or_default();
+                let value = halves.next().unwrap_or_default();
+                match key {
+                    "preset" => out.extend(["--preset".into(), value.into()]),
+                    "seed" => out.extend(["--seed".into(), value.into()]),
+                    "palette" => out.extend(["--palette".into(), value.into()]),
+                    "channel" => out.extend(["--channel".into(), value.into()]),
+                    "bare" => out.push("--bare".into()),
+                    "hood" => out.push("--under-the-hood".into()),
+                    _ => {}
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn web_arguments() -> Vec<String> {
+    std::env::args().skip(1).collect()
+}
+
 fn main() {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<String> = web_arguments();
     let mut chosen = choose(&arguments);
     let mut all = variants();
     let active = match all.index_of(&chosen.name) {
@@ -256,6 +288,9 @@ fn main() {
     let mut app = App::new();
     // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
     // window live — entities, components, resources, no restarts.
+    // Native only: a browser tab cannot host the HTTP transport, and
+    // bevy_remote 0.20 has no web transport.
+    #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins((
         bevy::remote::RemotePlugin::default(),
         bevy::remote::http::RemoteHttpPlugin::default(),
@@ -264,6 +299,8 @@ fn main() {
         DefaultPlugins
             .set(WindowPlugin {
                 primary_window: Some(Window {
+                    #[cfg(target_arch = "wasm32")]
+                    canvas: Some("#bevy".into()),
                     title: format!(
                         "maph · NCA · {} · {} · f32 compute",
                         chosen.name, PALETTES[palette]

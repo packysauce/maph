@@ -30,7 +30,7 @@ features = [
     "keyboard",
     "bevy_winit",
     "bevy_window",
-    "webgl2",
+
     "png",
     "bevy_post_process",
     "tonemapping_luts",
@@ -58,9 +58,24 @@ codegen-units = 1
 strip = "debuginfo"
 panic = "abort"
 
+# webgl2 and webgpu are mutually exclusive in bevy: the native builds
+# take webgl2, the web builds take webgpu — storage buffers are the
+# whole substrate of the compute kernels, and webgl2 has none.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.bevy]
+version = "0.20"
+features = ["webgl2"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.bevy]
+version = "0.20"
+features = ["webgpu"]
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["Window", "Document", "Element"] }
+# pinned to the CLI: the skew is real but the 0.2.130 failure we hit
+# was actually the workspace's global target-cpu=native leaking into
+# wasm (see ../../.cargo/config.toml) — kept anyway so the CLI and the
+# crate cannot drift apart silently.
+wasm-bindgen = "=0.2.121"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "Location", "HtmlElement"] }
 
 [[bin]]
 name = "bevy-play"

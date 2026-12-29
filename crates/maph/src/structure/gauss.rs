@@ -1346,6 +1346,11 @@ impl<const BITS: usize> TheSubgroupExponentDoesNotFit<BITS> {
 /// the same prime is not.
 ///
 /// Both sides are computed, so a wrong [`subgroup_exponent_bits`] fails here rather than in a comment.
+// A word-width claim: on a 32-bit target the sixth-degree exponent's
+// refusal is structural (`TheSubgroupExponentDoesNotFit::<64>` above
+// refuses the build itself), so the boundary statement is made on the
+// 64-bit machine, where the word and the exponent are the same width.
+#[cfg(target_pointer_width = "64")]
 #[maph(subject = crate::subject::NumberTheory)]
 fn the_pairing_exponent_is_wider_than_the_word() {
     let _ = TheSubgroupExponentDoesNotFit::<64>::witness();

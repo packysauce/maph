@@ -1818,6 +1818,14 @@ pub fn parse_checkpoint_file(
 ) -> Result<((usize, usize, usize, usize), Vec<Vec<i128>>, Vec<Vec<u64>>), String> {
     let text =
         std::fs::read_to_string(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+    parse_checkpoint_text(&text)
+}
+
+/// Parse an already-read checkpoint: the web build embeds the file, so
+/// the text parser has to be reachable without a filesystem.
+pub fn parse_checkpoint_text(
+    text: &str,
+) -> Result<((usize, usize, usize, usize), Vec<Vec<i128>>, Vec<Vec<u64>>), String> {
     let mut lines = text.lines();
     let header = lines
         .next()

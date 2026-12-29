@@ -526,8 +526,41 @@ struct Shot {
     frames: u32,
 }
 
+/// On the web the query string is the command line: `?mode=gauge`
+/// becomes `--gauge` and so on, so the pane's URL IS the launch flags.
+#[cfg(target_arch = "wasm32")]
+fn web_arguments() -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(window) = web_sys::window() {
+        if let Ok(search) = window.location().search() {
+            let query = search.trim_start_matches('?');
+            for pair in query.split('&').filter(|p| !p.is_empty()) {
+                let mut halves = pair.splitn(2, '=');
+                let key = halves.next().unwrap_or_default();
+                let value = halves.next().unwrap_or_default();
+                match key {
+                    "mode" => match value {
+                        "evolve" => out.push("--evolve".into()),
+                        "nca" => out.push("--nca".into()),
+                        "gauge" => out.push("--gauge".into()),
+                        _ => {}
+                    },
+                    "class" => out.extend(["--class".into(), value.into()]),
+                    _ => {}
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn web_arguments() -> Vec<String> {
+    std::env::args().skip(1).collect()
+}
+
 fn main() {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<String> = web_arguments();
     let shot = arguments
         .iter()
         .position(|a| a == "--screenshot")
@@ -572,6 +605,8 @@ fn main() {
             .set(WindowPlugin {
                 primary_window: Some(Window {
                     title: "maph · donut PC · certified class machine".into(),
+                    #[cfg(target_arch = "wasm32")]
+                    canvas: Some("#bevy".into()),
                     resolution: (1024u32, 1024u32).into(),
                     ..default()
                 }),
@@ -605,7 +640,8 @@ fn main() {
     let _ = GAUGE_SURFACE_SHADER.set(gauge_shader);
 
     // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
-    // window live — entities, components, resources, no restarts.
+    // window live. Native only — bevy_remote 0.20 has no web transport.
+    #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins((
         bevy::remote::RemotePlugin::default(),
         bevy::remote::http::RemoteHttpPlugin::default(),
