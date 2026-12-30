@@ -256,3 +256,35 @@ impl<const N: usize> LinkLattice for ColorLinks<N> {
         triangle_sum(self, up, down) as i32
     }
 }
+
+/// The Wilson loop of the `w` by `h` parallelogram whose corner is
+/// `(x0, y0)`: `w` steps along `a1`, `h` along `a2`, `w` back along
+/// `-a1`, `h` back along `-a2`, as one group element. Its
+/// `lattice_qcd::real_trace_times_two` is the gauge-invariant observable.
+pub fn wilson_loop<const N: usize>(
+    l: &ColorLinks<N>,
+    x0: usize,
+    y0: usize,
+    w: usize,
+    h: usize,
+) -> Monomial {
+    let mut u = Monomial::identity();
+    let (mut x, mut y) = (x0 % N, y0 % N);
+    for _ in 0..w {
+        u = u.mul(&l.link(0, x, y));
+        x = (x + 1) % N;
+    }
+    for _ in 0..h {
+        u = u.mul(&l.link(1, x, y));
+        y = (y + 1) % N;
+    }
+    for _ in 0..w {
+        x = (x + N - 1) % N;
+        u = u.mul(&l.link(0, x, y).inverse());
+    }
+    for _ in 0..h {
+        y = (y + N - 1) % N;
+        u = u.mul(&l.link(1, x, y).inverse());
+    }
+    u
+}
