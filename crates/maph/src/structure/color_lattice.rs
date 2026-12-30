@@ -29,8 +29,15 @@
 //! Monomial link, triangle plaquette, Wilson action, gauge transform,
 //! centre flux, 27-group, gluon.
 
+// the no_std build has no prelude Vec/vec!; those come from alloc
+#[cfg(not(feature = "std"))]
+use alloc::vec;
+#[cfg(not(feature = "std"))]
+use alloc::vec::Vec;
+
 use super::lattice_qcd::action_of;
 use super::su3::{Monomial, TheMonomialGroupCloses};
+use super::thermal::LinkLattice;
 use super::triangular::Triangular;
 
 fn at<const N: usize>(x: usize, y: usize) -> usize {
@@ -212,4 +219,40 @@ pub fn relax_sweep<const N: usize>(l: &mut ColorLinks<N>) -> u64 {
         }
     }
     moved
+}
+
+impl<const N: usize> LinkLattice for ColorLinks<N> {
+    type Link = Monomial;
+    const ELEMENTS: &'static [Monomial] = &TheMonomialGroupCloses::elements();
+
+    fn len(&self) -> usize {
+        3 * N * N
+    }
+
+    fn link(&self, i: usize) -> Monomial {
+        let (dir, site) = (i / (N * N), i % (N * N));
+        ColorLinks::<N>::link(self, dir, site % N, site / N)
+    }
+
+    fn set(&mut self, i: usize, value: Monomial) {
+        let (dir, site) = (i / (N * N), i % (N * N));
+        *self.link_mut(dir, site % N, site / N) = value;
+    }
+
+    fn left_mul(a: Monomial, g: Monomial) -> Monomial {
+        g.mul(&a)
+    }
+
+    fn local_action(&self, i: usize) -> i32 {
+        let (dir, site) = (i / (N * N), i % (N * N));
+        let (x, y) = (site % N, site / N);
+        let xm = Triangular::<N>::wrap(x as i32 - 1);
+        let yr = Triangular::<N>::wrap(y as i32 + 1);
+        let (up, down) = match dir {
+            0 => ((x, y), (x, y)),
+            1 => ((x, y), (xm, yr)),
+            _ => ((xm, y), (xm, yr)),
+        };
+        triangle_sum(self, up, down) as i32
+    }
 }
