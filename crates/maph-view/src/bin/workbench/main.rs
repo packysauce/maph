@@ -1,0 +1,166 @@
+//! The workbench: one Bevy window, scenes as plugins.
+//!
+//! A mix of a game and a lab notebook: the window shows one **scene** at a
+//! time (`scene::Scene`, a Bevy state) and you switch between scenes with
+//! the digit keys `1..7`, `Tab`, or `--scene <name>`. Every scene used to
+//! be its own binary with its own `App::new()`; now each is a `Plugin`
+//! that adds its resources, its render-world pipelines and its systems
+//! gated on `in_state(Scene::…)`, and builds its entities in
+//! `OnEnter(Scene::…)`. The app owns only what outlives a switch: the
+//! window, the asset server, the glow, the reflection registry, the remote
+//! protocol server, and the scene bar. On every switch `scene::clear_scene`
+//! despawns everything that is not part of the bar, so a scene always
+//! enters an empty stage and there is no per-scene teardown to write.
+//!
+//! ```text
+//! 1 donut  · the certified class machine on the torus (the home view: lap, evolve, nca, gauge, slice, atlas)
+//! 2 nca    · the f32 MultiNCA on the GPU (variants, palettes, under-the-hood)
+//! 3 graph  · the node graph editor with its document and inspector
+//! 4 glyphs · the ABC flow sampled as 3D arrows
+//! 5 play   · the fullscreen Material2d piece (play.wesl)
+//! 6 em     · the 2D electromagnetic field (TMz, compute)
+//! 7 em3    · the 3D electromagnetic field (Yee cube, compute)
+//! ```
+//!
+//! Scene-specific flags still work as before: they are read from the
+//! process arguments by each scene's own plugin (`--atlas`, `--evolve`,
+//! `--preset worms`, `--bare`, …). `--screenshot <path>` is handled by
+//! each scene in its own way. The flags the app itself reads are
+//! `--scene <name>` and two development helpers: `--quit-after <n>`
+//! (quit after n frames) and `--auto-switch <frame>:<name>` (switch
+//! scenes at a frame, so a switch can be exercised without a keyboard).
+//! Note `--frames` is NOT the app's: the em pump reads it as its own
+//! shot frame (`--frames N --screenshot out.png`).
+//!
+//! Adding a scene: a variant in `scene::Scene` (`ALL`, `name`, `title`), a
+//! module exporting a `Plugin` (gated on `in_state`), and one line in the
+//! `add_plugins` list below. Adding a view inside a scene: the scene's
+//! own mode switch (the donut's `Mode` enum is the model).
+
+mod donut;
+mod em;
+mod em3;
+mod glyphs;
+mod graph;
+mod nca;
+mod orbit;
+mod play;
+mod scene;
+
+use bevy::asset::{AssetMetaCheck, AssetPlugin};
+use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
+use bevy::prelude::*;
+
+use scene::Scene;
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let value = |flag: &str| -> Option<String> {
+        arguments
+            .iter()
+            .position(|a| a == flag)
+            .and_then(|index| arguments.get(index + 1))
+            .cloned()
+    };
+    let start = value("--scene")
+        .as_deref()
+        .and_then(Scene::from_name)
+        .unwrap_or_default();
+
+    // Assets resolve against the crate (crates/maph-view/assets) so the
+    // binary runs straight from target/debug, not only under `cargo run`.
+    #[cfg(not(target_arch = "wasm32"))]
+    let asset_plugin = AssetPlugin {
+        meta_check: AssetMetaCheck::Never,
+        file_path: format!("{}/assets", env!("CARGO_MANIFEST_DIR")),
+        ..default()
+    };
+    #[cfg(target_arch = "wasm32")]
+    let asset_plugin = AssetPlugin {
+        meta_check: AssetMetaCheck::Never,
+        ..default()
+    };
+
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    #[cfg(target_arch = "wasm32")]
+                    canvas: Some("#bevy".into()),
+                    title: format!("maph · {}", start.title()),
+                    resolution: (1024u32, 1024u32).into(),
+                    ..default()
+                }),
+                ..default()
+            })
+            .set(asset_plugin),
+        FeathersPlugins,
+    ));
+    // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives the
+    // window live — entities, components, resources, no restarts.
+    // Native only: a browser tab cannot host the HTTP transport, and
+    // bevy_remote 0.20 has no web transport.
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins((
+        bevy::remote::RemotePlugin::default(),
+        bevy::remote::http::RemoteHttpPlugin::default(),
+    ));
+    app.insert_resource(UiTheme(create_dark_theme()))
+        .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
+        .insert_state(start)
+        .add_plugins((
+            scene::SceneBarPlugin,
+            donut::DonutScene,
+            nca::NcaScene,
+            graph::GraphScene,
+            glyphs::GlyphsScene,
+            play::PlayScene,
+            em::EmScene,
+            em3::Em3Scene,
+        ));
+
+    // development helpers: exit after N frames (lets a scripted run end),
+    // and switch scenes at a frame (exercise a switch with no keyboard).
+    if let Some(frames) = value("--quit-after").and_then(|n| n.parse::<u32>().ok()) {
+        app.insert_resource(FrameLimit { left: frames })
+            .add_systems(Update, frame_limit);
+    }
+    if let Some(spec) = value("--auto-switch")
+        && let Some((frame, name)) = spec.split_once(':')
+        && let Some(to) = Scene::from_name(name)
+        && let Ok(at) = frame.parse::<u32>()
+    {
+        app.insert_resource(AutoSwitch { at, to, frame: 0 })
+            .add_systems(Update, auto_switch);
+    }
+    app.run();
+}
+
+/// `--frames N`: quit once the frame counter runs out.
+#[derive(Resource)]
+struct FrameLimit {
+    left: u32,
+}
+
+fn frame_limit(mut limit: ResMut<FrameLimit>, mut exit: MessageWriter<AppExit>) {
+    limit.left = limit.left.saturating_sub(1);
+    if limit.left == 0 {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// `--auto-switch FRAME:NAME`: jump to a scene at a frame.
+#[derive(Resource)]
+struct AutoSwitch {
+    at: u32,
+    to: Scene,
+    frame: u32,
+}
+
+fn auto_switch(mut spec: ResMut<AutoSwitch>, mut next: ResMut<NextState<Scene>>) {
+    spec.frame += 1;
+    if spec.frame == spec.at {
+        next.set(spec.to);
+    }
+}

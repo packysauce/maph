@@ -532,6 +532,7 @@ pub fn plugin(app: &mut App) {
                 style_cards,
                 style_ports,
                 apply_view,
-            ),
+            )
+                .run_if(in_state(crate::scene::Scene::Graph)),
         );
 }

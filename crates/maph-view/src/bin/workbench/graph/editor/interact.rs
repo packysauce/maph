@@ -306,7 +306,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<View>()
         .init_resource::<Connecting>()
         .init_resource::<PanDrag>()
-        .add_systems(Update, keys)
+        .add_systems(Update, keys.run_if(in_state(crate::scene::Scene::Graph)))
         .add_observer(export_graph);
 }
 

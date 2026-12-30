@@ -188,180 +188,163 @@ fn web_arguments() -> Vec<String> {
     std::env::args().skip(1).collect()
 }
 
-fn main() {
-    let arguments: Vec<String> = web_arguments();
-    let shot = arguments
-        .iter()
-        .position(|a| a == "--screenshot")
-        .and_then(|i| arguments.get(i + 1))
-        .cloned();
+/// The donut scene: the certified class machine on the torus — the
+/// workbench's home view.
+pub struct DonutScene;
 
-    let mut host = Host::load();
-    if arguments.iter().any(|a| a == "--evolve") {
-        // Start in the dynamics: rule 110 seeded from class 0.
-        host.mode = Mode::Evolve;
-        host.seed = host.expected;
-        host.generation += 1;
-    }
-    if let Some(index) = arguments.iter().position(|a| a == "--nca") {
-        // Start in the texture mode: the NCA on the certified 16x16 grid,
-        // preset from the next argument when one is given.
-        if let Some(preset) = arguments
-            .get(index + 1)
-            .filter(|p| !p.starts_with('-'))
-            .cloned()
-        {
-            if let Some((nca, _)) = MultiNca::from_preset(&preset) {
-                host.nca = nca;
-                host.nca_preset = preset;
-            }
+impl Plugin for DonutScene {
+    fn build(&self, app: &mut App) {
+        let arguments: Vec<String> = web_arguments();
+        let shot = arguments
+            .iter()
+            .position(|a| a == "--screenshot")
+            .and_then(|i| arguments.get(i + 1))
+            .cloned();
+
+        let mut host = Host::load();
+        if arguments.iter().any(|a| a == "--evolve") {
+            // Start in the dynamics: rule 110 seeded from class 0.
+            host.mode = Mode::Evolve;
+            host.seed = host.expected;
+            host.generation += 1;
         }
-        host.mode = Mode::Nca;
-        host.field = Host::seed_field(&host.expected);
-        host.nca_epoch += 1;
-        host.generation += 1;
-    }
-    if arguments.iter().any(|a| a == "--gauge") {
-        host.mode = Mode::Gauge;
-        host.generation += 1;
-    }
-    if arguments.iter().any(|a| a == "--slice") {
-        host.mode = Mode::Slice;
-        host.generation += 1;
-    }
-    if arguments.iter().any(|a| a == "--atlas") {
-        host.mode = Mode::Atlas;
-        host.generation += 1;
-    }
-    let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
-    let frame = frame_of(&host);
+        if let Some(index) = arguments.iter().position(|a| a == "--nca") {
+            // Start in the texture mode: the NCA on the certified 16x16 grid,
+            // preset from the next argument when one is given.
+            if let Some(preset) = arguments
+                .get(index + 1)
+                .filter(|p| !p.starts_with('-'))
+                .cloned()
+            {
+                if let Some((nca, _)) = MultiNca::from_preset(&preset) {
+                    host.nca = nca;
+                    host.nca_preset = preset;
+                }
+            }
+            host.mode = Mode::Nca;
+            host.field = Host::seed_field(&host.expected);
+            host.nca_epoch += 1;
+            host.generation += 1;
+        }
+        if arguments.iter().any(|a| a == "--gauge") {
+            host.mode = Mode::Gauge;
+            host.generation += 1;
+        }
+        if arguments.iter().any(|a| a == "--slice") {
+            host.mode = Mode::Slice;
+            host.generation += 1;
+        }
+        if arguments.iter().any(|a| a == "--atlas") {
+            host.mode = Mode::Atlas;
+            host.generation += 1;
+        }
+        let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
+        let frame = frame_of(&host);
 
-    let mut app = App::new();
-    // Simulation time is decoupled from frame time (advance runs on Time,
-    // not frame counts), so the render loop can be paced for heat without
-    // touching the step rate: reactive 1/60 s while focused (a 60 Hz cap,
-    // not ProMotion's 120), low-power 1 s while unfocused.
-    app.insert_resource(bevy::winit::WinitSettings::mobile());
-    app.add_plugins((
-        DefaultPlugins
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    title: "maph · donut PC · certified class machine".into(),
-                    #[cfg(target_arch = "wasm32")]
-                    canvas: Some("#bevy".into()),
-                    resolution: (1024u32, 1024u32).into(),
-                    ..default()
-                }),
-                ..default()
-            })
-            .set(AssetPlugin {
-                meta_check: AssetMetaCheck::Never,
-                ..default()
-            }),
-        FeathersPlugins,
-        FeathersChromePlugin,
-    ));
+        // Simulation time is decoupled from frame time (advance runs on Time,
+        // not frame counts), so the render loop can be paced for heat without
+        // touching the step rate: reactive 1/60 s while focused (a 60 Hz cap,
+        // not ProMotion's 120), low-power 1 s while unfocused.
+        app.insert_resource(bevy::winit::WinitSettings::mobile());
+        app.add_plugins(FeathersChromePlugin);
 
-    // The surface shader registers as a proper runtime asset after the
-    // DefaultPlugins build (Assets<Shader> exists), and before the
-    // MaterialPlugin build, which resolves fragment_shader().
-    let surface_shader = app
-        .world_mut()
-        .resource_mut::<Assets<Shader>>()
-        .add(Shader::from_wgsl(
-            Cow::from(SURFACE_WGSL),
-            "donut_surface.wgsl",
-        ));
-    let _ = SURFACE_SHADER.set(surface_shader);
-    let state_shader = app
-        .world_mut()
-        .resource_mut::<Assets<Shader>>()
-        .add(Shader::from_wgsl(
-            Cow::from(STATE_SURFACE_WGSL),
-            "donut_state_surface.wgsl",
-        ));
-    let _ = STATE_SURFACE_SHADER.set(state_shader);
-    let gauge_shader = app
-        .world_mut()
-        .resource_mut::<Assets<Shader>>()
-        .add(Shader::from_wgsl(
-            Cow::from(gauge::GAUGE_SURFACE_WGSL),
-            "donut_gauge_surface.wgsl",
-        ));
-    let _ = GAUGE_SURFACE_SHADER.set(gauge_shader);
-    let slice_shader = app
-        .world_mut()
-        .resource_mut::<Assets<Shader>>()
-        .add(Shader::from_wgsl(
-            Cow::from(gauge::GAUGE_SLICE_WGSL),
-            "donut_gauge_slice.wgsl",
-        ));
-    let _ = GAUGE_SLICE_SHADER.set(slice_shader);
+        // The surface shader registers as a proper runtime asset after the
+        // DefaultPlugins build (Assets<Shader> exists), and before the
+        // MaterialPlugin build, which resolves fragment_shader().
+        let surface_shader =
+            app.world_mut()
+                .resource_mut::<Assets<Shader>>()
+                .add(Shader::from_wgsl(
+                    Cow::from(SURFACE_WGSL),
+                    "donut_surface.wgsl",
+                ));
+        let _ = SURFACE_SHADER.set(surface_shader);
+        let state_shader = app
+            .world_mut()
+            .resource_mut::<Assets<Shader>>()
+            .add(Shader::from_wgsl(
+                Cow::from(STATE_SURFACE_WGSL),
+                "donut_state_surface.wgsl",
+            ));
+        let _ = STATE_SURFACE_SHADER.set(state_shader);
+        let gauge_shader = app
+            .world_mut()
+            .resource_mut::<Assets<Shader>>()
+            .add(Shader::from_wgsl(
+                Cow::from(gauge::GAUGE_SURFACE_WGSL),
+                "donut_gauge_surface.wgsl",
+            ));
+        let _ = GAUGE_SURFACE_SHADER.set(gauge_shader);
+        let slice_shader = app
+            .world_mut()
+            .resource_mut::<Assets<Shader>>()
+            .add(Shader::from_wgsl(
+                Cow::from(gauge::GAUGE_SLICE_WGSL),
+                "donut_gauge_slice.wgsl",
+            ));
+        let _ = GAUGE_SLICE_SHADER.set(slice_shader);
 
-    // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
-    // window live. Native only — bevy_remote 0.20 has no web transport.
-    #[cfg(not(target_arch = "wasm32"))]
-    app.add_plugins((
-        bevy::remote::RemotePlugin::default(),
-        bevy::remote::http::RemoteHttpPlugin::default(),
-    ));
-    app.add_plugins((
-        MaterialPlugin::<NcaSurfaceMaterial>::default(),
-        MaterialPlugin::<StateSurfaceMaterial>::default(),
-        MaterialPlugin::<GaugeSurfaceMaterial>::default(),
-        MaterialPlugin::<GaugeSliceMaterial>::default(),
-        DonutPlugin,
-    ))
-    .register_type::<Theme>()
-    .register_type::<Party>()
-    .register_type::<Snap>()
-    .register_type::<Orbit>()
-    .insert_resource(UiTheme(create_dark_theme()))
-    .insert_resource(ClearColor(Color::srgb(0.012, 0.004, 0.030)))
-    .insert_resource(Party(true))
-    .insert_resource(Theme::party())
-    .insert_resource(DonutName(name))
-    .insert_resource(HostResource(host))
-    .insert_resource(frame)
-    .add_systems(
-        Startup,
-        (
-            probe_shaders,
-            probe_host,
-            probe_image,
-            probe_mesh,
-            probe_material,
-            probe_server,
-            setup,
-            setup_surface,
-        ),
-    );
-    app.add_systems(
-        Update,
-        (
-            advance,
-            keys,
-            apply_party,
-            paint_ui,
-            atlas_layout,
-            terrain_update,
-            orbit,
-            panel,
-            surface_visibility,
-            gauge_drift,
-            gauge_descend,
-            nca_reconfigure,
-            state_upload,
-            surface_cam,
-            take_snap,
-        ),
-    );
+        // The Bevy Remote Protocol and the base plugins are the app's; this
+        // scene adds its materials, its render plugin, its resources and its
+        // systems gated on its own state.
+        app.add_plugins((
+            MaterialPlugin::<NcaSurfaceMaterial>::default(),
+            MaterialPlugin::<StateSurfaceMaterial>::default(),
+            MaterialPlugin::<GaugeSurfaceMaterial>::default(),
+            MaterialPlugin::<GaugeSliceMaterial>::default(),
+            DonutPlugin,
+        ))
+        .register_type::<Theme>()
+        .register_type::<Party>()
+        .register_type::<Snap>()
+        .register_type::<Orbit>()
+        .insert_resource(Party(true))
+        .insert_resource(Theme::party())
+        .insert_resource(DonutName(name))
+        .insert_resource(HostResource(host))
+        .insert_resource(frame)
+        .add_systems(
+            OnEnter(crate::scene::Scene::Donut),
+            (
+                probe_shaders,
+                probe_host,
+                probe_image,
+                probe_mesh,
+                probe_material,
+                probe_server,
+                setup,
+                setup_surface,
+            ),
+        );
+        app.add_systems(
+            Update,
+            (
+                advance,
+                keys,
+                apply_party,
+                paint_ui,
+                atlas_layout,
+                terrain_update,
+                orbit,
+                panel,
+                surface_visibility,
+                gauge_drift,
+                gauge_descend,
+                nca_reconfigure,
+                state_upload,
+                surface_cam,
+                take_snap,
+            )
+                .run_if(in_state(crate::scene::Scene::Donut)),
+        );
 
-    if let Some(path) = shot {
-        app.insert_resource(Shot { path, frames: 0 })
-            .add_systems(Update, take_shot);
+        if let Some(path) = shot {
+            app.insert_resource(Shot { path, frames: 0 }).add_systems(
+                Update,
+                take_shot.run_if(in_state(crate::scene::Scene::Donut)),
+            );
+        }
     }
-    app.run();
 }
 
 /// The host wrapped for the schedule (Bevy systems want a Resource).

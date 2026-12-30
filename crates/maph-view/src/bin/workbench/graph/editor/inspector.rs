@@ -212,7 +212,7 @@ fn describe(doc: &Doc, node: u32) -> (String, String) {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, refresh)
+    app.add_systems(Update, refresh.run_if(in_state(crate::scene::Scene::Graph)))
         .add_observer(add_operation)
         .add_observer(reset_graph)
         .add_observer(palette_buttons);

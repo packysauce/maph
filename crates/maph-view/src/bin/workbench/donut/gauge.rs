@@ -27,8 +27,8 @@ use maph::pipeline::link::{
     matter_sweep, plaquette, relax_sweep, solve_gauss,
 };
 
-use crate::DonutName;
-use crate::machine::{HostResource, Mode};
+use super::DonutName;
+use super::machine::{HostResource, Mode};
 
 /// The wedge's opening: toroidal angles [0, CUT) hold no medium — the
 /// marcher skips them and the two cut faces sit at 0 and CUT·2π.

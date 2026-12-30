@@ -26,7 +26,7 @@ use maph::pipeline::universe::blanket_derived;
 use maph::structure::su2_lattice::{Su2Links, UNITS, action_of, plaquette as su2_plaquette};
 use maph::structure::triangular::Triangular;
 
-use crate::machine::Host;
+use super::machine::Host;
 
 /// Marks the atlas overlay root (shown only in `Mode::Atlas`).
 #[derive(Component)]

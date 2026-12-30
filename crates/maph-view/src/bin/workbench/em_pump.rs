@@ -16,11 +16,12 @@
 
 use std::borrow::Cow;
 
-use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
+use crate::scene::Scene;
+
+use bevy::asset::RenderAssetUsages;
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::core_pipeline::tonemapping::DebandDither;
-use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
@@ -43,6 +44,8 @@ use bevy::shader::Shader;
 #[derive(Resource, Clone, ExtractResource)]
 #[extract_app(RenderApp)]
 pub struct Spec {
+    /// Which scene owns this pump: only it dispatches.
+    pub scene: Scene,
     /// The window's title.
     pub window: &'static str,
     /// The panel's small title ("maph / electromagnetic field · compute").
@@ -178,40 +181,22 @@ pub fn args_shot_at(default_at: u32) -> (Option<String>, u32) {
     (shot, at)
 }
 
-/// Build the app with the family's spec and run it.
-pub fn run(spec: Spec, shot: Option<String>, at: u32) {
-    let mut app = App::new();
-    app.add_plugins((
-        DefaultPlugins
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    title: spec.window.into(),
-                    resolution: (1024u32, 1024u32).into(),
-                    ..default()
-                }),
-                ..default()
-            })
-            .set(AssetPlugin {
-                meta_check: AssetMetaCheck::Never,
-                ..default()
-            }),
-        FeathersPlugins,
-        EmPlugin { spec },
-    ))
-    .insert_resource(UiTheme(create_dark_theme()))
-    .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
-    .init_resource::<Paused>()
-    .add_systems(Startup, setup)
-    .add_systems(Update, (keys, tick));
+/// Install the pump into the workbench app for one scene: the render
+/// plugin (its own copy, because each scene includes this file as its own
+/// module), the scene's systems gated on `scene`, and the optional shot.
+pub fn install(app: &mut App, scene: Scene, spec: Spec, shot: Option<String>, at: u32) {
+    app.add_plugins(EmPlugin { spec })
+        .init_resource::<Paused>()
+        .add_systems(OnEnter(scene), setup)
+        .add_systems(Update, (keys, tick).run_if(in_state(scene)));
     if let Some(path) = shot {
         app.insert_resource(Shot {
             path,
             frames: 0,
             at,
         })
-        .add_systems(Update, take_shot);
+        .add_systems(Update, take_shot.run_if(in_state(scene)));
     }
-    app.run();
 }
 
 fn setup(
@@ -596,10 +581,15 @@ fn dispatch(
     pipeline: Option<Res<EmPipeline>>,
     bind_group: Option<Res<EmBindGroup>>,
     pipeline_cache: Res<PipelineCache>,
+    active: Res<crate::scene::ActiveScene>,
 ) {
     let (Some(spec), Some(config)) = (spec, config) else {
         return;
     };
+    // Only the scene on screen dispatches: each pump's buffers outlive a switch.
+    if active.0 != spec.scene {
+        return;
+    }
     if !config.running {
         return;
     }

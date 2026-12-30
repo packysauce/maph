@@ -48,6 +48,8 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_dis
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
+use crate::scene::Scene;
+
 use maph::pipeline::link::{
     Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, coupled_action, flux_distance,
     matter_from_blanket, matter_sweep, plaquette, solve_gauss,
@@ -206,155 +208,131 @@ fn web_arguments() -> Vec<String> {
     std::env::args().skip(1).collect()
 }
 
-fn main() {
-    let arguments: Vec<String> = web_arguments();
-    let mut chosen = choose(&arguments);
-    let mut all = variants();
-    let active = match all.index_of(&chosen.name) {
-        Some(index) => index,
-        None => {
-            // composites like virtual_photons are not in the preset list
-            all.0.push(Variant {
-                name: chosen.name.clone(),
-                nca: chosen.nca.clone(),
-                initial: chosen.initial,
-            });
-            all.0.len() - 1
-        }
-    };
-    let under_the_hood = arguments.iter().any(|a| a == "--under-the-hood");
-    let bare = arguments.iter().any(|a| a == "--bare");
-    let bare_channel = arguments
-        .windows(2)
-        .find(|w| w[0] == "--channel")
-        .and_then(|w| w[1].parse::<usize>().ok())
-        .filter(|channel| *channel < CHANNELS)
-        .unwrap_or(0);
-    let palette = arguments
-        .windows(2)
-        .find(|w| w[0] == "--palette")
-        .and_then(|w| w[1].parse::<usize>().ok())
-        .filter(|p| *p < PALETTES.len())
-        .unwrap_or(1);
-    let mut initial_cells = chosen
-        .nca
-        .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
-        .cells
-        .clone();
-    let seed = if arguments.iter().any(|a| a == "--seed")
-        && arguments.iter().any(|a| a == "blanket")
-    {
-        Seed::Blanket
-    } else if arguments.iter().any(|a| a == "--seed") && arguments.iter().any(|a| a == "gauge") {
-        Seed::Gauge
-    } else {
-        Seed::Own
-    };
-    if seed == Seed::Blanket {
-        // seed channel 0 from the derived blanket: the CA eats the
-        // perfect map. The map is 256x256, exactly the field.
-        let map = blanket_derived();
-        let side = PIXELS as usize;
-        for y in 0..side {
-            for x in 0..side {
-                initial_cells[(y * side + x) * CHANNELS] = if map.get(y, x) { 1.0 } else { 0.0 };
+/// The NCA scene: the f32 MultiNCA on the GPU.
+pub struct NcaScene;
+
+impl Plugin for NcaScene {
+    fn build(&self, app: &mut App) {
+        let arguments: Vec<String> = web_arguments();
+        let mut chosen = choose(&arguments);
+        let mut all = variants();
+        let active = match all.index_of(&chosen.name) {
+            Some(index) => index,
+            None => {
+                // composites like virtual_photons are not in the preset list
+                all.0.push(Variant {
+                    name: chosen.name.clone(),
+                    nca: chosen.nca.clone(),
+                    initial: chosen.initial,
+                });
+                all.0.len() - 1
             }
-        }
-        chosen.name.push_str(" · seeded from the blanket");
-        if seed == Seed::Gauge {
-            // seed channel 0 with the matter phase and channel 1 with the
-            // plaquette flux: the charged scalar and its magnetic field,
-            // both exact, over the certified map
-            let (links, matter) = gauge_seed();
+        };
+        let under_the_hood = arguments.iter().any(|a| a == "--under-the-hood");
+        let bare = arguments.iter().any(|a| a == "--bare");
+        let bare_channel = arguments
+            .windows(2)
+            .find(|w| w[0] == "--channel")
+            .and_then(|w| w[1].parse::<usize>().ok())
+            .filter(|channel| *channel < CHANNELS)
+            .unwrap_or(0);
+        let palette = arguments
+            .windows(2)
+            .find(|w| w[0] == "--palette")
+            .and_then(|w| w[1].parse::<usize>().ok())
+            .filter(|p| *p < PALETTES.len())
+            .unwrap_or(1);
+        let mut initial_cells = chosen
+            .nca
+            .init(chosen.initial, PIXELS as usize, PIXELS as usize, 0x5eed)
+            .cells
+            .clone();
+        let seed = if arguments.iter().any(|a| a == "--seed")
+            && arguments.iter().any(|a| a == "blanket")
+        {
+            Seed::Blanket
+        } else if arguments.iter().any(|a| a == "--seed") && arguments.iter().any(|a| a == "gauge")
+        {
+            Seed::Gauge
+        } else {
+            Seed::Own
+        };
+        if seed == Seed::Blanket {
+            // seed channel 0 from the derived blanket: the CA eats the
+            // perfect map. The map is 256x256, exactly the field.
+            let map = blanket_derived();
             let side = PIXELS as usize;
             for y in 0..side {
                 for x in 0..side {
-                    let gy = y % GAUGE_SIDE;
-                    let gx = x % GAUGE_SIDE;
-                    let idx = (y * side + x) * CHANNELS;
-                    initial_cells[idx] = matter.at(gx, gy) as f32 / 65536.0;
-                    initial_cells[idx + 1] =
-                        flux_distance(plaquette(&links, gx, gy)) as f32 / 32768.0;
+                    initial_cells[(y * side + x) * CHANNELS] =
+                        if map.get(y, x) { 1.0 } else { 0.0 };
+                }
+            }
+            chosen.name.push_str(" · seeded from the blanket");
+            if seed == Seed::Gauge {
+                // seed channel 0 with the matter phase and channel 1 with the
+                // plaquette flux: the charged scalar and its magnetic field,
+                // both exact, over the certified map
+                let (links, matter) = gauge_seed();
+                let side = PIXELS as usize;
+                for y in 0..side {
+                    for x in 0..side {
+                        let gy = y % GAUGE_SIDE;
+                        let gx = x % GAUGE_SIDE;
+                        let idx = (y * side + x) * CHANNELS;
+                        initial_cells[idx] = matter.at(gx, gy) as f32 / 65536.0;
+                        initial_cells[idx + 1] =
+                            flux_distance(plaquette(&links, gx, gy)) as f32 / 32768.0;
+                    }
                 }
             }
         }
-    }
-    let shot = arguments
-        .iter()
-        .position(|a| a == "--screenshot")
-        .and_then(|i| arguments.get(i + 1))
-        .cloned();
+        let shot = arguments
+            .iter()
+            .position(|a| a == "--screenshot")
+            .and_then(|i| arguments.get(i + 1))
+            .cloned();
 
-    let mut app = App::new();
-    // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives this
-    // window live — entities, components, resources, no restarts.
-    // Native only: a browser tab cannot host the HTTP transport, and
-    // bevy_remote 0.20 has no web transport.
-    #[cfg(not(target_arch = "wasm32"))]
-    app.add_plugins((
-        bevy::remote::RemotePlugin::default(),
-        bevy::remote::http::RemoteHttpPlugin::default(),
-    ));
-    app.add_plugins((
-        DefaultPlugins
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    #[cfg(target_arch = "wasm32")]
-                    canvas: Some("#bevy".into()),
-                    title: format!(
-                        "maph · NCA · {} · {} · f32 compute",
-                        chosen.name, PALETTES[palette]
-                    ),
-                    resolution: (1024u32, 1024u32).into(),
-                    ..default()
-                }),
-                ..default()
+        // The Bevy Remote Protocol and the base plugins are the app's; this
+        // scene adds its compute plugin, its registers and its systems.
+        app.add_plugins(NcaComputePlugin)
+            .init_resource::<Paused>()
+            .insert_resource(Config {
+                running: true,
+                step: 0,
+                restart: 0,
+                name: chosen.name.clone(),
+                kernel: chosen.nca.clone(),
+                under_the_hood,
+                bare,
+                bare_channel,
+                palette,
+                active,
+                seed,
             })
-            .set(AssetPlugin {
-                meta_check: AssetMetaCheck::Never,
-                ..default()
-            }),
-        FeathersPlugins,
-        NcaComputePlugin,
-    ))
-    .insert_resource(UiTheme(create_dark_theme()))
-    .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
-    .init_resource::<Paused>()
-    .insert_resource(Config {
-        running: true,
-        step: 0,
-        restart: 0,
-        name: chosen.name.clone(),
-        kernel: chosen.nca.clone(),
-        under_the_hood,
-        bare,
-        bare_channel,
-        palette,
-        active,
-        seed,
-    })
-    .insert_resource(all)
-    .insert_resource(InitialCells(initial_cells))
-    .init_resource::<UnderHoodSeen>()
-    .init_resource::<BareSeen>()
-    .add_systems(Startup, setup)
-    .add_systems(
-        Update,
-        (
-            keys,
-            reconfigure,
-            title_update,
-            tick,
-            under_hood_view,
-            bare_view,
-            bare_camera,
-        ),
-    );
-    if let Some(path) = shot {
-        app.insert_resource(Shot { path, frames: 0 })
-            .add_systems(Update, take_shot);
+            .insert_resource(all)
+            .insert_resource(InitialCells(initial_cells))
+            .init_resource::<UnderHoodSeen>()
+            .init_resource::<BareSeen>()
+            .add_systems(OnEnter(Scene::Nca), setup)
+            .add_systems(
+                Update,
+                (
+                    keys,
+                    reconfigure,
+                    title_update,
+                    tick,
+                    under_hood_view,
+                    bare_view,
+                    bare_camera,
+                )
+                    .run_if(in_state(Scene::Nca)),
+            );
+        if let Some(path) = shot {
+            app.insert_resource(Shot { path, frames: 0 })
+                .add_systems(Update, take_shot.run_if(in_state(Scene::Nca)));
+        }
     }
-    app.run();
 }
 
 /// Host-side clock state, extracted into the render world.
@@ -633,10 +611,10 @@ fn keys(
         config.restart += 1;
     }
     for (key, channel) in [
-        (KeyCode::Digit1, 0),
-        (KeyCode::Digit2, 1),
-        (KeyCode::Digit3, 2),
-        (KeyCode::Digit4, 3),
+        (KeyCode::F1, 0),
+        (KeyCode::F2, 1),
+        (KeyCode::F3, 2),
+        (KeyCode::F4, 3),
     ] {
         if keys.just_pressed(key) {
             config.bare_channel = channel;
@@ -1181,10 +1159,15 @@ fn dispatch(
     groups: Option<Res<NcaBindGroups>>,
     mut flip: ResMut<NcaFlip>,
     pipeline_cache: Res<PipelineCache>,
+    active: Res<crate::scene::ActiveScene>,
 ) {
     let (Some(config), Some(pipeline), Some(groups)) = (config, pipeline, groups) else {
         return;
     };
+    // Only the scene on screen dispatches: the buffers outlive a switch.
+    if active.0 != Scene::Nca {
+        return;
+    }
     if !config.running {
         return;
     }
