@@ -95,7 +95,7 @@ mod feathers;
 mod party;
 mod gauge;
 use feathers::FeathersChromePlugin;
-use party::{apply as apply_party, make_theme, spawn_grid, Party, PartyOnly, ThemeMaterials};
+use party::{apply as apply_party, make_theme, spawn_grid, Party, PartyOnly, Theme, ThemeMaterials};
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
@@ -254,9 +254,12 @@ fn main() {
         MaterialPlugin::<GaugeSliceMaterial>::default(),
         DonutPlugin,
     ))
+    .register_type::<Theme>()
+    .register_type::<Party>()
     .insert_resource(UiTheme(create_dark_theme()))
     .insert_resource(ClearColor(Color::srgb(0.012, 0.004, 0.030)))
     .insert_resource(Party(true))
+    .insert_resource(Theme::party())
     .insert_resource(DonutName(name))
     .insert_resource(HostResource(host))
     .insert_resource(frame)
@@ -421,15 +424,13 @@ fn setup(
     commands.spawn((Mesh3d(tape), MeshMaterial3d(tape_material.clone())));
     // the party switch's painters: the theme owns the wire, tape and
     // horizon-grid materials; apply() recolors them on toggle
-    spawn_grid(
-        &mut commands,
-        &make_theme(
-            meshes.as_mut(),
-            materials.as_mut(),
-            wire_material,
-            tape_material,
-        ),
+    let theme = make_theme(
+        meshes.as_mut(),
+        materials.as_mut(),
+        wire_material,
+        tape_material,
     );
+    spawn_grid(&mut commands, meshes.as_mut(), &theme);
 
     commands
         .spawn((

@@ -11,8 +11,57 @@ use bevy::prelude::*;
 use super::Orbit;
 
 /// The toggle itself: true = synthwave, false = lab bench.
-#[derive(Resource)]
+#[derive(Resource, Reflect)]
+#[reflect(Resource)]
 pub struct Party(pub bool);
+
+/// The live theme: every tunable value the party paints with. This is a
+/// reflect resource on purpose — the bevy-mcp bridge (BRP) can read and
+/// rewrite it in the RUNNING app, so the look can be dialed live and the
+/// numbers committed to disk afterwards.
+#[derive(Resource, Reflect, Clone, Debug)]
+#[reflect(Resource)]
+pub struct Theme {
+    pub void: Color,
+    pub wire: Color,
+    pub tape: Color,
+    pub grid: Color,
+    pub sun: Color,
+    pub fog: Color,
+    pub bloom: f32,
+    pub fog_density: f32,
+}
+
+impl Theme {
+    /// The party palette: CMYK roles (magenta grid/wire, cyan coil,
+    /// yellow sun), deep indigo void, haze brighter than the void.
+    pub fn party() -> Self {
+        Theme {
+            void: Color::srgb(0.020, 0.008, 0.048),
+            wire: Color::linear_rgb(1.05, 0.12, 0.95),
+            tape: Color::linear_rgb(0.12, 1.00, 1.00),
+            grid: Color::linear_rgb(1.05, 0.12, 0.95),
+            sun: Color::linear_rgb(1.00, 0.85, 0.12),
+            fog: Color::srgb(0.10, 0.045, 0.20),
+            bloom: 0.45,
+            fog_density: 0.10,
+        }
+    }
+
+    /// The lab bench: the same geometry with the pretty stuff off.
+    pub fn lab() -> Self {
+        Theme {
+            void: Color::srgb(0.018, 0.020, 0.026),
+            wire: Color::linear_rgb(0.30, 0.42, 0.62),
+            tape: Color::linear_rgb(0.55, 0.45, 0.20),
+            grid: Color::linear_rgb(0.0, 0.0, 0.0),
+            sun: Color::linear_rgb(0.0, 0.0, 0.0),
+            fog: Color::srgb(0.0, 0.0, 0.0),
+            bloom: 0.3,
+            fog_density: 0.0,
+        }
+    }
+}
 
 /// Marks the furniture that only exists for the party (the horizon grid).
 #[derive(Component)]
@@ -25,6 +74,7 @@ pub struct ThemeMaterials {
     pub tape: Handle<StandardMaterial>,
     pub grid_mat: Handle<StandardMaterial>,
     pub grid_mesh: Handle<Mesh>,
+    pub sun_mat: Handle<StandardMaterial>,
 }
 
 /// The horizon grid: a flat line lattice far below the stage, the one
@@ -52,41 +102,13 @@ pub fn grid_mesh() -> Mesh {
     mesh
 }
 
-fn palette(party: bool) -> Palette {
-    if party {
-        Palette {
-            clear: Color::srgb(0.012, 0.004, 0.030),
-            wire: LinearRgba::rgb(1.8, 0.30, 1.6), // neon magenta
-            tape: LinearRgba::rgb(0.25, 1.6, 1.8), // hot cyan
-            grid: LinearRgba::rgb(1.4, 0.18, 1.1),
-            bloom: 1.2,
-            fog: true,
-        }
-    } else {
-        Palette {
-            clear: Color::srgb(0.018, 0.020, 0.026),
-            wire: LinearRgba::rgb(0.30, 0.42, 0.62),
-            tape: LinearRgba::rgb(0.55, 0.45, 0.20),
-            grid: LinearRgba::rgb(0.0, 0.0, 0.0),
-            bloom: 0.3,
-            fog: false,
-        }
-    }
-}
-
-struct Palette {
-    clear: Color,
-    wire: LinearRgba,
-    tape: LinearRgba,
-    grid: LinearRgba,
-    bloom: f32,
-    fog: bool,
-}
-
-/// Applies the palette whenever the switch moves: clear color, the three
-/// emissives, the camera's bloom and fog, the grid's visibility.
+/// Applies the live theme whenever the party switch OR the theme
+/// numbers move: clear color, the four emissives, the camera's bloom
+/// and fog, the furniture's visibility. BRP editing `Theme` in the
+/// running app lands here on the next frame.
 pub fn apply(
     party: Res<Party>,
+    mut theme_res: ResMut<Theme>,
     mut clear: ResMut<ClearColor>,
     theme: Res<ThemeMaterials>,
     mut mats: ResMut<Assets<StandardMaterial>>,
@@ -94,30 +116,36 @@ pub fn apply(
     mut vis: Query<&mut Visibility, With<PartyOnly>>,
     mut commands: Commands,
 ) {
-    if !party.is_changed() {
+    if party.is_changed() {
+        // flipping the switch loads that side's palette into the live theme
+        *theme_res = if party.0 { Theme::party() } else { Theme::lab() };
+    } else if !theme_res.is_changed() {
         return;
     }
-    let p = palette(party.0);
-    **clear = p.clear;
+    let t = (*theme_res).clone();
+    **clear = t.void;
     for (m, color) in [
-        (&theme.wire, p.wire),
-        (&theme.tape, p.tape),
-        (&theme.grid_mat, p.grid),
+        (&theme.wire, t.wire),
+        (&theme.tape, t.tape),
+        (&theme.grid_mat, t.grid),
+        (&theme.sun_mat, t.sun),
     ] {
         if let Some(mut mat) = mats.get_mut(m) {
-            mat.base_color = color.into();
-            mat.emissive = color;
+            mat.base_color = color;
+            mat.emissive = color.to_linear();
             mat.unlit = true;
         }
     }
     for (cam, mut bloom) in cams.iter_mut() {
-        bloom.intensity = p.bloom;
-        if p.fog {
+        bloom.intensity = t.bloom;
+        if t.fog_density > 0.0 {
             commands.entity(cam).insert(DistanceFog {
-                color: Color::srgb(0.060, 0.010, 0.100),
+                color: t.fog,
                 directional_light_color: Color::NONE,
                 directional_light_exponent: 8.0,
-                falloff: FogFalloff::Exponential { density: 0.30 },
+                falloff: FogFalloff::Exponential {
+                    density: t.fog_density,
+                },
             });
         } else {
             commands.entity(cam).remove::<DistanceFog>();
@@ -132,10 +160,11 @@ pub fn apply(
     }
 }
 
-/// The setup hook: build the theme materials and spawn the grid. Called
+/// The setup hook: build the theme materials and spawn the party
+/// furniture — the horizon grid and the striped synthwave sun. Called
 /// from setup() so the commands land in one flush (a separate Startup
 /// system would run before this system's insert becomes visible).
-pub fn spawn_grid(commands: &mut Commands, theme: &ThemeMaterials) {
+pub fn spawn_grid(commands: &mut Commands, meshes: &mut Assets<Mesh>, theme: &ThemeMaterials) {
     commands.insert_resource(theme.clone());
     commands.spawn((
         Mesh3d(theme.grid_mesh.clone()),
@@ -143,6 +172,19 @@ pub fn spawn_grid(commands: &mut Commands, theme: &ThemeMaterials) {
         PartyOnly,
         Visibility::Inherited,
     ));
+    // the sun: a glowing sphere far behind the stage, half-drowned in
+    // the indigo haze — the one piece of iconography the party owns
+    commands.spawn((
+        Mesh3d(meshes.add(meshes_primitive_sun())),
+        MeshMaterial3d(theme.sun_mat.clone()),
+        Transform::from_xyz(0.0, 0.9, -15.0).with_scale(Vec3::splat(2.2)),
+        PartyOnly,
+        Visibility::Inherited,
+    ));
+}
+
+fn meshes_primitive_sun() -> Mesh {
+    Sphere { radius: 1.0 }.mesh().build()
 }
 pub fn make_theme(
     meshes: &mut Assets<Mesh>,
@@ -157,10 +199,17 @@ pub fn make_theme(
         ..default()
     });
     let grid_mesh = meshes.add(grid_mesh());
+    let sun_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.9, 0.75, 0.10),
+        emissive: LinearRgba::rgb(1.0, 0.85, 0.12),
+        unlit: true,
+        ..default()
+    });
     ThemeMaterials {
         wire,
         tape,
         grid_mat,
         grid_mesh,
+        sun_mat,
     }
 }

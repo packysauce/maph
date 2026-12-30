@@ -83,7 +83,15 @@ fn fragment(mesh: FragmentIn) -> @location(0) vec4<f32> {
     let side = 256.0;
     var px = vec2<i32>((mesh.uv * side));
     px = clamp(px, vec2<i32>(0), vec2<i32>(255));
-    return textureLoad(plot, px, 0);
+    let base = textureLoad(plot, px, 0);
+    // A fresnel rim: the grazing-angle silhouette lifts toward cyan
+    // light, so the torus reads as a lit volume from any angle —
+    // edge-on included — instead of a flat one-shade slab.
+    let n = normalize(mesh.world_normal);
+    let v = normalize(camera_position.xyz - mesh.world_position.xyz);
+    let fres = pow(1.0 - abs(dot(n, v)), 3.0);
+    let rim = vec3<f32>(0.30, 0.85, 0.95) * fres * 1.4;
+    return vec4(base.rgb + rim, 1.0);
 }
 "#;
 
