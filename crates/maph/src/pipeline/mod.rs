@@ -11,6 +11,8 @@ pub mod breakit;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod cells;
 #[cfg(feature = "std")]
+pub mod chamber;
+#[cfg(feature = "std")]
 pub mod donut;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod em;
