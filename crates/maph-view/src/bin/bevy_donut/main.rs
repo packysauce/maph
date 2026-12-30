@@ -92,16 +92,16 @@ use maph::pipeline::link::{
 use maph::pipeline::nca::{MultiField, MultiNca};
 
 mod feathers;
-mod party;
 mod gauge;
+mod party;
 use feathers::FeathersChromePlugin;
-use party::{
-    apply as apply_party, make_theme, spawn_grid, terrain_update, Party, PartyOnly, Theme,
-    ThemeMaterials,
-};
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
+};
+use party::{
+    Party, PartyOnly, Theme, ThemeMaterials, apply as apply_party, make_theme, spawn_grid,
+    terrain_update,
 };
 mod machine;
 use machine::*;
@@ -409,7 +409,6 @@ fn setup(
     };
     commands.insert_resource(shader);
 
-
     // The orbiting camera, the page's own eye (pitch 0.5, dist 3.35) and
     // its additive-glow look: HDR + AgX + bloom, glow filament on void.
     commands.spawn((
@@ -659,7 +658,13 @@ fn surface_visibility(
     let Some(host) = host else {
         return;
     };
-    let vis = |on: bool| if on { Visibility::Visible } else { Visibility::Hidden };
+    let vis = |on: bool| {
+        if on {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        }
+    };
     if let Ok(mut v) = state.single_mut() {
         *v = vis(matches!(host.0.mode, Mode::Lap | Mode::Evolve));
     }
@@ -738,8 +743,8 @@ fn orbit(
     // slider was also rotating the camera — pressing it counted as a scene
     // drag), so the anchor resets and the camera holds still.
     let over_ui = ui.iter().any(|h| h.0);
-    let dragging = mouse.any_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle])
-        && !over_ui;
+    let dragging =
+        mouse.any_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle]) && !over_ui;
     if mouse.any_just_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle])
         || over_ui
     {

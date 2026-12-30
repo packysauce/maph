@@ -135,7 +135,10 @@ pub fn terrain_grid_mesh() -> (Vec<[f32; 3]>, Mesh) {
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos.clone());
     // the height tint rides per-vertex COLOR (white = pass-through);
     // terrain_update rewrites it from the theme's grid/wire colors
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0f32, 1.0, 1.0, 1.0]; pos.len()]);
+    mesh.insert_attribute(
+        Mesh::ATTRIBUTE_COLOR,
+        vec![[1.0f32, 1.0, 1.0, 1.0]; pos.len()],
+    );
     mesh.insert_indices(bevy::render::mesh::Indices::U32(idx));
     (pos, mesh)
 }
@@ -325,7 +328,11 @@ pub fn apply(
 ) {
     if party.is_changed() {
         // flipping the switch loads that side's palette into the live theme
-        *theme_res = if party.0 { Theme::party() } else { Theme::lab() };
+        *theme_res = if party.0 {
+            Theme::party()
+        } else {
+            Theme::lab()
+        };
     } else if !theme_res.is_changed() {
         return;
     }

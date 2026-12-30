@@ -299,10 +299,22 @@ pub fn state_upload(
     let wire = theme.wire.to_linear();
     let void = theme.void.to_linear();
     let paint = [
-        tape.red, tape.green, tape.blue, SIDE as f32,
-        wire.red, wire.green, wire.blue, 0.0,
-        void.red * 3.0, void.green * 3.0, void.blue * 3.0, 0.0,
-        wire.red * 0.8, wire.green * 0.8, wire.blue * 0.8, 0.0,
+        tape.red,
+        tape.green,
+        tape.blue,
+        SIDE as f32,
+        wire.red,
+        wire.green,
+        wire.blue,
+        0.0,
+        void.red * 3.0,
+        void.green * 3.0,
+        void.blue * 3.0,
+        0.0,
+        wire.red * 0.8,
+        wire.green * 0.8,
+        wire.blue * 0.8,
+        0.0,
     ];
     let key = (host.expected, moved, host.class, paint);
     if last.as_ref() == Some(&key) {
@@ -537,7 +549,7 @@ impl Host {
                 .0,
             nca_preset: "game_of_life".to_string(),
             field: Self::seed_field(&expected),
-                nca_epoch: 0,
+            nca_epoch: 0,
         }
     }
 
@@ -639,7 +651,7 @@ impl Host {
             let _ = Mode::Gauge; // gauge -> nca is also a plain enter
             self.mode = Mode::Nca;
             self.field = Self::seed_field(&self.expected);
-                self.nca_epoch += 1;
+            self.nca_epoch += 1;
             self.generation += 1;
         }
     }

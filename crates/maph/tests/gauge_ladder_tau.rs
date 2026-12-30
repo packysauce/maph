@@ -22,7 +22,9 @@ use maph::pipeline::link::{
 /// by the world). `kicks` plaquettes flipped blind, then one greedy sweep.
 fn one_generation(links: &mut Links, matter: &mut Matter, rng: &mut u64, kicks: usize) {
     for _ in 0..kicks {
-        *rng = rng.wrapping_mul(0x5851f42d4c957f2d).wrapping_add(0x14057b7ef767814f);
+        *rng = rng
+            .wrapping_mul(0x5851f42d4c957f2d)
+            .wrapping_add(0x14057b7ef767814f);
         let site = (*rng >> 16) as usize % (SIDE * SIDE);
         let step = if *rng >> 48 & 1 == 0 { 1u16 } else { u16::MAX };
         flip_plaquette(links, site % SIDE, site / SIDE, step);
@@ -111,7 +113,11 @@ fn mobility_receipt() {
     println!(
         "mobility at {kicks} kicks/generation:\n  cells that moved: {moved_cells}/{} per generation\n  mean step per moved cell: {:.1} of 65536 ({:.3}% of a circle)",
         SIDE * SIDE,
-        if moved_cells > 0 { total_step as f64 / moved_cells as f64 } else { 0.0 },
+        if moved_cells > 0 {
+            total_step as f64 / moved_cells as f64
+        } else {
+            0.0
+        },
         if moved_cells > 0 {
             total_step as f64 / moved_cells as f64 / 65536.0 * 100.0
         } else {

@@ -44,9 +44,9 @@ impl Plugin for FeathersChromePlugin {
         // bevy_ui compiles without UiPickingPlugin, so no UI hits at all.
         app.add_systems(Startup, chrome.spawn())
             // CHAINED: the click->register write must land before the register->UI
-// sync reads, or the sync lane re-inserts the old radio's Checked while
-// the mode is still the old one and the pair reverts the click.
-        .add_systems(Update, (radio_modes, sync_views, sync_descend).chain());
+            // sync reads, or the sync lane re-inserts the old radio's Checked while
+            // the mode is still the old one and the pair reverts the click.
+            .add_systems(Update, (radio_modes, sync_views, sync_descend).chain());
     }
 }
 
