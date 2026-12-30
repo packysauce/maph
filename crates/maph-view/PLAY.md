@@ -1,6 +1,6 @@
 # maph-play
 
-The fast loop: one [`Work`](../crates/maph/src/pipeline/work.rs), `Volume`, or `VectorField` per idea, sampled
+The fast loop: one [`Work`](../maph/src/pipeline/work.rs), `Volume`, or `VectorField` per idea, sampled
 on the CPU and rendered by the host that fits it. A `Work` samples a rectangle; a `Volume` raymarches a scalar
 field; a `VectorField` samples a `V3 -> V3` field into glyphs, and the glyph host draws those as 3D arrows.
 
