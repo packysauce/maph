@@ -88,6 +88,13 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # maph-view's bevy features pull bevy_audio into the graph (bevy_remote
+      # -> bevy_dev_tools -> bevy_audio -> cpal -> alsa-sys) and a clean
+      # Ubuntu runner has no ALSA headers, so the suite's `--all-features`
+      # build of maph-view dies in alsa-sys's pkg-config probe.
+      - name: alsa headers (bevy_audio via bevy_remote)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
       - name: format
         run: cargo fmt --all -- --check
 
