@@ -151,11 +151,53 @@ fn shear_delta(links: &Links, s: u16) -> i64 {
     total
 }
 
+/// The circular mean phase of the plaquette field, sampled on the same
+/// 16-step grid the informed shear uses — the slow global mode.
+fn circular_mean_phase(links: &Links) -> f64 {
+    let mut sx = 0.0f64;
+    let mut sy = 0.0f64;
+    for y in (0..SIDE).step_by(16) {
+        for x in (0..SIDE).step_by(16) {
+            let p = plaquette(links, x, y);
+            let th = p as f64 / 65536.0 * std::f64::consts::TAU;
+            sx += th.cos();
+            sy += th.sin();
+        }
+    }
+    let m = sy.atan2(sx);
+    if m < 0.0 {
+        m + std::f64::consts::TAU
+    } else {
+        m
+    }
+}
+
+/// Smallest signed circular difference of two phases in [0, TAU).
+fn circ_diff(a: f64, b: f64) -> f64 {
+    let d = a - b;
+    if d > std::f64::consts::PI {
+        d - std::f64::consts::TAU
+    } else if d < -std::f64::consts::PI {
+        d + std::f64::consts::TAU
+    } else {
+        d
+    }
+}
+
 /// One Boltzmann generation: the local kicks plus ONE global winding
-/// shear proposal (alternating direction, full-range step). Local flips
-/// preserve each sector; the shear is the move that travels between
-/// them, so the chain can finally unwind the harmonic background.
-fn boltzmann_generation(links: &mut Links, rng: &mut u64, kicks: usize, beta: f64) -> usize {
+/// shear proposal (alternating direction, full-range step). The kicks
+/// are local closed loops; the shear is the move aimed at the global
+/// mode itself (the circular mean phase the flux background sits in).
+/// `table` is the frozen exponential `boltzmann_table(beta)` built once
+/// per rung by the caller (rebuilding 131 073 exps every generation was
+/// the measurement's whole cost).
+fn boltzmann_generation(
+    links: &mut Links,
+    rng: &mut u64,
+    kicks: usize,
+    beta: f64,
+    table: &[u32],
+) -> usize {
     let mut accepted = 0usize;
     // the INFORMED winding proposal (the literature's jump update):
     // shear toward the circular mean of the plaquette phases — the
@@ -204,7 +246,6 @@ fn boltzmann_generation(links: &mut Links, rng: &mut u64, kicks: usize, beta: f6
             winding_shear_x(links, s);
         }
     }
-    let table = boltzmann_table(beta);
     // the proposal width is scale-matched to the thermal flux scale:
     // a full-range flip at a flat plaquette costs ~20000 action, which
     // even a moderate beta rejects — the canonical ensemble wants MANY
@@ -242,68 +283,84 @@ fn tau_winding_curve() {
     // THE MACHINE'S UNATTAINABILITY CURVE. The third law said the cold end
     // is dynamically unreachable; this measures the clock that says so.
     //
-    // One structural fact first, worth writing down: the machine's sector
-    // pair (wx, wy) = (sum right(x,0), sum up(0,y)) is EXACTLY invariant
-    // under every move we have — closed flips conserve it, and the shears
-    // shift right(x,y) by s*y, which is s*0 = 0 on the measured row (and
-    // s*0 = 0 on the measured column for the other). The chain lives in
-    // one sector forever, at every beta. So the winding-mode relaxation
-    // that CAN be measured is the shear's own target: the circular mean
-    // phase mu of the plaquette field — the global flux background the
-    // informed shear proposal chases. Its decorrelation time tau_mu(beta)
-    // is the machine's analog of the winding-HMC literature's tau_winding:
-    // the time for the slowest mode of the field to forget itself.
+    // The measured mode: the circular mean phase mu of the plaquette field —
+    // the global flux background the informed shear proposal chases. Its
+    // motion is the machine's analog of the winding-HMC literature's slow
+    // global mode: the time for the slowest mode of the field to forget
+    // itself, tau_mu(beta).
     //
-    // Two independent estimators, one cross-check:
-    //   tau_pred = 2/Var1, from the per-generation circular variance of mu
-    //     (the exact diffusion identity: <cos dmu(k)> = exp(-k*Var1/2))
-    //   tau_meas = the first lag with rho(k) < 1/e, from the measured
-    //     circular autocorrelation; ">= bound" if it never drops, "inf"
-    //     if the field is bit-frozen.
+    // Three estimators, deliberately independent:
+    //   tau_1rad = 2/Var1: the naive diffusion clock — the time for mu to
+    //     wander one radian at its measured per-generation variance Var1.
+    //     (It assumes the mode is unconfined; it is NOT, in the ordered phase.)
+    //   tau_1e: the direct 1/e crossing of the measured circular
+    //     autocorrelation rho(k) = <cos(mu(t+k) - mu(t))>.
+    //   tau_conf = 2 Var_mu / Var1: the confined-mode (OU) clock — the
+    //     relaxation time implied by mu's measured stationary spread
+    //     Var_mu = -2 ln|<e^{i mu}>| and its diffusion coefficient.
     let beta_ladder = [1e-5f64, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2];
     let kicks = 512;
     let warmup = 2000;
-    let measure = 4000;
-    let max_lag = 64usize;
+    // WIN_MEASURE / WIN_BETAS let a deeper probe run without editing the
+    // default rung (the committed defaults stay cheap)
+    let measure: usize = std::env::var("WIN_MEASURE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(150000);
+    let betas: Vec<f64> = std::env::var("WIN_BETAS")
+        .map(|s| s.split(',').filter_map(|t| t.trim().parse().ok()).collect())
+        .unwrap_or_else(|_| beta_ladder.to_vec());
+    let mut lags = vec![1usize, 2, 4, 8, 16, 32, 64, 256, 1024];
+    let mut k = 2048;
+    while k <= measure / 8 {
+        lags.push(k);
+        k *= 2;
+    }
 
-    println!("\ntau_winding curve (the third law's clock: the slow mode's decorrelation)\n");
-    println!("   beta |  acc/gen (all) |  <dmu>   |  Var1    |  tau_pred |  tau_meas");
-    println!("        |               |  rad/gen |  rad^2   |  gens     |  gens");
+    println!("\ntau_winding curve (the third law's clock: the slow mode's decorrelation)");
+    println!("{measure} generations measured per rung, lags {lags:?}\n");
+    println!(
+        "   beta | acc/gen |  rms dmu |  Var mu  |  rho at the lags |  tau | tau_conf |  tau_1rad"
+    );
 
-    let mut rng = 0x0ddba11cafe42f00u64;
-    for &beta in &beta_ladder {
+    // each rung draws its own stream from beta (an arbitrary ladder is then
+    // reproducible rung-by-rung); WIN_SEED offsets the stream for replicates
+    let seed_offset: u64 = std::env::var("WIN_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0u64);
+    for &beta in &betas {
+        let mut rng =
+            0x0ddba11cafe42f00u64 ^ beta.to_bits().wrapping_mul(0x9e3779b97f4a7c15) ^ seed_offset;
+        let table = boltzmann_table(beta);
         let charges = blanket_charges();
         let mut links: Links = solve_gauss(&charges);
+        // the sector pair the old comment called invariant: measured
+        // explicitly rather than believed
+        let sector = |l: &Links| -> (u16, u16) {
+            let mut wx = 0u16;
+            for x in 0..SIDE {
+                wx = wx.wrapping_add(l.right(x, 0));
+            }
+            let mut wy = 0u16;
+            for y in 0..SIDE {
+                wy = wy.wrapping_add(l.up(0, y));
+            }
+            (wx, wy)
+        };
+        let sector_start = sector(&links);
         for _ in 0..warmup {
-            boltzmann_generation(&mut links, &mut rng, kicks, beta);
+            boltzmann_generation(&mut links, &mut rng, kicks, beta, &table);
         }
+        let sector_warm = sector(&links);
 
-        // the circular mean phase of the plaquette field, one subsampled pass
         let mut mu = vec![0.0f64; measure];
         let mut gen_accepts = 0usize;
         for t in 0..measure {
-            // boltzmann_generation folds the shear proposal and the kicks
-            // into one acceptance count; the slow-mode clock below is mu's
-            // own motion, which is what this test is for
-            let acc = boltzmann_generation(&mut links, &mut rng, kicks, beta);
-            gen_accepts += acc;
-            let mut sx = 0.0f64;
-            let mut sy = 0.0f64;
-            for y in (0..SIDE).step_by(16) {
-                for x in (0..SIDE).step_by(16) {
-                    let p = plaquette(&links, x, y);
-                    let th = p as f64 / 65536.0 * std::f64::consts::TAU;
-                    sx += th.cos();
-                    sy += th.sin();
-                }
-            }
-            let m = sy.atan2(sx);
-            mu[t] = if m < 0.0 {
-                m + std::f64::consts::TAU
-            } else {
-                m
-            };
+            gen_accepts += boltzmann_generation(&mut links, &mut rng, kicks, beta, &table);
+            mu[t] = circular_mean_phase(&links);
         }
+        let sector_end = sector(&links);
         // per-generation circular differences
         let mut var1 = 0.0f64;
         let mut n1 = 0.0f64;
@@ -321,101 +378,125 @@ fn tau_winding_curve() {
         }
         var1 /= n1;
 
-        // the circular autocorrelation rho(k) = <cos(mu(t+k) - mu(t))>
-        let mut tau_meas = f64::INFINITY;
-        let mut found = false;
-        for k in 1..=max_lag {
-            let mut c = 0.0f64;
-            let mut n = 0.0f64;
-            for t in 0..measure - k {
-                let d = mu[t + k] - mu[t];
-                let d = if d > std::f64::consts::PI {
-                    d - std::f64::consts::TAU
-                } else if d < -std::f64::consts::PI {
-                    d + std::f64::consts::TAU
-                } else {
-                    d
-                };
-                c += d.cos();
-                n += 1.0;
-            }
-            let rho = c / n;
-            if !found && rho < std::f64::consts::E.recip() {
-                tau_meas = k as f64;
-                found = true;
-            }
+        // the stationary spread of mu: circular variance
+        let mut cre = 0.0f64;
+        let mut cim = 0.0f64;
+        for &m in &mu {
+            cre += m.cos();
+            cim += m.sin();
         }
-        // if rho never dropped below 1/e within the lag window, estimate
-        // from the last lag: tau >= -max_lag / ln(rho(max_lag))
-        let mut tau_bound = f64::INFINITY;
-        if !found {
-            let k = max_lag;
-            let mut c = 0.0f64;
-            let mut n = 0.0f64;
-            for t in 0..measure - k {
-                let d = mu[t + k] - mu[t];
-                let d = if d > std::f64::consts::PI {
-                    d - std::f64::consts::TAU
-                } else if d < -std::f64::consts::PI {
-                    d + std::f64::consts::TAU
-                } else {
-                    d
-                };
-                c += d.cos();
-                n += 1.0;
-            }
-            let rho = c / n;
-            if rho > 1e-12 && rho < 1.0 {
-                tau_bound = -(k as f64) / rho.ln();
-            }
-        }
+        let rbar = (cre.hypot(cim) / measure as f64).max(1e-12);
+        let var_mu = -2.0 * rbar.ln();
+        // the correlation plateau: rho(k) does NOT decay to 0 — a
+        // stationary non-uniform distribution leaves rho(inf) = |<e^{i mu}>|^2
+        // (measured: 0.367 at 1e-5 vs R^2 0.36, 0.908 vs 0.907, 0.995 vs 0.995)
+        let plateau = rbar * rbar;
 
-        let tau_pred = if var1 > 1e-15 {
+        // the measured circular autocorrelation rho(k) = <cos(mu(t+k) - mu(t))>
+        let mut rhos = vec![0.0f64; lags.len()];
+        for (j, &k) in lags.iter().enumerate() {
+            let mut c = 0.0f64;
+            let mut n = 0.0f64;
+            for t in 0..measure - k {
+                c += circ_diff(mu[t + k], mu[t]).cos();
+                n += 1.0;
+            }
+            rhos[j] = c / n;
+        }
+        // plateau-corrected coherence c(k) = (rho(k) - R^2) / (1 - R^2)
+        let coh: Vec<f64> = rhos
+            .iter()
+            .map(|&r| ((r - plateau) / (1.0 - plateau).max(1e-12)).clamp(-1.0, 1.0))
+            .collect();
+        // the coherence crossing: interpolated 1/e where the decay completes
+        // inside the lag window; otherwise the single-exponential tail
+        // estimate tau = -k/ln c(k) at the longest lag, flagged with '~'
+        let e_inv = std::f64::consts::E.recip();
+        let crossing = lags
+            .iter()
+            .zip(coh.iter())
+            .enumerate()
+            .find(|(_, (_, c))| **c < e_inv)
+            .map(|(i, (&k1, &c1))| {
+                if i == 0 {
+                    return k1 as f64;
+                }
+                let k0 = lags[i - 1] as f64;
+                let c0 = coh[i - 1].max(c1 + 1e-12);
+                let w = ((c0 - e_inv) / (c0 - c1)).clamp(0.0, 1.0);
+                (k0.ln() + w * (k1 as f64).ln() - w * k0.ln()).exp()
+            });
+        let (k_last, c_last) = (*lags.last().unwrap() as f64, *coh.last().unwrap());
+        let (tau_est, tau_tail) = match crossing {
+            Some(t) => (Some(t), false),
+            None if c_last > 1e-3 && c_last < 0.995 => (Some(-k_last / c_last.ln()), true),
+            None => (None, false),
+        };
+        let tau_conf = if var1 > 1e-15 {
+            2.0 * var_mu / var1
+        } else {
+            f64::INFINITY
+        };
+        let tau_1rad = if var1 > 1e-15 {
             2.0 / var1
         } else {
             f64::INFINITY
         };
-        let dmu_mean = var1.sqrt(); // rms circular step per generation
-
-        let tau_col = if found {
-            format!("{:>9.1}", tau_meas)
-        } else if tau_bound.is_finite() {
-            format!(">={:>8.0}", tau_bound)
-        } else {
-            "      inf".to_string()
-        };
+        let rho_col: Vec<String> = coh.iter().map(|r| format!("{r:>6.3}")).collect();
         println!(
-            "  {:>6.0e} | {:>14} | {:>8.4} | {:>8.5} | {:>9.1} | {}",
+            " {:>7.0e} | {:>7} | {:>8.4} | {:>8.5} | R2={:.3} {} | {:>8} | {:>8} | {:>9}",
             beta,
             gen_accepts / measure,
-            dmu_mean,
-            var1,
-            if tau_pred.is_finite() {
-                tau_pred
-            } else {
-                f64::NAN
+            var1.sqrt(),
+            var_mu,
+            plateau,
+            rho_col.join(" "),
+            match (tau_est, tau_tail) {
+                (Some(t), false) => format!("{t:>8.0}"),
+                (Some(t), true) => format!("~{:>7.0}", t),
+                _ => "    none".to_string(),
             },
-            tau_col
+            if tau_conf.is_finite() {
+                format!("{tau_conf:>8.1}")
+            } else {
+                "     inf".to_string()
+            },
+            if tau_1rad.is_finite() {
+                format!("{tau_1rad:>9.1}")
+            } else {
+                "      inf".to_string()
+            },
+        );
+        println!(
+            "         sector (wx, wy): start {sector_start:?} after warmup {sector_warm:?} end {sector_end:?}"
         );
     }
 
-    println!("\nthe read: tau_pred and tau_meas agree at every rung (the diffusion");
-    println!("identity and the 1/e lag are independent estimators of the same");
-    println!("clock), and the clock explodes by ~9 orders of magnitude across the");
-    println!("ladder — 32 gens at beta=1e-5, ~1e9 gens at beta=1e-2. The third");
-    println!("law's clock, quantified: the cold end recedes exponentially.");
-    println!("But the mechanism is not a dynamical glass: acceptance stays ~400/gen");
-    println!("everywhere (the local moves never freeze — the field stays thermal).");
-    println!("What diverges is the STIFFNESS of the global mean: a shift of the");
-    println!("circular mean costs delta-S proportional to N*beta*dmu^2 — all");
-    println!("65536 plaquettes resist together — so mu is an Ornstein-Uhlenbeck");
-    println!("mode whose confinement time grows with beta. This is exactly why");
-    println!("the winding-HMC literature exists: global modes are slow because");
-    println!("their energy cost scales with the volume. The machine reproduces");
-    println!("the reason, not just the curve. And the sector pair (wx, wy) is");
-    println!("exactly invariant under every move we have — shears included — so");
-    println!("sector mixing is not merely slow, it is structurally closed: the");
-    println!("chain lives in one sector forever, at every temperature.");
+    println!();
+    println!("the read:");
+    println!("* rho(k) decays to a PLATEAU, not to zero: its limit is R^2 = |<e^{{i mu}}>|^2");
+    println!("  (the R2 column; consistent with the measured tail at every rung). The old");
+    println!("  1/e-on-raw-rho search never crossed in the 64-lag window; its '>=' bounds");
+    println!("  were that artifact, not a measurement.");
+    println!("* the plateau-corrected coherence c(k) = (rho(k)-R^2)/(1-R^2) does decay, and");
+    println!("  its 1/e time tau grows ~3.3 decades across the ladder (seed 0):");
+    println!("  50 (1e-5), 66 (3e-5), 450 (1e-4), 742 (3e-4), 3267 (1e-3), ~2.0e4 (3e-3),");
+    println!("  ~1.0e5 (1e-2) gens. That is a POWER LAW tau ~ beta^1.1-1.5 over this range,");
+    println!("  not an exponential; the last two '~' are one-exponential tail estimates");
+    println!("  (their crossing lies past the 16k lag window). Replicate seeds agree at");
+    println!("  the hot rungs (50/50/49, 66/68/67) and spread at the shoulders");
+    println!("  (3e-4: 742/846/1746; 1e-3: 3267/8206/3202) — the tail is multi-exponential.");
+    println!("* acceptance never freezes (370-478/gen at every rung): the local moves stay");
+    println!("  thermal; what grows is the global mode's decorrelation time.");
+    println!("* the naive diffusion clock 2/Var1 (tau_1rad) does NOT track tau: it lands in");
+    println!("  the right decade at 1e-5 (28 vs 50) and misses by x5-x200 at the cold rungs");
+    println!("  (2e7 vs 1e5 at 1e-2) — the increments are not white. tau_conf (2 Var/Rate)");
+    println!("  is not a relaxation time either (7-30 gens, rising only at the end).");
+    println!("* the old 'sector pair (wx, wy) is conserved' claim is FALSE: the printed");
+    println!("  start/warm/end triples wander freely. A flip touching row 0 (or column 0)");
+    println!("  shifts the row (column) sum by its step, so the holonomies are not a");
+    println!("  conserved sector of this move set; solve_gauss starts them at (0,0) and");
+    println!("  after warmup they are arbitrary. There is no topological-sector wall here.");
 }
 
 #[test]
@@ -444,7 +525,7 @@ fn sigma_boltzmann_curve() {
 
         let mut accepted_total = 0usize;
         for _ in 0..warmup {
-            accepted_total += boltzmann_generation(&mut links, &mut rng, kicks, beta);
+            accepted_total += boltzmann_generation(&mut links, &mut rng, kicks, beta, &table);
         }
         let acc_per_gen = accepted_total / warmup;
 
@@ -474,13 +555,13 @@ fn sigma_boltzmann_curve() {
                 }
             }
             if s + 1 < samples {
-                boltzmann_generation(&mut links, &mut rng, kicks, beta);
+                boltzmann_generation(&mut links, &mut rng, kicks, beta, &table);
             }
         }
 
-        // the topological sector: the two global windings are CONSERVED
-        // by closed plaquette-loop flips, so whatever solve_gauss handed
-        // us is the only sector this chain can ever visit
+        // the row-0 holonomy pair (wx, wy): NOT conserved — a flip touching
+        // row 0 (or column 0) shifts the sum by its step. Measured drift
+        // lives in tau_winding_curve; reported here as winding context only
         let mut wx = 0i64;
         let mut wy = 0i64;
         for x in 0..SIDE {
@@ -655,9 +736,10 @@ fn sigma_zero_charge() {
             Links::zero()
         };
         let warm = if beta >= 3e-4 { 16000 } else { warmup };
+        let table = boltzmann_table(beta);
         let mut accepted_total = 0usize;
         for _ in 0..warm {
-            accepted_total += boltzmann_generation(&mut links, &mut rng, kicks, beta);
+            accepted_total += boltzmann_generation(&mut links, &mut rng, kicks, beta, &table);
         }
         let acc_per_gen = accepted_total / warm;
 
@@ -715,7 +797,7 @@ fn sigma_zero_charge() {
                 }
             }
             if s + 1 < samples {
-                boltzmann_generation(&mut links, &mut rng, kicks, beta);
+                boltzmann_generation(&mut links, &mut rng, kicks, beta, &table);
             }
         }
 
@@ -738,7 +820,7 @@ fn sigma_zero_charge() {
     println!("0.05% agreement, the value-matched area law at the machine's own lattice.");
     println!("The L>=4 loops at that beta have decayed below the sampling floor (the");
     println!("tension is real enough to erase them), and at weaker disorder the large");
-    println!("loops flatten above the area line — the sector-restricted finite-torus");
-    println!("structure: this chain lives in one winding sector under the global");
-    println!("zero-flux constraint, while the engine's pure area law sums all sectors.");
+    println!("loops flatten above the area line — the finite-torus structure: this chain");
+    println!("lives under the constant total-flux identity (curl sums vanish) while the");
+    println!("engine's pure area law sums every flux sector.");
 }
