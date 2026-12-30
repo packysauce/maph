@@ -64,6 +64,7 @@
 //! | nca    | N   | `pipeline::nca`'s own plot texture, seeded from a class | step (`←` `→` cycles presets) |
 //! | gauge  | G   | the solved U(1) field on the blanket lattice: matter phase = hue, plaquette flux = twist | descent (`D`) |
 //! | slice  | S   | the bulk: the same field ray-marched through the tube, six ladder shells | descent (`D`) |
+//! | atlas  | A   | every torus at once: machine, ring, blanket, gauge, ladder, hex, SU(2) | static |
 //!
 //! The state is one `Host` in `machine.rs` (mode, tick cadence, seed,
 //! step, generation, readback). The keyboard (`keys`) and the feathers
@@ -115,9 +116,11 @@ use maph::pipeline::link::{
 };
 use maph::pipeline::nca::{MultiField, MultiNca};
 
+mod atlas;
 mod feathers;
 mod gauge;
 mod party;
+use atlas::AtlasRoot;
 use feathers::{ChromeCard, FeathersChromePlugin};
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
@@ -224,6 +227,10 @@ fn main() {
     }
     if arguments.iter().any(|a| a == "--slice") {
         host.mode = Mode::Slice;
+        host.generation += 1;
+    }
+    if arguments.iter().any(|a| a == "--atlas") {
+        host.mode = Mode::Atlas;
         host.generation += 1;
     }
     let name = format!("donut pc · (2,4,2,4) · {} classes", host.machine.len());
@@ -336,6 +343,7 @@ fn main() {
             keys,
             apply_party,
             paint_ui,
+            atlas_layout,
             terrain_update,
             orbit,
             panel,
@@ -365,6 +373,12 @@ struct DonutPanelText;
 /// the `T` switch.
 #[derive(Component)]
 struct UiCard;
+
+/// A HUD card that steps aside while the atlas view is up: the readout
+/// card and the keymap strip (the workstation chrome stays — its `atlas`
+/// radio is the way back).
+#[derive(Component)]
+struct HudCard;
 
 /// The divider rule on a card: painted with the edge colour.
 #[derive(Component)]
@@ -518,6 +532,9 @@ fn setup(
     commands.insert_resource(terrain);
     spawn_grid(&mut commands, meshes.as_mut(), &theme);
 
+    // the atlas overlay: every torus on one screen, shown only in Mode::Atlas
+    atlas::spawn(&mut commands, &mut images, &assets, &host.0);
+
     // The HUD: one card system in three pieces — the readout card (top
     // left: title, mode chip, divider, the panel body), the keymap strip
     // (bottom left, every bound key on two lines), and the feathers
@@ -543,6 +560,7 @@ fn setup(
             BackgroundColor(Color::NONE),
             BorderColor::all(Color::NONE),
             UiCard,
+            HudCard,
         ))
         .with_children(|panel| {
             panel
@@ -611,9 +629,10 @@ fn setup(
         BackgroundColor(Color::NONE),
         BorderColor::all(Color::NONE),
         UiCard,
+        HudCard,
         children![(
             Text::new(
-                "space play/pause · ← → step · E lap/evolve · N nca · G gauge · S slice · R reset\nD descend · T theme (party/lab) · F fly · drag look · wheel zoom"
+                "space play/pause · ← → step · E lap/evolve · N nca · G gauge · S slice · A atlas · R reset\nD descend · T theme (party/lab) · F fly · drag look · wheel zoom"
             ),
             TextFont {
                 font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
@@ -1086,6 +1105,14 @@ fn keys(
             host.generation += 1;
         }
     }
+    if keys.just_pressed(KeyCode::KeyA) && !flying {
+        if host.mode == Mode::Atlas {
+            host.reset();
+        } else {
+            host.mode = Mode::Atlas;
+            host.generation += 1;
+        }
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         host.reset();
     }
@@ -1099,7 +1126,7 @@ fn keys(
             Mode::Lap => host.step_forward(),
             Mode::Evolve => host.evolve_step(),
             Mode::Nca => host.nca_step(),
-            Mode::Gauge | Mode::Slice => {}
+            Mode::Gauge | Mode::Slice | Mode::Atlas => {}
         }
     }
 }
@@ -1123,6 +1150,26 @@ fn write_resting_panel(
         if idx == 0 && **t != out {
             **t = out.clone();
         }
+    }
+}
+
+/// The atlas overlay: shown in `Mode::Atlas`, and the readout card and
+/// keymap step aside while it is up (the workstation chrome stays — its
+/// `atlas` radio is the way back).
+fn atlas_layout(
+    host: Res<HostResource>,
+    mut atlas: Query<&mut Node, With<AtlasRoot>>,
+    mut hud: Query<&mut Node, (With<HudCard>, Without<AtlasRoot>)>,
+) {
+    if !host.is_changed() {
+        return;
+    }
+    let on = host.0.mode == Mode::Atlas;
+    for mut n in atlas.iter_mut() {
+        n.display = if on { Display::Flex } else { Display::None };
+    }
+    for mut n in hud.iter_mut() {
+        n.display = if on { Display::None } else { Display::Flex };
     }
 }
 
@@ -1238,6 +1285,20 @@ fn panel(
         );
         return;
     }
+    // The atlas: a static overlay of exact fields; the readback sleeps.
+    if host.0.mode == Mode::Atlas {
+        write_resting_panel(
+            &mut texts,
+            &name,
+            &[
+                "atlas · every torus on one screen",
+                "16² machine (34 classes) · rule 110 ring 256 · blanket 256²",
+                "gauge flux · matter after 4 sweeps · ladder 32²→1 · hex · SU(2)",
+                "library (not wired): colour 27-group · chamber 256²",
+            ],
+        );
+        return;
+    }
     // The NCA mode: GPU-only. The emitted maph kernel runs the field on
     // the device and paints the plot texture directly; the CPU keeps the
     // seed and the clock. The panel reports the registers, not a shadow
@@ -1327,7 +1388,7 @@ fn panel(
         }
         // Slice returned above: its readback never arrives, so this
         // arm exists only to keep the match exhaustive.
-        Mode::Slice => {}
+        Mode::Slice | Mode::Atlas => {}
     }
     let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
     let _ = writeln!(out, "gold = lit vertex · cyan = moved this step");
