@@ -35,6 +35,19 @@
 //! `c Σ f_p(θ) f_p(E)`, gives `ω² = λ(1 − c²λ)`, which is a tachyon at
 //! the corner for every integer `c ≠ 0`.
 //!
+//! The modular chamber (`MOD = 65535`, `HALF = 2⁻¹ = 32768`,
+//! `mod_kick`, `mod_drift`, `mod_step`, `mod_unstep`, `mod_omega`,
+//! `mod_energy`): both the phase and the momentum live in `Z/MOD` with
+//! `MOD` odd, so that 2 is a unit and the half tick exists exactly. The
+//! step is linear over `Z/MOD`, invertible, and every momentum mode has
+//! trace `2 − λ/4 ∈ [0, 2]` (`cos ω = 1 − λ/8`): the corner `λ = 8` is a
+//! four-cycle (`ω = π/2`). The catch, measured: `2⁻¹ mod MOD = 32768` is
+//! a permutation near `MOD/2`, not a small step — the half of an odd
+//! residue jumps half-way around the ring — so a one-plaquette bump
+//! scrambles through the ring (balanced energy 32 → ~1.4e13 in 80 ticks).
+//! The algebra of the modular wave is exact; its field reading is not a
+//! small-amplitude wave.
+//!
 //! `Rotor` adds the charged matter in the Hamiltonian form: a compact
 //! phase σ per site with an integer angular momentum π, coupled through
 //! `κ D²` where `D` is the signed covariant difference (gauge-invariant).
@@ -537,4 +550,118 @@ pub fn census(links: &Links, e: &Electric) -> Vec<Lump> {
         .collect();
     lumps.sort_by_key(|l| (l.y, l.x));
     lumps
+}
+
+// ---------------------------------------------------------------------------
+// The modular chamber: both canonical variables in Z/M, M odd
+// ---------------------------------------------------------------------------
+
+/// The modulus of the modular chamber: odd, so that 2 is a unit and the
+/// half tick exists as an exact integer operation.
+pub const MOD: i32 = 65535;
+
+/// The half tick `h = 2⁻¹ mod MOD = (MOD + 1)/2`.
+pub const HALF: i32 = (MOD + 1) / 2;
+
+/// `x mod MOD` as the residue in `0..MOD`.
+pub fn residue(x: i64) -> i32 {
+    x.rem_euclid(MOD as i64) as i32
+}
+
+/// A residue's balanced representative in `[−32767, 32767]`.
+pub fn balanced(x: i32) -> i32 {
+    let r = x.rem_euclid(MOD);
+    if r > MOD / 2 { r - MOD } else { r }
+}
+
+/// The modular chamber's plaquette flux at `(x, y)`: the linear sum of
+/// the four link phases mod `MOD`. No shortest arc is taken — the field
+/// lives in the ring, so the whole map is linear over `Z/MOD`.
+pub fn mod_flux(links: &Links, x: usize, y: usize) -> i32 {
+    let p = links.right(x, y) as i64 + links.up((x + 1) % SIDE, y) as i64
+        - links.right(x, (y + 1) % SIDE) as i64
+        - links.up(x, y) as i64;
+    residue(p)
+}
+
+/// The half-tick kick: `E += h·F(θ)` mod `MOD`, with `h = 2⁻¹` and the
+/// flux curl `F_r(x, y) = f(x, y−1) − f(x, y)`,
+/// `F_u(x, y) = f(x, y) − f(x−1, y)`.
+pub fn mod_kick(links: &Links, e: &mut Electric) {
+    let h = HALF as i64;
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let i = y * SIDE + x;
+            let here = mod_flux(links, x, y) as i64;
+            let below = mod_flux(links, x, (y + SIDE - 1) % SIDE) as i64;
+            let left = mod_flux(links, (x + SIDE - 1) % SIDE, y) as i64;
+            e.right[i] = residue(e.right[i] as i64 + h * (below - here));
+            e.up[i] = residue(e.up[i] as i64 + h * (here - left));
+        }
+    }
+}
+
+/// The half-tick drift: `θ += h·E` mod `MOD`.
+pub fn mod_drift(links: &mut Links, e: &Electric) {
+    let h = HALF as i64;
+    for i in 0..SIDE * SIDE {
+        links.right[i] = residue(links.right[i] as i64 + h * e.right[i] as i64) as u16;
+        links.up[i] = residue(links.up[i] as i64 + h * e.up[i] as i64) as u16;
+    }
+}
+
+/// One modular tick: half kick, then half drift — a linear map over
+/// `Z/MOD` whose every momentum mode has trace `2 − λ/4 ∈ [0, 2]`, so
+/// every mode rotates instead of growing.
+pub fn mod_step(links: &mut Links, e: &mut Electric) {
+    mod_kick(links, e);
+    mod_drift(links, e);
+}
+
+/// The exact inverse of `mod_step`: un-drift with the old momentum, then
+/// un-kick at the recovered phase.
+pub fn mod_unstep(links: &mut Links, e: &mut Electric) {
+    let h = HALF as i64;
+    for i in 0..SIDE * SIDE {
+        links.right[i] = residue(links.right[i] as i64 - h * e.right[i] as i64) as u16;
+        links.up[i] = residue(links.up[i] as i64 - h * e.up[i] as i64) as u16;
+    }
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let i = y * SIDE + x;
+            let here = mod_flux(links, x, y) as i64;
+            let below = mod_flux(links, x, (y + SIDE - 1) % SIDE) as i64;
+            let left = mod_flux(links, (x + SIDE - 1) % SIDE, y) as i64;
+            e.right[i] = residue(e.right[i] as i64 - h * (below - here));
+            e.up[i] = residue(e.up[i] as i64 - h * (here - left));
+        }
+    }
+}
+
+/// The rotation angle per modular tick of the linearised mode at
+/// momentum `(kx, ky)`: `cos ω = 1 − λ/8` with
+/// `λ = 4 − 2(cos kx + cos ky)`, so `0 ≤ ω ≤ π/2` for every mode (the
+/// corner `λ = 8` is `ω = π/2`, a four-cycle).
+pub fn mod_omega(kx: f64, ky: f64) -> f64 {
+    let lambda = 4.0 - 2.0 * (kx.cos() + ky.cos());
+    (1.0 - lambda / 8.0).clamp(-1.0, 1.0).acos()
+}
+
+/// Twice the balanced modular energy: `Σ bal(E)² + Σ bal(f)²`. A reading
+/// of the field while it stays far from the wrap `MOD/2`; in the ring
+/// there is no quadratic invariant (the map is a permutation).
+pub fn mod_energy(links: &Links, e: &Electric) -> i64 {
+    let mut total = 0i64;
+    for i in 0..SIDE * SIDE {
+        let er = balanced(e.right[i]) as i64;
+        let eu = balanced(e.up[i]) as i64;
+        total += er * er + eu * eu;
+    }
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let f = balanced(mod_flux(links, x, y)) as i64;
+            total += f * f;
+        }
+    }
+    total
 }
