@@ -1,8 +1,22 @@
-# Always build for the host CPU. The exact-arithmetic hot paths (i128 mul-add
-# dots, the integer row elimination) only vectorize when the compiler may
-# emit the host's full ISA; the baseline aarch64 target is unfathomably slow
-# without the NEON-adjacent instructions, and there is no reason ever to
-# build a baseline binary here. If a portable artifact is ever needed, build
-# it deliberately in a clean environment with RUSTFLAGS cleared.
-[build]
+# Build for the host CPU on the native targets. The exact-arithmetic hot
+# paths (i128 mul-add dots, the integer row elimination) only vectorize
+# when the compiler may emit the host's full ISA; the baseline aarch64
+# target is unfathomably slow without the NEON-adjacent instructions.
+#
+# Scoped to the host targets: a global [build].rustflags leaks into
+# cross-compiles, and `target-cpu=native` under wasm32 makes rustc DROP
+# the default target features — wasm's `reference-types` went away with
+# it, wasm-bindgen skipped its externref exports, and every
+# wasm-bindgen CLI run died with "failed to find the
+# `__wbindgen_externref_table_alloc` function" (measured 2026-12-29).
+# Cross builds want a clean flag set, exactly as the old note said.
+[target.aarch64-apple-darwin]
 rustflags = ["-C", "target-cpu=native"]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "target-cpu=native"]
+
+# The fast dev loop for the workbench (Bevy's setup page, stable items):
+# dev opt-level 1, deps at 3, bevy linked as a dylib (`fast`).
+[alias]
+donut = "run -q -p maph-view --bin bevy-donut --features bevy3d,fast"

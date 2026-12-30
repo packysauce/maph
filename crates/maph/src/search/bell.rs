@@ -309,9 +309,12 @@ where
 
 // the shape contract, compile-time: the strategy count must exceed the
 // entry count whenever the outcome digits are non-trivial — the
-// entry-count trap that killed spike 004 is a compile error here
+// entry-count trap that killed spike 004 is a compile error here.
+// Written as an inequality: `2 * 2 * 2 * 8 == 64` folds both sides to
+// the same constant and trips clippy::eq_op, and the inequality is the
+// property the comment actually names.
 const _: () = assert!(
-    Bell::<2, 2, 2, 8>::N == 256 && 2 * 2 * 2 * 8 == 64,
+    Bell::<2, 2, 2, 8>::N == 256 && Bell::<2, 2, 2, 8>::N > 2 * 2 * 2 * 8,
     "the strategy count is not the entry count"
 );
 const _: () = assert!(Bell::<2, 2, 2, 9>::N == 324);

@@ -83,6 +83,20 @@ the cost retires, the proof completes — and the next rung judges.*
 #include "theorems/F-bsp.typ"
 #include "theorems/K-automaton.typ"
 
+== What did the census buy?
+
+The census certified a space to run physics on, the space took a
+gauge field exactly, the field took matter covariantly, and the
+census was turned on the tower and on nature itself — where it said
+no twice, which is what an arbiter is for.
+
+#include "theorems/M-perfect-map.typ"
+#include "theorems/N-census-arbiter.typ"
+#include "theorems/O-altitude-law.typ"
+#include "theorems/P-link-layer.typ"
+#include "theorems/Q-matter-layer.typ"
+#include "theorems/R-natures-census.typ"
+
 == The open face
 
 The q = 12 census is the story's next beat, walking as this paper is

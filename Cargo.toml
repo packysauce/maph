@@ -5,7 +5,6 @@ members = [
     "crates/maph",
     "crates/maph-args",
     "crates/maph-macros",
-    "crates/maph-view",
     "crates/maph-mcp",
     "crates/maph-tactic",
     "crates/maph-view",
@@ -27,6 +26,17 @@ resolver = "3"
 [profile.test]
 overflow-checks = false
 
+[profile.dev]
+# Bevy's setup page: a little optimization for our crate, full for deps.
+opt-level = 1
+
+# The workbench runs from the dev profile; unoptimized dependencies put the
+# renderer's whole stack (wgpu, naga, bevy_render) in debug codegen, which is
+# where the laptop's heat went. Optimize every dependency once; our crate stays
+# at dev opt-level 1 so rebuilds stay quick.
+[profile.dev.package."*"]
+opt-level = 3
+
 # The exact-arithmetic hot paths (i128 mul-add dots, the integer row
 # elimination, the DD's cut loops) live on cross-function inlining and tight
 # single-crate codegen loops. Cargo's release defaults split codegen into 16
@@ -36,4 +46,14 @@ overflow-checks = false
 opt-level = 3
 lto = "thin"
 codegen-units = 1
+panic = "abort"
+# The web lane's wasm is bandwidth-bound, so size beats speed: the rendering
+# crate's trunk builds select this profile (`trunk build --cargo-profile web`),
+# leaving profile.release tuned for the DD's native hot loops.
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
 panic = "abort"

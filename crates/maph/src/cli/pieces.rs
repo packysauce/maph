@@ -225,6 +225,14 @@ pub fn write_workspace(products: &transcribe::Products) -> Result<(), String> {
     text.push_str(
         "[profile.release]\nopt-level = 3\nlto = \"thin\"\ncodegen-units = 1\npanic = \"abort\"\n",
     );
+    text.push_str("# The web lane's wasm is bandwidth-bound, so size beats speed: the rendering\n");
+    text.push_str(
+        "# crate's trunk builds select this profile (`trunk build --cargo-profile web`),\n",
+    );
+    text.push_str("# leaving profile.release tuned for the DD's native hot loops.\n");
+    text.push_str(
+        "[profile.web]\ninherits = \"release\"\nopt-level = \"z\"\nlto = \"fat\"\ncodegen-units = 1\nstrip = \"debuginfo\"\npanic = \"abort\"\n",
+    );
 
     std::fs::write("Cargo.toml", text).map_err(|e| format!("Cargo.toml: {e}"))
 }

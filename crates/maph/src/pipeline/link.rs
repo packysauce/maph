@@ -255,6 +255,114 @@ pub fn action(links: &Links) -> i64 {
         .sum()
 }
 
+/// The matter field: one phase per site, the charged scalar living on
+/// top of the link field. The gauge-invariant local observable is the
+/// covariant difference `D_mu = theta_mu + phi(neighbour) - phi(site)`
+/// — the combination whose g-factors cancel exactly, unlike the bare
+/// divergence. Everything below reads the field only through `D_mu`,
+/// so gauge invariance is a bit-exact integer identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Matter {
+    pub phase: Vec<u16>,
+}
+
+impl Matter {
+    pub fn zero() -> Self {
+        Matter {
+            phase: vec![0; SIDE * SIDE],
+        }
+    }
+    pub fn at(&self, x: usize, y: usize) -> u16 {
+        self.phase[(y % SIDE) * SIDE + x % SIDE]
+    }
+    fn at_set(&mut self, x: usize, y: usize, v: u16) {
+        self.phase[(y % SIDE) * SIDE + x % SIDE] = v;
+    }
+}
+
+/// The blanket as a `Z/2` condensate: bright cells carry a half turn
+/// (32768 phases), dark cells none. The charged scalar starts on the
+/// certified map itself.
+pub fn matter_from_blanket() -> Matter {
+    let map = blanket_derived();
+    Matter {
+        phase: (0..SIDE * SIDE)
+            .map(|i| {
+                let (y, x) = (i / SIDE, i % SIDE);
+                if map.get(y, x) { 32768u16 } else { 0u16 }
+            })
+            .collect(),
+    }
+}
+
+/// The covariant difference across the right link at `(x, y)`:
+/// `theta_right + phi(x+1) - phi(x)`, mod 65536. Gauge-invariant.
+pub fn covariant_right(links: &Links, matter: &Matter, x: usize, y: usize) -> u16 {
+    links
+        .right(x, y)
+        .wrapping_add(matter.at(x + 1, y))
+        .wrapping_sub(matter.at(x, y))
+}
+
+/// The covariant difference across the up link: gauge-invariant.
+pub fn covariant_up(links: &Links, matter: &Matter, x: usize, y: usize) -> u16 {
+    links
+        .up(x, y)
+        .wrapping_add(matter.at(x, y + 1))
+        .wrapping_sub(matter.at(x, y))
+}
+
+/// The coupled action: the circular distance of every covariant
+/// difference from zero — the compact Higgs energy, exact.
+pub fn coupled_action(links: &Links, matter: &Matter) -> i64 {
+    let mut total = 0i64;
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            total += flux_distance(covariant_right(links, matter, x, y)) as i64;
+            total += flux_distance(covariant_up(links, matter, x, y)) as i64;
+        }
+    }
+    total
+}
+
+/// One greedy matter sweep: at every site, shift the phase by the
+/// dyadic candidate that drops the local coupled energy the most. The
+/// rule reads only covariant differences, so it is gauge-equivariant.
+pub fn matter_sweep(links: &Links, matter: &mut Matter) -> u64 {
+    const CANDIDATES: [u16; 15] = [
+        1, 2, 4, 8, 16, 32, 64, 128, 65535, 65534, 65532, 65528, 65520, 65504, 65408,
+    ];
+    let mut moved = 0u64;
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let here = matter.at(x, y);
+            let local = |m: &Matter| -> i32 {
+                flux_distance(covariant_right(links, m, x, y))
+                    + flux_distance(covariant_up(links, m, x, y))
+                    + flux_distance(covariant_right(links, m, (x + SIDE - 1) % SIDE, y))
+                    + flux_distance(covariant_up(links, m, x, (y + SIDE - 1) % SIDE))
+            };
+            let before = local(matter);
+            let mut best = 0i32;
+            let mut best_delta = 0u16;
+            for &d in &CANDIDATES {
+                matter.at_set(x, y, here.wrapping_add(d));
+                let after = local(matter);
+                matter.at_set(x, y, here);
+                if before.wrapping_sub(after) > best {
+                    best = before.wrapping_sub(after);
+                    best_delta = d;
+                }
+            }
+            if best_delta != 0 {
+                matter.at_set(x, y, here.wrapping_add(best_delta));
+                moved += 1;
+            }
+        }
+    }
+    moved
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -356,5 +464,88 @@ mod tests {
             .collect();
         assert_eq!(div_before, div_after, "the flips broke Gauss's law");
         println!("action: {start} -> {previous} over 8 sweeps (start {start})");
+    }
+    #[test]
+    fn covariant_differences_are_gauge_invariant_bit_exactly() {
+        let charges = blanket_charges();
+        let links = solve_gauss(&charges);
+        let matter = matter_from_blanket();
+        let g = random_gauge(0x2424);
+        let mut dressed_links = links.clone();
+        let mut dressed_matter = matter.clone();
+        gauge_transform(&mut dressed_links, &g);
+        for i in 0..SIDE * SIDE {
+            dressed_matter.phase[i] = dressed_matter.phase[i].wrapping_add(g[i]);
+        }
+        for i in 0..SIDE * SIDE {
+            let (y, x) = (i / SIDE, i % SIDE);
+            assert_eq!(
+                covariant_right(&links, &matter, x, y),
+                covariant_right(&dressed_links, &dressed_matter, x, y),
+                "the covariant right difference moved at ({x}, {y})"
+            );
+            assert_eq!(
+                covariant_up(&links, &matter, x, y),
+                covariant_up(&dressed_links, &dressed_matter, x, y),
+                "the covariant up difference moved at ({x}, {y})"
+            );
+        }
+        assert_eq!(
+            coupled_action(&links, &matter),
+            coupled_action(&dressed_links, &dressed_matter),
+            "the coupled action moved under a gauge transform"
+        );
+    }
+
+    #[test]
+    fn the_coupled_dynamics_is_gauge_equivariant_bit_exactly() {
+        let charges = blanket_charges();
+        let links = solve_gauss(&charges);
+        let matter = matter_from_blanket();
+        let g = random_gauge(0x2433);
+        let mut dressed_links = links.clone();
+        let mut dressed_matter = matter.clone();
+        gauge_transform(&mut dressed_links, &g);
+        for i in 0..SIDE * SIDE {
+            dressed_matter.phase[i] = dressed_matter.phase[i].wrapping_add(g[i]);
+        }
+        let mut bare_matter = matter.clone();
+        for sweep in 0..4 {
+            matter_sweep(&links, &mut bare_matter);
+            matter_sweep(&dressed_links, &mut dressed_matter);
+            for i in 0..SIDE * SIDE {
+                assert_eq!(
+                    dressed_matter.phase[i],
+                    bare_matter.phase[i].wrapping_add(g[i]),
+                    "equivariance broke at sweep {sweep}, site {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_coupled_system_relaxes_and_keeps_gauss() {
+        let charges = blanket_charges();
+        let mut links = solve_gauss(&charges);
+        let mut matter = matter_from_blanket();
+        let div_before: Vec<u16> = (0..SIDE * SIDE)
+            .map(|i| divergence(&links, i % SIDE, i / SIDE))
+            .collect();
+        let start = coupled_action(&links, &matter);
+        let mut previous = start;
+        for _ in 0..8 {
+            matter_sweep(&links, &mut matter);
+            let now = coupled_action(&links, &matter);
+            assert!(
+                now <= previous,
+                "the matter sweep raised the coupled action"
+            );
+            previous = now;
+        }
+        let div_after: Vec<u16> = (0..SIDE * SIDE)
+            .map(|i| divergence(&links, i % SIDE, i / SIDE))
+            .collect();
+        assert_eq!(div_before, div_after, "the matter sweep touched the links");
+        println!("coupled action: {start} -> {previous} over 8 matter sweeps");
     }
 }

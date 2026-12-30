@@ -69,6 +69,11 @@
 
 use maph_macros::maph;
 
+// the no_std build has no prelude Vec; the crate's shrink-to-core rule is
+// what the `core only` gate enforces (main has been red on this since #255)
+#[cfg(not(feature = "std"))]
+use alloc::vec::Vec;
+
 /// Small integer power, `base^exp`.
 pub const fn power(base: usize, exp: usize) -> usize {
     let mut out = 1usize;

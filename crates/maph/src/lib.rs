@@ -115,6 +115,11 @@ pub use pipeline::*;
 pub use statistics::*;
 pub use structure::*;
 
+// Two modules are named `link`: geometry's linking numbers and pipeline's U(1)
+// link layer. Two glob exports make `maph::link` ambiguous, so the root name is
+// pinned to geometry's (explicit beats glob); the field layer is `maph::pipeline::link`.
+pub use geometry::link;
+
 // The exact rational is arithmetic, so it lives in `number` and `analysis::lemniscate` re-exports it: the old
 // path keeps working, and the layers gate no longer sees every fraction user reaching into analysis for it.
 pub use number::frac::Frac;
