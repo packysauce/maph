@@ -502,6 +502,31 @@ pub enum Mode {
     Slice,
 }
 
+impl Mode {
+    /// The short label the HUD's mode chip shows.
+    pub fn label(self) -> &'static str {
+        match self {
+            Mode::Lap => "LAP",
+            Mode::Evolve => "EVOLVE",
+            Mode::Nca => "NCA",
+            Mode::Gauge => "GAUGE",
+            Mode::Slice => "SLICE",
+        }
+    }
+}
+
+/// The accent colour each view's chip wears: one role per view, matching
+/// the palette that view paints with.
+pub fn mode_accent(mode: Mode) -> Color {
+    match mode {
+        Mode::Lap => Color::srgb(0.98, 0.80, 0.32), // gold: the census
+        Mode::Evolve => Color::srgb(1.00, 0.45, 0.72), // rose: the run
+        Mode::Nca => Color::srgb(0.55, 0.85, 1.00), // ice: the texture
+        Mode::Gauge => Color::srgb(0.50, 0.95, 0.78), // mint: the field
+        Mode::Slice => Color::srgb(0.72, 0.60, 1.00), // violet: the bulk
+    }
+}
+
 /// The certified checkpoint, inlined for the web (a browser has no
 /// filesystem) and read from disk on the native targets.
 #[cfg(target_arch = "wasm32")]

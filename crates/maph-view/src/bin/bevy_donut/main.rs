@@ -49,9 +49,33 @@
 //! The seed is a certified class mask; the CPU evolves exactly, the GPU
 //! applies the same lane rule in f32 (still exact on 0/1), and every
 //! frame is read back and verified bit-for-bit. The panel counts the
-/// certified hits — how often the evolution revisits the census. The
-/// measured answer so far: never (512 steps from all 34 seeds, zero
-/// hits) — the class walk is the statics, the evolution is dynamics.
+//! certified hits — how often the evolution revisits the census. The
+//! measured answer so far: never (512 steps from all 34 seeds, zero
+//! hits) — the class walk is the statics, the evolution is dynamics.
+//!
+//! # The workbench at a glance
+//!
+//! One torus, one certified machine, five views, one register file:
+//!
+//! | view   | key | what the surface is | clock |
+//! |--------|-----|---------------------|-------|
+//! | lap    | E   | the 34 certified class masks, one per census step (gold = lit, cyan = moved this step) | step (`←` `→`) |
+//! | evolve | E   | rule 110 on the de Bruijn tape ring, seeded from a class | step |
+//! | nca    | N   | `pipeline::nca`'s own plot texture, seeded from a class | step (`←` `→` cycles presets) |
+//! | gauge  | G   | the solved U(1) field on the blanket lattice: matter phase = hue, plaquette flux = twist | descent (`D`) |
+//! | slice  | S   | the bulk: the same field ray-marched through the tube, six ladder shells | descent (`D`) |
+//!
+//! The state is one `Host` in `machine.rs` (mode, tick cadence, seed,
+//! step, generation, readback). The keyboard (`keys`) and the feathers
+//! workstation (mode radios, tick slider, descend toggle) write the same
+//! registers; the panel only reads. Every GPU frame of a readback-gated
+//! view is compared with the exact CPU reference, and the VERIFY line is
+//! that receipt: a disagreeing frame heals the buffer and says so.
+//!
+//! Chrome: the readout card (top left: title, mode chip, divider, body),
+//! the keymap strip (bottom left), the workstation card (right). All of
+//! it is inked from the live `Theme` by `paint_ui`: `T` swaps the whole
+//! palette (party/lab) and the mode chip wears the current view's accent.
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -94,7 +118,7 @@ use maph::pipeline::nca::{MultiField, MultiNca};
 mod feathers;
 mod gauge;
 mod party;
-use feathers::FeathersChromePlugin;
+use feathers::{ChromeCard, FeathersChromePlugin};
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
@@ -311,6 +335,7 @@ fn main() {
             advance,
             keys,
             apply_party,
+            paint_ui,
             terrain_update,
             orbit,
             panel,
@@ -334,6 +359,31 @@ fn main() {
 /// The host wrapped for the schedule (Bevy systems want a Resource).
 #[derive(Component)]
 struct DonutPanelText;
+
+/// A HUD card: the paint system inks its background and edge from the
+/// live `Theme` (party or lab), so every surface of the HUD moves with
+/// the `T` switch.
+#[derive(Component)]
+struct UiCard;
+
+/// The divider rule on a card: painted with the edge colour.
+#[derive(Component)]
+struct UiRule;
+
+/// The mode chip's text: the paint system writes the mode label and
+/// inks it with `mode_accent` on every mode change.
+#[derive(Component)]
+struct ModeChip;
+
+/// A HUD text's role: which ink of the theme (and, for `Mode`, the
+/// current view's accent) paints it.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum Ink {
+    Title,
+    Body,
+    Muted,
+    Mode,
+}
 
 /// The GPU readback shared from the render world to the UI.
 /// The web page's donut radii and its four (Z/2)² phase colors.
@@ -468,29 +518,72 @@ fn setup(
     commands.insert_resource(terrain);
     spawn_grid(&mut commands, meshes.as_mut(), &theme);
 
+    // The HUD: one card system in three pieces — the readout card (top
+    // left: title, mode chip, divider, the panel body), the keymap strip
+    // (bottom left, every bound key on two lines), and the feathers
+    // workstation (right: the mode radios, tick slider, descend toggle,
+    // marked `ChromeCard`). Every colour is a role (`UiCard`, `UiRule`,
+    // `Ink`), painted from the live `Theme` by `paint_ui`, so the HUD
+    // follows the `T` switch into the lab and the view's accent colours
+    // the chip.
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
                 left: px(20),
-                top: px(22),
-                width: px(230),
-                padding: UiRect::all(px(10)),
+                top: px(20),
+                width: px(330),
+                padding: UiRect::all(px(12)),
                 flex_direction: FlexDirection::Column,
-                row_gap: px(6),
+                row_gap: px(8),
+                border: UiRect::all(px(1)),
+                border_radius: BorderRadius::all(px(10)),
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.02, 0.025, 0.03, 0.9)),
+            BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
+            UiCard,
         ))
         .with_children(|panel| {
+            panel
+                .spawn(Node {
+                    width: percent(100),
+                    flex_direction: FlexDirection::Row,
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        Text::new("maph · workbench"),
+                        TextFont {
+                            font: assets.load(bevy::feathers::constants::fonts::BOLD).into(),
+                            font_size: FontSize::Px(15.0),
+                            ..default()
+                        },
+                        TextColor(Color::NONE),
+                        Ink::Title,
+                    ));
+                    row.spawn((
+                        Text::new("LAP"),
+                        TextFont {
+                            font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
+                            font_size: FontSize::Px(11.0),
+                            ..default()
+                        },
+                        TextColor(Color::NONE),
+                        Ink::Mode,
+                        ModeChip,
+                    ));
+                });
             panel.spawn((
-                Text::new("maph · workbench"),
-                TextFont {
-                    font: assets.load(bevy::feathers::constants::fonts::BOLD).into(),
-                    font_size: FontSize::Px(16.0),
+                Node {
+                    width: percent(100),
+                    height: px(1),
                     ..default()
                 },
-                TextColor(Color::srgb(0.62, 0.90, 0.92)),
+                BackgroundColor(Color::NONE),
+                UiRule,
             ));
             panel.spawn((
                 Text::new("waiting for GPU readback…"),
@@ -499,7 +592,8 @@ fn setup(
                     font_size: FontSize::Px(11.0),
                     ..default()
                 },
-                TextColor(Color::srgb(0.80, 0.85, 0.88)),
+                TextColor(Color::NONE),
+                Ink::Body,
                 DonutPanelText,
             ));
         });
@@ -507,17 +601,28 @@ fn setup(
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            left: px(22),
-            bottom: px(22),
+            left: px(20),
+            bottom: px(20),
+            padding: UiRect::all(px(10)),
+            border: UiRect::all(px(1)),
+            border_radius: BorderRadius::all(px(10)),
             ..default()
         },
-        Text::new("space play/pause · ← → step · E evolve · N nca texture · R reset"),
-        TextFont {
-            font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
-            font_size: FontSize::Px(12.0),
-            ..default()
-        },
-        TextColor(Color::srgb(0.48, 0.58, 0.62)),
+        BackgroundColor(Color::NONE),
+        BorderColor::all(Color::NONE),
+        UiCard,
+        children![(
+            Text::new(
+                "space play/pause · ← → step · E lap/evolve · N nca · G gauge · S slice · R reset\nD descend · T theme (party/lab) · F fly · drag look · wheel zoom"
+            ),
+            TextFont {
+                font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
+                font_size: FontSize::Px(11.5),
+                ..default()
+            },
+            TextColor(Color::NONE),
+            Ink::Muted,
+        )],
     ));
 }
 
@@ -1017,6 +1122,57 @@ fn write_resting_panel(
     for (idx, mut t) in texts.iter_mut().enumerate() {
         if idx == 0 && **t != out {
             **t = out.clone();
+        }
+    }
+}
+
+/// The HUD painter: reads the live `Theme` (party or lab) and the host's
+/// mode, and inks every role — card backgrounds and edges, the divider
+/// rules, the text inks, and the mode chip (label + the view's accent).
+/// It runs only when the theme or the mode changed.
+fn paint_ui(
+    theme: Res<Theme>,
+    host: Res<HostResource>,
+    mut cards: Query<(&mut BackgroundColor, &mut BorderColor), With<UiCard>>,
+    mut rules: Query<&mut BackgroundColor, (With<UiRule>, Without<UiCard>, Without<ChromeCard>)>,
+    mut chrome: Query<
+        (Entity, &mut BackgroundColor, &mut Node),
+        (With<ChromeCard>, Without<UiCard>),
+    >,
+    mut inks: Query<(&mut TextColor, &Ink)>,
+    mut chip: Query<&mut Text, With<ModeChip>>,
+    mut commands: Commands,
+) {
+    if !theme.is_changed() && !host.is_changed() {
+        return;
+    }
+    let t = &*theme;
+    for (mut bg, mut edge) in cards.iter_mut() {
+        bg.0 = t.ui_card;
+        *edge = BorderColor::all(t.ui_edge);
+    }
+    for mut bg in rules.iter_mut() {
+        bg.0 = t.ui_edge;
+    }
+    for (entity, mut bg, mut node) in chrome.iter_mut() {
+        bg.0 = t.ui_card;
+        node.border = UiRect::all(px(1));
+        node.border_radius = BorderRadius::all(px(10));
+        commands.entity(entity).insert(BorderColor::all(t.ui_edge));
+    }
+    let accent = mode_accent(host.0.mode);
+    for (mut color, ink) in inks.iter_mut() {
+        color.0 = match ink {
+            Ink::Title => t.ui_title,
+            Ink::Body => t.ui_ink,
+            Ink::Muted => t.ui_muted,
+            Ink::Mode => accent,
+        };
+    }
+    if let Ok(mut chip) = chip.single_mut() {
+        let label = host.0.mode.label();
+        if chip.0 != label {
+            chip.0 = label.to_string();
         }
     }
 }
