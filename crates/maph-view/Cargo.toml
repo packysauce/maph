@@ -92,39 +92,9 @@ fast = ["bevy", "bevy/dynamic_linking"]
 registry = []
 
 [[bin]]
-name = "bevy-play"
-path = "src/bin/bevy_play/main.rs"
-required-features = ["bevy"]
-
-[[bin]]
-name = "bevy-glyphs"
-path = "src/bin/bevy_glyphs/main.rs"
-required-features = ["glyphs"]
-
-[[bin]]
-name = "bevy-graph"
-path = "src/bin/bevy_graph/main.rs"
-required-features = ["bevy"]
-
-[[bin]]
-name = "bevy-em"
-path = "src/bin/bevy_em/main.rs"
-required-features = ["bevy"]
-
-[[bin]]
-name = "bevy-em3"
-path = "src/bin/bevy_em3/main.rs"
-required-features = ["bevy"]
-
-[[bin]]
-name = "bevy-donut"
-path = "src/bin/bevy_donut/main.rs"
+name = "workbench"
+path = "src/bin/workbench/main.rs"
 required-features = ["bevy3d"]
-
-[[bin]]
-name = "bevy-nca"
-path = "src/bin/bevy_nca/main.rs"
-required-features = ["bevy"]
 
 [[bin]]
 name = "nca-verify"

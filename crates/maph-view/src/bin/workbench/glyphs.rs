@@ -3,12 +3,9 @@
 //! The arrows are `Glyph`s from the same `#[wgsl]` field row the volume uses, sampled on the CPU. A glyph renderer
 //! chooses geometry instead of a fragment colour; the field is untouched.
 
-use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::feathers::{
-    FeathersPlugins,
     constants::fonts,
-    dark_theme::create_dark_theme,
-    theme::{ThemeBackgroundColor, ThemeBorderColor, UiTheme},
+    theme::{ThemeBackgroundColor, ThemeBorderColor},
     tokens,
 };
 use bevy::prelude::*;
@@ -16,9 +13,8 @@ use bevy::render::view::Tonemapping;
 
 use maph::pipeline::glyph::{Grid, VectorField};
 
-mod orbit;
-
-use orbit::Orbit;
+use crate::orbit::{Orbit, reset_orbit};
+use crate::scene::Scene;
 
 const ABC: VectorField = VectorField {
     name: "abc.flow",
@@ -31,30 +27,15 @@ const ABC: VectorField = VectorField {
     scale: 0.22,
 };
 
-fn main() {
-    App::new()
-        .add_plugins((
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "maph · abc.flow".into(),
-                        resolution: (1024u32, 1024u32).into(),
-                        ..default()
-                    }),
-                    ..default()
-                })
-                .set(AssetPlugin {
-                    meta_check: AssetMetaCheck::Never,
-                    ..default()
-                }),
-            FeathersPlugins,
-        ))
-        .insert_resource(UiTheme(create_dark_theme()))
-        .insert_resource(ClearColor(Color::srgb(0.004, 0.006, 0.012)))
-        .insert_resource(Orbit::default())
-        .add_systems(Startup, setup)
-        .add_systems(Update, animate)
-        .run();
+/// The glyph scene: the ABC flow sampled on a 6^3 grid as 3D arrows.
+pub struct GlyphsScene;
+
+impl Plugin for GlyphsScene {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Orbit::default())
+            .add_systems(OnEnter(Scene::Glyphs), (reset_orbit, setup))
+            .add_systems(Update, animate.run_if(in_state(Scene::Glyphs)));
+    }
 }
 
 fn setup(

@@ -6,12 +6,9 @@
 //! Native: `cargo run --features bevy --bin bevy-play`.
 //! Browser: `cargo run -- bevy-shader gyroid.volume && trunk serve --features bevy`.
 
-use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::feathers::{
-    FeathersPlugins,
     constants::fonts,
-    dark_theme::create_dark_theme,
-    theme::{ThemeBackgroundColor, ThemeBorderColor, UiTheme},
+    theme::{ThemeBackgroundColor, ThemeBorderColor},
     tokens,
 };
 use bevy::prelude::*;
@@ -21,9 +18,8 @@ use bevy::render::view::Tonemapping;
 use bevy::shader::ShaderRef;
 use bevy::sprite_render::{Material2d, Material2dPlugin};
 
-mod orbit;
-
-use orbit::Orbit;
+use crate::orbit::{Orbit, reset_orbit};
+use crate::scene::Scene;
 
 /// The WESL module `Work::bevy_fragment` writes.
 const SHADER: &str = "play.wesl";
@@ -32,47 +28,16 @@ const SHADER: &str = "play.wesl";
 #[derive(Component)]
 struct StatusText;
 
-fn main() {
-    #[cfg(target_arch = "wasm32")]
-    std::panic::set_hook(Box::new(|info| {
-        if let Some(window) = web_sys::window() {
-            if let Some(document) = window.document() {
-                if let Some(boot) = document.get_element_by_id("boot") {
-                    boot.set_text_content(Some(&format!("panic: {info}")));
-                    let _ = boot.set_attribute(
-                        "style",
-                        "display:block;position:fixed;left:8px;top:8px;z-index:99;color:#f88;font:12px monospace;background:#000c;padding:6px;white-space:pre-wrap;max-width:90vw",
-                    );
-                }
-            }
-        }
-    }));
-    App::new()
-        .add_plugins((
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "maph".into(),
-                        canvas: Some("#bevy".into()),
-                        fit_canvas_to_parent: true,
-                        prevent_default_event_handling: false,
-                        resolution: (1024u32, 1024u32).into(),
-                        ..default()
-                    }),
-                    ..default()
-                })
-                .set(AssetPlugin {
-                    meta_check: AssetMetaCheck::Never,
-                    ..default()
-                }),
-            FeathersPlugins,
-        ))
-        .insert_resource(UiTheme(create_dark_theme()))
-        .init_resource::<Orbit>()
-        .add_plugins(Material2dPlugin::<MaphMaterial>::default())
-        .add_systems(Startup, setup)
-        .add_systems(Update, animate)
-        .run();
+/// The play scene: one fullscreen `Material2d` running `play.wesl`.
+pub struct PlayScene;
+
+impl Plugin for PlayScene {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Orbit::default())
+            .add_plugins(Material2dPlugin::<MaphMaterial>::default())
+            .add_systems(OnEnter(Scene::Play), (reset_orbit, setup))
+            .add_systems(Update, animate.run_if(in_state(Scene::Play)));
+    }
 }
 
 fn setup(

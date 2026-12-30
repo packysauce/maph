@@ -53,7 +53,7 @@ pub struct GraphEditorPlugin;
 impl Plugin for GraphEditorPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Doc::demo())
-            .add_systems(Startup, shell.spawn())
+            .add_systems(OnEnter(crate::scene::Scene::Graph), shell.spawn())
             .add_plugins((view::plugin, interact::plugin, inspector::plugin));
     }
 }

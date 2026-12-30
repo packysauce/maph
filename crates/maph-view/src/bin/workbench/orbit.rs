@@ -2,6 +2,11 @@
 
 use bevy::prelude::*;
 
+/// Put the keyboard orbit back to its neutral pose (called on scene enter).
+pub fn reset_orbit(mut orbit: ResMut<Orbit>) {
+    *orbit = Orbit::default();
+}
+
 /// The orbit offsets the keyboard accumulates; a host adds them to its own base camera.
 #[derive(Resource, Debug)]
 pub struct Orbit {
