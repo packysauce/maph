@@ -25,7 +25,14 @@ features = [
     "async_executor",
     "default_app",
     "2d_bevy_render",
-    "ui",
+    # NOT the umbrella "ui": it pulls default_platform -> bevy_gilrs
+    # (libudev-sys on Linux) + clipboard + sysinfo. The workbench needs
+    # the UI pieces, the default font, and the threaded executor.
+    "ui_api",
+    "ui_bevy_render",
+    "default_font",
+    "custom_cursor",
+    "multi_threaded",
     "bevy_feathers",
     "bevy_scene",
     "bevy_picking",
@@ -46,12 +53,20 @@ features = [
 # webgl2 and webgpu are mutually exclusive in bevy: the native builds
 # take webgl2, the web builds take webgpu — storage buffers are the
 # whole substrate of the compute kernels, and webgl2 has none.
+#
+# Every declaration of the same dependency must restate
+# `default-features = false`: a target-specific block without it turns
+# bevy's whole default set back on for that target (2d+3d+bevy_audio+
+# bevy_gilrs+every image format), which dragged cpal/alsa-sys and
+# gilrs/libudev-sys into the native build and bloated every compile.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.bevy]
 version = "0.20"
+default-features = false
 features = ["webgl2"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.bevy]
 version = "0.20"
+default-features = false
 features = ["webgpu"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
