@@ -39,6 +39,8 @@ use bevy::shader::{Shader, ShaderRef};
 use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
 use maph::pipeline::nca::{MultiField, MultiNca};
 
+use super::party::Theme;
+
 /// The dispatch cadence: one machine step every RUN_EVERY frames.
 pub const RUN_EVERY: u32 = 14;
 
@@ -65,30 +67,45 @@ fn step(@builtin(global_invocation_id) gid: vec3<u32>) {
 /// by integer wrap (`fract` then floor, min-clamped), so there is no
 /// sampler, no interpolation, and no seam: the discrete state stays
 /// discrete and the wrap is exact.
-pub const SURFACE_WGSL: &str = r#"
-struct FragmentIn {
+pub const SURFACE_WGSL: &str = r#"struct FragmentIn {
     @builtin(position) position: vec4<f32>,
     @location(0) world_position: vec4<f32>,
     @location(1) world_normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
 }
 
+// The eye, pushed by the control system: view bindings are NOT in scope
+// in a Material fragment shader (camera_position failed validation with
+// "no definition in scope"), so the camera rides the material's uniform
+// exactly like the gauge surfaces' GaugeParams.
+struct SurfaceCam {
+    cam_x: f32,
+    cam_y: f32,
+    cam_z: f32,
+    pad: f32,
+};
+
 // The kernel's own plot: the nca compute shader textureStores the
 // colorized field into the plot texture every dispatch; the surface
 // samples it directly — zero copies, no readback, no shadow buffer.
 @group(3) @binding(0) var plot: texture_2d<f32>;
+@group(3) @binding(1) var<uniform> eye: SurfaceCam;
 
 @fragment
 fn fragment(mesh: FragmentIn) -> @location(0) vec4<f32> {
-    let side = 256.0;
-    var px = vec2<i32>((mesh.uv * side));
-    px = clamp(px, vec2<i32>(0), vec2<i32>(255));
+    // the plot is the 16x16 class grid (SIDE), one texel per cell — the
+    // kernel textureStores id.x/id.y directly. Sampling it at 256 read
+    // out of bounds everywhere except the first 1/16 of the UVs: ONE
+    // TILE showed and the rest of the torus was black.
+    let side = 16.0;
+    var px = vec2<i32>(floor(fract(mesh.uv) * side));
+    px = clamp(px, vec2<i32>(0, 0), vec2<i32>(15, 15));
     let base = textureLoad(plot, px, 0);
     // A fresnel rim: the grazing-angle silhouette lifts toward cyan
     // light, so the torus reads as a lit volume from any angle —
     // edge-on included — instead of a flat one-shade slab.
     let n = normalize(mesh.world_normal);
-    let v = normalize(camera_position.xyz - mesh.world_position.xyz);
+    let v = normalize(vec3<f32>(eye.cam_x, eye.cam_y, eye.cam_z) - mesh.world_position.xyz);
     let fres = pow(1.0 - abs(dot(n, v)), 3.0);
     let rim = vec3<f32>(0.30, 0.85, 0.95) * fres * 1.4;
     return vec4(base.rgb + rim, 1.0);
@@ -97,8 +114,8 @@ fn fragment(mesh: FragmentIn) -> @location(0) vec4<f32> {
 
 pub static SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
 
-/// The donut surface's own material: the state buffer bound as a storage
-/// resource, painted by the shader above.
+/// The donut surface's own material: the plot texture bound as a sampled
+/// texture, the eye as a 16-byte uniform the control system pushes.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 pub struct NcaSurfaceMaterial {
     /// The kernel's plot texture: written by the nca compute dispatch
@@ -106,14 +123,20 @@ pub struct NcaSurfaceMaterial {
     /// path, no readback in it.
     #[texture(0)]
     pub plot: Handle<Image>,
+    /// The eye: the fresnel rim needs the camera, and a Material
+    /// fragment shader has no view bindings in scope.
+    #[uniform(1)]
+    pub params: NcaSurfaceParams,
 }
 
-#[derive(ShaderType, Clone)]
-struct NcaSurfaceParams {
-    /// 1.0: channels 0..2 as RGB (the rgb presets), 0.0: channel 0 as
-    /// grayscale — the kernel's own plot mapping.
-    rgb: f32,
-    gain: f32,
+/// The eye uniform (16 bytes): field names are free — the derive makes
+/// the layout, the WGSL declares its own `SurfaceCam` struct.
+#[derive(ShaderType, Clone, Default)]
+pub struct NcaSurfaceParams {
+    pub cam_x: f32,
+    pub cam_y: f32,
+    pub cam_z: f32,
+    pub pad: f32,
 }
 
 impl Material for NcaSurfaceMaterial {
@@ -140,6 +163,196 @@ impl Material for NcaSurfaceMaterial {
 }
 #[derive(Component)]
 pub struct NcaSurface;
+
+/// The WGSL state surface: the machine's own 16x16 cells painted on the
+/// torus in the census lap and evolve modes — gold = a lit vertex, cyan
+/// = a bit that moved this step, dark = void (the panel's legend is
+/// this shader). Cell gutters keep the lattice readable; a fresnel rim
+/// lifts the silhouette. The cells come from the CPU machine (the exact
+/// state), uploaded into a same-length ShaderBuffer whenever the state,
+/// the class or the paint moves.
+pub const STATE_SURFACE_WGSL: &str = r#"
+struct FragmentIn {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+struct StatePaint {
+    lit: vec4<f32>,   // xyz = the lit cell colour; w = cells per side
+    moved: vec4<f32>, // xyz = the moved-bit colour
+    base: vec4<f32>,  // xyz = the void cell colour
+    rim: vec4<f32>,   // xyz = the fresnel rim colour
+    cam: vec4<f32>,   // xyz = the eye
+};
+
+@group(3) @binding(0) var<storage, read> cells: array<vec4<f32>>;
+@group(3) @binding(1) var<uniform> paint: StatePaint;
+
+@fragment
+fn fragment(mesh: FragmentIn) -> @location(0) vec4<f32> {
+    let side = paint.lit.w;
+    let grid = fract(mesh.uv) * side;
+    let cell = clamp(vec2<i32>(floor(grid)), vec2<i32>(0, 0), vec2<i32>(i32(side) - 1, i32(side) - 1));
+    let s = cells[cell.y * i32(side) + cell.x];
+    // the cell gutter: a dark seam between cells reads as the lattice
+    let f = fract(grid);
+    let edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    let gutter = smoothstep(0.02, 0.10, edge);
+    var col = paint.base.rgb;
+    if (s.x > 0.5) { col = paint.lit.rgb; }
+    if (s.y > 0.5) { col = paint.moved.rgb; }
+    col = col * gutter;
+    let n = normalize(mesh.world_normal);
+    let v = normalize(paint.cam.xyz - mesh.world_position.xyz);
+    let fres = pow(1.0 - abs(dot(n, v)), 3.0);
+    return vec4<f32>(col + paint.rim.rgb * fres, 1.0);
+}
+"#;
+
+pub static STATE_SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
+
+/// The state surface's paint uniform (5 × vec4): the theme's colours
+/// (tape = lit gold, wire = moved cyan) and the eye for the rim.
+#[derive(ShaderType, Clone)]
+pub struct StatePaintParams {
+    pub lit: Vec4,
+    pub moved: Vec4,
+    pub base: Vec4,
+    pub rim: Vec4,
+    pub cam: Vec4,
+}
+
+/// The state surface's material: the cell buffer read as storage, the
+/// paint as a uniform.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+pub struct StateSurfaceMaterial {
+    #[storage(0, read_only)]
+    pub cells: Handle<ShaderBuffer>,
+    #[uniform(1)]
+    pub paint: StatePaintParams,
+}
+
+impl Material for StateSurfaceMaterial {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Handle(
+            STATE_SURFACE_SHADER
+                .get()
+                .expect("the state surface shader is registered in setup")
+                .clone(),
+        )
+    }
+
+    /// Double-sided, like the other surfaces: the wrap shows from inside
+    /// the hole.
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+#[derive(Component)]
+pub struct StateSurface;
+
+/// The state surface's handles: the 256-cell buffer and the material.
+#[derive(Resource, Clone)]
+pub struct StateGrid {
+    pub cells: Handle<ShaderBuffer>,
+    pub material: Handle<StateSurfaceMaterial>,
+}
+
+/// Upload the machine's exact cells into the state surface's buffer
+/// whenever the state, the class or the paint moves. The moved mask is
+/// the executed delta in the census lap and the changed bits (new XOR
+/// old) in evolve, where the ring rule has no stored delta.
+pub fn state_upload(
+    host: Option<Res<HostResource>>,
+    theme: Option<Res<Theme>>,
+    grid: Option<Res<StateGrid>>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
+    mut mats: ResMut<Assets<StateSurfaceMaterial>>,
+    mut last: Local<Option<(Mask, Mask, usize, [f32; 16])>>,
+    mut prev: Local<Option<Mask>>,
+) {
+    let (Some(host), Some(theme), Some(grid)) = (host, theme, grid) else {
+        return;
+    };
+    let host = &host.0;
+    let moved: Mask = if host.mode == Mode::Evolve {
+        let old = prev.unwrap_or(host.expected);
+        std::array::from_fn(|i| old[i] ^ host.expected[i])
+    } else {
+        host.delta
+    };
+    *prev = Some(host.expected);
+    // the paint colours ride the theme (tape = lit gold, wire = moved cyan)
+    let tape = theme.tape.to_linear();
+    let wire = theme.wire.to_linear();
+    let void = theme.void.to_linear();
+    let paint = [
+        tape.red, tape.green, tape.blue, SIDE as f32,
+        wire.red, wire.green, wire.blue, 0.0,
+        void.red * 3.0, void.green * 3.0, void.blue * 3.0, 0.0,
+        wire.red * 0.8, wire.green * 0.8, wire.blue * 0.8, 0.0,
+    ];
+    let key = (host.expected, moved, host.class, paint);
+    if last.as_ref() == Some(&key) {
+        return;
+    }
+    *last = Some(key);
+    if let Some(mut mat) = mats.get_mut(&grid.material) {
+        mat.paint.lit = Vec4::new(paint[0], paint[1], paint[2], paint[3]);
+        mat.paint.moved = Vec4::new(paint[4], paint[5], paint[6], paint[7]);
+        mat.paint.base = Vec4::new(paint[8], paint[9], paint[10], paint[11]);
+        mat.paint.rim = Vec4::new(paint[12], paint[13], paint[14], paint[15]);
+    }
+    if let Some(mut buf) = buffers.get_mut(&grid.cells) {
+        let mut data: Vec<f32> = Vec::with_capacity(CELLS * 4);
+        let class_fraction = host.class as f32 / host.machine.len().max(1) as f32;
+        for i in 0..CELLS {
+            data.push(f32::from(bit(&host.expected, i)));
+            data.push(f32::from(bit(&moved, i)));
+            data.push(class_fraction);
+            data.push(0.0);
+        }
+        buf.clear();
+        buf.extend_from_slice(&data);
+    }
+}
+
+/// The eye for the surfaces that carry a fresnel rim: pushed to the
+/// material uniforms every frame (a Material fragment shader cannot see
+/// the view bindings — `camera_position` is out of scope there).
+pub fn surface_cam(
+    cams: Query<&Transform, With<Camera3d>>,
+    surface: Option<Res<SurfaceMaterial>>,
+    grid: Option<Res<StateGrid>>,
+    mut nca_mats: ResMut<Assets<NcaSurfaceMaterial>>,
+    mut state_mats: ResMut<Assets<StateSurfaceMaterial>>,
+) {
+    let Ok(cam) = cams.single() else {
+        return;
+    };
+    let c = cam.translation;
+    if let Some(s) = surface {
+        if let Some(mut mat) = nca_mats.get_mut(&s.material) {
+            mat.params.cam_x = c.x;
+            mat.params.cam_y = c.y;
+            mat.params.cam_z = c.z;
+        }
+    }
+    if let Some(g) = grid {
+        if let Some(mut mat) = state_mats.get_mut(&g.material) {
+            mat.paint.cam = Vec4::new(c.x, c.y, c.z, 0.0);
+        }
+    }
+}
 /// The WGSL evolve step: rule 110 on the tape ring through the machine's
 /// two lanes, ping-pong (the rule reads neighbours another thread may
 /// write, so src and dst are distinct buffers). The neighbour LUT is a

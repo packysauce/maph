@@ -108,7 +108,18 @@ fn chrome() -> impl SceneList {
 /// A radio click is a mode register write: the same transitions the
 /// keyboard's keys take, verbatim. `Checked` is a presence marker, so a
 /// click ADDS it; the changed guard keeps the click owning its frame.
-fn radio_modes(mut host: ResMut<HostResource>, radios: Query<(Entity, &ViewRadio, Ref<Checked>)>) {
+/// The first frames after the scene spawns carry the initial `Checked`
+/// inserts (not clicks) — a boot in --nca/--evolve would otherwise read
+/// the Lap radio's spawn as a click and reset the mode.
+fn radio_modes(
+    mut host: ResMut<HostResource>,
+    radios: Query<(Entity, &ViewRadio, Ref<Checked>)>,
+    mut settled: Local<u32>,
+) {
+    *settled += 1;
+    if *settled <= 2 {
+        return;
+    }
     for (_entity, view, checked) in radios.iter() {
         if !checked.is_changed() || view.0 == host.0.mode {
             continue;

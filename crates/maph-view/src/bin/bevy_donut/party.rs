@@ -30,6 +30,9 @@ pub struct Theme {
     pub fog: Color,
     pub bloom: f32,
     pub fog_density: f32,
+    /// HDR gain on the sun: it sits behind the range, so distance fog
+    /// eats most of its light — the gain restores it through the haze.
+    pub sun_gain: f32,
 }
 
 impl Theme {
@@ -43,8 +46,9 @@ impl Theme {
             grid: Color::linear_rgb(1.05, 0.12, 0.95), // magenta: the floor
             sun: Color::linear_rgb(1.00, 0.45, 0.10),  // orange sun, separate from the gold
             fog: Color::srgb(0.10, 0.045, 0.20),
-            bloom: 0.6,
+            bloom: 0.25,
             fog_density: 0.045,
+            sun_gain: 6.0,
         }
     }
 
@@ -59,6 +63,7 @@ impl Theme {
             fog: Color::srgb(0.0, 0.0, 0.0),
             bloom: 0.3,
             fog_density: 0.0,
+            sun_gain: 1.0,
         }
     }
 }
@@ -84,6 +89,9 @@ pub struct ThemeMaterials {
 /// `terrain_update` rewrites the heights each time the camera moves.
 pub const TERRAIN_HALF: f32 = 45.0; // half-extent of the lattice
 pub const TERRAIN_Y: f32 = -1.6; // the flat plate's height
+/// The range's rim: the lattice is cut here (outer vertices collapse onto
+/// the nearest kept one) — the grid ends at the mountains.
+pub const TERRAIN_RIM: f32 = 33.0;
 const TERRAIN_STEP: f32 = 1.0; // line and sample spacing
 
 pub fn terrain_grid_mesh() -> (Vec<[f32; 3]>, Mesh) {
@@ -238,9 +246,9 @@ pub fn terrain_update(
     let mut cols = Vec::with_capacity(terrain.base.len());
     for &[x, y, z] in &terrain.base {
         let flat = flat_mask(x, z, pos, fwd);
-        let r = (x * x + z * z).sqrt();
-        let taper = 1.0 - sstep(34.0, 44.0, r); // fade into the haze
-        let h = terrain_height(x, z) * 6.0 * (1.0 - flat) * taper;
+        // no taper: the range stays tall to the rim, where the lattice
+        // is CUT — nothing of the grid is drawn past the mountains
+        let h = terrain_height(x, z) * 6.0 * (1.0 - flat);
         out.push([x, y + h, z]);
         // the tint: valley = the grid's magenta, peaks = the wire's blue,
         // rising on an s-curve; the tips burn hotter for the bloom
@@ -253,6 +261,38 @@ pub fn terrain_update(
             (grid_c[2] + (wire_c[2] - grid_c[2]) * k) * burn,
             1.0,
         ]);
+    }
+    // The rim cut: each polyline (a run of n consecutive vertices) keeps
+    // only the vertices inside TERRAIN_RIM; beyond it every vertex
+    // collapses onto its line's nearest kept vertex, so the outer
+    // segments degenerate to points — the grid ENDS at the range instead
+    // of returning to flatness at the horizon.
+    let rim2 = TERRAIN_RIM * TERRAIN_RIM;
+    let n = (2.0 * TERRAIN_HALF / TERRAIN_STEP) as usize + 1;
+    let inside = |p: &[f32; 3]| p[0] * p[0] + p[2] * p[2] <= rim2;
+    for run in out.chunks_mut(n) {
+        match run.iter().position(inside) {
+            Some(k0) => {
+                let anchor = run[k0];
+                for p in &mut run[..k0] {
+                    *p = anchor;
+                }
+                let mut cur = anchor;
+                for p in &mut run[k0..] {
+                    if inside(p) {
+                        cur = *p;
+                    } else {
+                        *p = cur;
+                    }
+                }
+            }
+            None => {
+                let anchor = run[0];
+                for p in run.iter_mut() {
+                    *p = anchor;
+                }
+            }
+        }
     }
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, out);
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, cols);
@@ -298,7 +338,6 @@ pub fn apply(
     for (m, color) in [
         (&theme.wire, t.wire),
         (&theme.tape, t.tape),
-        (&theme.sun_mat, t.sun),
         (&theme.stripe_mat, t.void), // the sun's slits read as holes to the sky
     ] {
         if let Some(mut mat) = mats.get_mut(m) {
@@ -306,6 +345,16 @@ pub fn apply(
             mat.emissive = color.to_linear();
             mat.unlit = true;
         }
+    }
+    // the sun sits behind the range and the fog eats most of it: its
+    // material is HDR (colour × sun_gain) so it still burns through
+    if let Some(mut mat) = mats.get_mut(&theme.sun_mat) {
+        let s = t.sun.to_linear();
+        let k = t.sun_gain;
+        let c = Color::linear_rgb(s.red * k, s.green * k, s.blue * k);
+        mat.base_color = c;
+        mat.emissive = LinearRgba::rgb(s.red * k, s.green * k, s.blue * k);
+        mat.unlit = true;
     }
     for (cam, mut bloom) in cams.iter_mut() {
         bloom.intensity = t.bloom;
@@ -343,12 +392,14 @@ pub fn spawn_grid(commands: &mut Commands, meshes: &mut Assets<Mesh>, theme: &Th
         PartyOnly,
         Visibility::Inherited,
     ));
-    // the sun: a glowing sphere far behind the stage, half-drowned in
-    // the indigo haze — the one piece of iconography the party owns.
-    // The stripes are flat bars just in front of the face: slit the
-    // lower half like the poster sun, thinner slits toward the equator.
-    let sun_center = Vec3::new(0.0, 0.9, -15.0);
-    let r = 2.2;
+    // the sun: a glowing sphere BEYOND the range — past the rim cut, so
+    // the depth buffer puts every mountain line in front of it and the
+    // sun reads behind the ridges, half-sunk at the horizon. The gain in
+    // Theme::sun_gain restores it through the fog. The stripes are flat
+    // bars just in front of the face: slit the lower half like the
+    // poster sun, thinner slits toward the equator.
+    let sun_center = Vec3::new(0.0, 2.5, -40.0);
+    let r = 5.0;
     commands.spawn((
         Mesh3d(meshes.add(meshes_primitive_sun())),
         MeshMaterial3d(theme.sun_mat.clone()),
@@ -356,18 +407,18 @@ pub fn spawn_grid(commands: &mut Commands, meshes: &mut Assets<Mesh>, theme: &Th
         PartyOnly,
         Visibility::Inherited,
     ));
-    for i in 0..5 {
-        let dy = -0.10 - 0.40 * i as f32; // walking down the face
-        let h = 0.06 + 0.05 * i as f32; // slits thicken toward the rim
+    for i in 0..6 {
+        let dy = -0.30 - 0.72 * i as f32; // walking down the face
+        let h = 0.12 + 0.09 * i as f32; // slits thicken toward the rim
         let reach = (r * r - (dy.abs() + h * 0.5).powi(2)).max(0.0).sqrt();
-        if reach < 0.2 {
+        if reach < 0.4 {
             continue;
         }
-        let width = 2.0 * reach + 0.16;
+        let width = 2.0 * reach + 0.30;
         commands.spawn((
-            Mesh3d(meshes.add(Cuboid::new(width, h, 0.06))),
+            Mesh3d(meshes.add(Cuboid::new(width, h, 0.10))),
             MeshMaterial3d(theme.stripe_mat.clone()),
-            Transform::from_xyz(sun_center.x, sun_center.y + dy, sun_center.z + r + 0.30),
+            Transform::from_xyz(sun_center.x, sun_center.y + dy, sun_center.z + r + 0.40),
             PartyOnly,
             Visibility::Inherited,
         ));

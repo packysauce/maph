@@ -237,6 +237,14 @@ fn main() {
             "donut_surface.wgsl",
         ));
     let _ = SURFACE_SHADER.set(surface_shader);
+    let state_shader = app
+        .world_mut()
+        .resource_mut::<Assets<Shader>>()
+        .add(Shader::from_wgsl(
+            Cow::from(STATE_SURFACE_WGSL),
+            "donut_state_surface.wgsl",
+        ));
+    let _ = STATE_SURFACE_SHADER.set(state_shader);
     let gauge_shader = app
         .world_mut()
         .resource_mut::<Assets<Shader>>()
@@ -263,6 +271,7 @@ fn main() {
     ));
     app.add_plugins((
         MaterialPlugin::<NcaSurfaceMaterial>::default(),
+        MaterialPlugin::<StateSurfaceMaterial>::default(),
         MaterialPlugin::<GaugeSurfaceMaterial>::default(),
         MaterialPlugin::<GaugeSliceMaterial>::default(),
         DonutPlugin,
@@ -304,6 +313,8 @@ fn main() {
             gauge_drift,
             gauge_descend,
             nca_reconfigure,
+            state_upload,
+            surface_cam,
             take_snap,
         ),
     );
@@ -537,6 +548,7 @@ fn setup_surface(
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut surface_materials: ResMut<Assets<NcaSurfaceMaterial>>,
+    mut state_materials: ResMut<Assets<StateSurfaceMaterial>>,
     mut gauge_materials: ResMut<Assets<GaugeSurfaceMaterial>>,
     mut slice_materials: ResMut<Assets<GaugeSliceMaterial>>,
     mut buffers: ResMut<Assets<ShaderBuffer>>,
@@ -552,7 +564,10 @@ fn setup_surface(
         TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING;
     let plot = images.add(plot_image);
     commands.insert_resource(DonutPlot(plot.clone()));
-    let surface_handle = surface_materials.add(NcaSurfaceMaterial { plot });
+    let surface_handle = surface_materials.add(NcaSurfaceMaterial {
+        plot,
+        params: NcaSurfaceParams::default(),
+    });
     let surface = surface_mesh(meshes.as_mut());
     commands.spawn((
         Mesh3d(surface),
@@ -561,6 +576,28 @@ fn setup_surface(
     ));
     commands.insert_resource(SurfaceMaterial {
         material: surface_handle,
+    });
+    // The lap/evolve surface: the machine's own cells (gold lit, cyan
+    // moved) in a 256-cell buffer the CPU uploads on change.
+    let cells = buffers.add(ShaderBuffer::from(vec![0.0f32; CELLS * 4]));
+    let state_handle = state_materials.add(StateSurfaceMaterial {
+        cells: cells.clone(),
+        paint: StatePaintParams {
+            lit: Vec4::new(1.6, 1.0, 0.12, SIDE as f32),
+            moved: Vec4::new(0.10, 0.55, 1.60, 0.0),
+            base: Vec4::new(0.02, 0.02, 0.05, 0.0),
+            rim: Vec4::new(0.08, 0.44, 1.28, 0.0),
+            cam: Vec4::ZERO,
+        },
+    });
+    commands.spawn((
+        Mesh3d(surface_mesh(meshes.as_mut())),
+        MeshMaterial3d(state_handle.clone()),
+        StateSurface,
+    ));
+    commands.insert_resource(StateGrid {
+        cells,
+        material: state_handle,
     });
     let torus_mesh = surface_mesh(meshes.as_mut());
     spawn_gauge(
@@ -572,38 +609,63 @@ fn setup_surface(
     );
 }
 
-/// Show the surface the mode names: the NCA texture in texture mode,
-/// the gauge field in gauge mode, neither in the lap/evolve modes
-/// (the certified phase carries those).
+/// Show the surface the mode names: the machine's own cells in the
+/// census lap and evolve, the NCA texture in texture mode, the gauge
+/// field in gauge mode, the bulk in slice mode.
 fn surface_visibility(
     host: Option<Res<HostResource>>,
-    mut nca: Query<&mut Visibility, (With<NcaSurface>, Without<GaugeSurface>, Without<GaugeSlice>)>,
-    mut gauge: Query<&mut Visibility, (With<GaugeSurface>, Without<GaugeSlice>)>,
-    mut slice: Query<&mut Visibility, (With<GaugeSlice>, Without<GaugeSurface>)>,
+    mut state: Query<
+        &mut Visibility,
+        (
+            With<StateSurface>,
+            Without<NcaSurface>,
+            Without<GaugeSurface>,
+            Without<GaugeSlice>,
+        ),
+    >,
+    mut nca: Query<
+        &mut Visibility,
+        (
+            With<NcaSurface>,
+            Without<StateSurface>,
+            Without<GaugeSurface>,
+            Without<GaugeSlice>,
+        ),
+    >,
+    mut gauge: Query<
+        &mut Visibility,
+        (
+            With<GaugeSurface>,
+            Without<StateSurface>,
+            Without<NcaSurface>,
+            Without<GaugeSlice>,
+        ),
+    >,
+    mut slice: Query<
+        &mut Visibility,
+        (
+            With<GaugeSlice>,
+            Without<StateSurface>,
+            Without<NcaSurface>,
+            Without<GaugeSurface>,
+        ),
+    >,
 ) {
     let Some(host) = host else {
         return;
     };
+    let vis = |on: bool| if on { Visibility::Visible } else { Visibility::Hidden };
+    if let Ok(mut v) = state.single_mut() {
+        *v = vis(matches!(host.0.mode, Mode::Lap | Mode::Evolve));
+    }
     if let Ok(mut v) = nca.single_mut() {
-        *v = if host.0.mode == Mode::Nca {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
-        };
+        *v = vis(host.0.mode == Mode::Nca);
     }
     if let Ok(mut v) = gauge.single_mut() {
-        *v = if host.0.mode == Mode::Gauge {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
-        };
+        *v = vis(host.0.mode == Mode::Gauge);
     }
     if let Ok(mut v) = slice.single_mut() {
-        *v = if host.0.mode == Mode::Slice {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
-        };
+        *v = vis(host.0.mode == Mode::Slice);
     }
 }
 
