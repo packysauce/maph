@@ -310,3 +310,105 @@ fn the_only_integral_stable_kinetic_matrices() {
     ok.sort();
     assert_eq!(ok, vec![(0, 0, 0), (0, 0, 1), (1, 0, 0), (1, 1, 1)]);
 }
+
+// ---------------------------------------------------------------------------
+// The modular chamber: θ and E in Z/MOD, half tick = 2⁻¹ mod MOD
+// ---------------------------------------------------------------------------
+
+/// The corner mode in the modular chamber (values mod `MOD`, so −1 is
+/// `MOD − 1`, not `65535 ≡ 0`).
+fn mod_corner(amp: i32) -> (Links, Electric) {
+    let mut links = Links::zero();
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let s = if (x + y) % 2 == 0 { amp } else { -amp };
+            links.right[y * SIDE + x] = (s as i64).rem_euclid(MOD as i64) as u16;
+        }
+    }
+    (links, Electric::zero())
+}
+
+/// The modular corner mode is a four-cycle: the fastest mode rotates by
+/// 90° per tick (`ω = π/2`, trace `2 − 8/4 = 0`) instead of growing.
+#[test]
+fn the_modular_corner_is_a_four_cycle() {
+    let (mut links, mut e) = mod_corner(1);
+    let (l0, e0) = (links.clone(), e.clone());
+    mod_step(&mut links, &mut e);
+    assert!(links != l0 || e != e0, "the step moved nothing");
+    mod_step(&mut links, &mut e);
+    mod_step(&mut links, &mut e);
+    mod_step(&mut links, &mut e);
+    assert_eq!(links, l0, "four ticks is the identity on the corner mode");
+    assert_eq!(e, e0);
+
+    // the pure physical corner (θ_r = a, θ_u = −a) is negated by two
+    // ticks and returns to E = 0 (M² = −I on the physical 2-plane)
+    let mut links = Links::zero();
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let s = if (x + y) % 2 == 0 { 1i64 } else { -1 };
+            links.right[y * SIDE + x] = s.rem_euclid(MOD as i64) as u16;
+            links.up[y * SIDE + x] = (-s).rem_euclid(MOD as i64) as u16;
+        }
+    }
+    let mut e = Electric::zero();
+    let (l0, e0) = (links.clone(), e.clone());
+    mod_step(&mut links, &mut e);
+    mod_step(&mut links, &mut e);
+    for i in 0..SIDE * SIDE {
+        let neg = |v: u16| ((MOD - v as i32) % MOD) as u16;
+        assert_eq!(links.right[i], neg(l0.right[i]));
+        assert_eq!(links.up[i], neg(l0.up[i]));
+    }
+    assert_eq!(e, e0);
+}
+
+/// The modular step is a permutation of the finite state: `mod_unstep`
+/// inverts `mod_step` exactly.
+#[test]
+fn the_modular_step_is_invertible() {
+    let mut s = 0x1234_5678u64;
+    let mut rnd = || {
+        s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((s >> 33) % MOD as u64) as u16
+    };
+    let mut l = Links::zero();
+    let mut v = Electric::zero();
+    for i in 0..SIDE * SIDE {
+        l.right[i] = rnd();
+        l.up[i] = rnd();
+        v.right[i] = rnd() as i32;
+        v.up[i] = rnd() as i32;
+    }
+    let (l0, v0) = (l.clone(), v.clone());
+    mod_step(&mut l, &mut v);
+    assert!(l != l0 || v != v0, "the step moved nothing");
+    mod_unstep(&mut l, &mut v);
+    assert_eq!(l, l0);
+    assert_eq!(v, v0);
+}
+
+/// The catch, measured: `2⁻¹ mod MOD = 32768` is a permutation near
+/// `MOD/2`, not a small step — the half of an odd residue jumps half-way
+/// around the ring. A one-plaquette bump (balanced energy 32) does not
+/// stay a wave: the balanced energy reaches ~1.4e13 after 80 ticks.
+#[test]
+fn the_modular_pulse_scrambles_through_the_ring() {
+    let mut links = Links::zero();
+    links.right[128 * SIDE + 128] = 4;
+    let mut e = Electric::zero();
+    let e0 = mod_energy(&links, &e);
+    assert_eq!(e0, 32);
+    for _ in 0..80 {
+        mod_step(&mut links, &mut e);
+    }
+    let e80 = mod_energy(&links, &e);
+    assert!(
+        e80 > 1_000 * e0,
+        "the sawtooth should fill the ring, got {}",
+        e80
+    );
+}
