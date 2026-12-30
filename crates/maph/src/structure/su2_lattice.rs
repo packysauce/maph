@@ -36,6 +36,7 @@ use alloc::vec;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
+use super::chart::{Chart, SQUARE_DIRECTIONS, square_colour};
 use super::lattice_loop::LoopLinks;
 use super::thermal::LinkLattice;
 use super::triangular::Triangular;
@@ -376,5 +377,25 @@ impl<const N: usize> LoopLinks for Su2Links<N> {
 
     fn backward(acc: Hurwitz, link: Hurwitz) -> Hurwitz {
         mul(&acc, &conj(&link))
+    }
+}
+
+/// The square 2-grid chart as a [`Chart`]: four directions, the
+/// 3-colouring `(x + y) mod 3`.
+impl<const N: usize> Chart for Su2Links<N> {
+    const SIDE: usize = N;
+    const DIRECTIONS: usize = 4;
+
+    fn wrap(v: i32) -> usize {
+        Triangular::<N>::wrap(v)
+    }
+
+    fn neighbour(x: usize, y: usize, dir: usize) -> (usize, usize) {
+        let (dx, dy) = SQUARE_DIRECTIONS[dir % 4];
+        (Self::wrap(x as i32 + dx), Self::wrap(y as i32 + dy))
+    }
+
+    fn colour_at(x: usize, y: usize) -> u8 {
+        square_colour(x as i32, y as i32)
     }
 }

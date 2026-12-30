@@ -8,6 +8,7 @@ pub mod algebra;
 pub mod bilinear;
 pub mod braid;
 pub mod character;
+pub mod chart;
 pub mod clifford;
 pub mod color_lattice;
 pub mod complex;
