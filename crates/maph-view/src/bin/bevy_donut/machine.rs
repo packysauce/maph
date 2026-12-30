@@ -233,7 +233,7 @@ impl Host {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub enum Mode {
     #[default]
     Lap,

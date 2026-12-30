@@ -38,10 +38,15 @@ pub struct FeathersChromePlugin;
 
 impl Plugin for FeathersChromePlugin {
     fn build(&self, app: &mut App) {
-        // the app already registers FeathersPlugins and the dark UiTheme;
-        // this plugin adds only the chrome scene and its systems
+        // the app already registers FeathersPlugins (picking core AND
+        // pointer feed included) and the dark UiTheme. The dead-widget
+        // root cause was the missing bevy_picking FEATURE: without it
+        // bevy_ui compiles without UiPickingPlugin, so no UI hits at all.
         app.add_systems(Startup, chrome.spawn())
-            .add_systems(Update, (radio_modes, sync_views, sync_descend));
+            // CHAINED: the click->register write must land before the register->UI
+// sync reads, or the sync lane re-inserts the old radio's Checked while
+// the mode is still the old one and the pair reverts the click.
+        .add_systems(Update, (radio_modes, sync_views, sync_descend).chain());
     }
 }
 
