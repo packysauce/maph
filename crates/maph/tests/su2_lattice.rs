@@ -261,3 +261,88 @@ fn the_group_is_q8_extended_by_the_z3_omega_and_the_bits_are_a_bijection() {
     let ku = UNITS.iter().copied().find(|h| h.v == [0, 0, 0, 2]).unwrap();
     assert_eq!(q8_bits(&ku), [0, 1, 1]);
 }
+
+#[test]
+fn wilson_loops_show_the_area_law_and_match_the_exact_plaquette() {
+    const M: usize = 12;
+    let beta = 1.0f64;
+    let mut l = Su2Links::<M>::vacuum();
+    let table = Boltzmann::new(beta);
+    let mut rng = Rng::new(0xabc1_2345_6789_0def);
+    for _ in 0..100 {
+        metropolis(&mut l, &table, &mut rng);
+    }
+    let samples = 100usize;
+    let mut w = [[0f64; 4]; 4];
+    for _ in 0..samples {
+        for _ in 0..5 {
+            metropolis(&mut l, &table, &mut rng);
+        }
+        for h in 0..4 {
+            for wd in 0..4 {
+                let mut sum = 0f64;
+                for y in 0..M {
+                    for x in 0..M {
+                        sum += trace(&wilson_loop(&l, x, y, wd, h)) as f64;
+                    }
+                }
+                w[h][wd] += sum / (2.0 * (M * M) as f64);
+            }
+        }
+    }
+    for h in 0..4 {
+        for wd in 0..4 {
+            w[h][wd] /= samples as f64;
+        }
+    }
+    for h in 0..4 {
+        println!(
+            "h={h}: {}",
+            (0..4)
+                .map(|wd| format!("{:+.4}", w[h][wd]))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+    }
+    // trivial loops: W(0, h) = W(w, 0) = 1
+    for h in 0..4 {
+        assert!((w[h][0] - 1.0).abs() < 1e-9, "W(0,{h}) = {}", w[h][0]);
+        assert!((w[0][h] - 1.0).abs() < 1e-9, "W({h},0) = {}", w[0][h]);
+    }
+    // the 1x1 loop is one plaquette: its exact expectation is the
+    // one-plaquette Boltzmann sum over the 24 units
+    let mut counts = [0f64; 5];
+    for u in UNITS.iter() {
+        counts[(trace(u) + 2) as usize] += 1.0;
+    }
+    let mut z = 0f64;
+    let mut num = 0f64;
+    for a in -2i32..=2 {
+        let weight = counts[(a + 2) as usize] * (-beta * (2 - a) as f64).exp();
+        z += weight;
+        num += weight * a as f64 / 2.0;
+    }
+    let exact = num / z;
+    println!("exact 1x1: {exact:.4}, measured: {:.4}", w[1][1]);
+    assert!(
+        (w[1][1] - exact).abs() < 0.01,
+        "the 1x1 Wilson loop {:.4} does not match the exact plaquette sum {exact:.4}",
+        w[1][1]
+    );
+    // the area law: -ln W is proportional to the area L*T, with the string
+    // tension sigma = -ln W(1,1): the loops that are well above the noise
+    let sigma = -w[1][1].ln();
+    println!("sigma = {sigma:.4} per plaquette");
+    for h in 1..4 {
+        for wd in 1..4 {
+            let expect = (-sigma * (h * wd) as f64).exp();
+            if expect > 0.02 {
+                let got = w[h][wd];
+                assert!(
+                    (got - expect).abs() < 0.35 * expect,
+                    "W({wd},{h}) = {got:.4} is off the area law {expect:.4}"
+                );
+            }
+        }
+    }
+}
