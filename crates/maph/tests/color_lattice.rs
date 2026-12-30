@@ -1,5 +1,7 @@
 use maph::structure::color_lattice::*;
+use maph::structure::lattice_qcd::real_trace_times_two;
 use maph::structure::su3::{Monomial, TheMonomialGroupCloses};
+use maph::structure::thermal::{Boltzmann, Rng, metropolis};
 use maph::structure::triangular::Triangular;
 
 fn clock_power(k: usize) -> Monomial {
@@ -133,4 +135,96 @@ fn a_single_link_defect_is_healed_by_one_sweep() {
         0,
         "one sweep did not heal the single-link defect"
     );
+}
+
+#[test]
+fn colour_wilson_loops_decay_with_area_and_are_gauge_invariant() {
+    const M: usize = 8;
+    let beta = 0.5;
+    let table = Boltzmann::new(beta);
+    let mut l = ColorLinks::<M>::vacuum();
+    let mut rng = Rng::new(0x1234_5678);
+    for _ in 0..100 {
+        metropolis(&mut l, &table, &mut rng);
+    }
+    let samples = 200usize;
+    let mut w = [[0f64; 4]; 4];
+    for _ in 0..samples {
+        for _ in 0..2 {
+            metropolis(&mut l, &table, &mut rng);
+        }
+        for h in 0..4 {
+            for wd in 0..4 {
+                let mut sum = 0f64;
+                for y in 0..M {
+                    for x in 0..M {
+                        sum += real_trace_times_two(&wilson_loop(&l, x, y, wd, h)) as f64;
+                    }
+                }
+                w[h][wd] += sum / (3.0 * (M * M) as f64);
+            }
+        }
+    }
+    for h in 0..4 {
+        for wd in 0..4 {
+            w[h][wd] /= samples as f64;
+        }
+        println!(
+            "h={h}: {}",
+            (0..4)
+                .map(|wd| format!("{:+.4}", w[h][wd]))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+    }
+    // the trivial loops are the identity trace, 2 Re tr / 3 = 2
+    for k in 0..4 {
+        assert!((w[k][0] - 2.0).abs() < 1e-9, "W(0,{k}) = {}", w[k][0]);
+        assert!((w[0][k] - 2.0).abs() < 1e-9, "W({k},0) = {}", w[0][k]);
+    }
+    // the loops decay with the area at beta = 0.5
+    assert!(w[1][1] > 0.2 && w[1][1] < 0.55, "W(1,1) = {}", w[1][1]);
+    assert!(
+        w[2][1] < w[1][1] && w[3][1] < w[2][1],
+        "the x growth did not decay: {w:?}"
+    );
+    assert!(
+        w[1][2] < w[1][1] && w[1][3] < w[1][2],
+        "the y growth did not decay: {w:?}"
+    );
+    assert!(
+        w[2][2] < w[1][2],
+        "the 2x2 loop did not shrink: {}",
+        w[2][2]
+    );
+    // the trace of the loop is gauge invariant: it survives a random site gauge
+    let elements = TheMonomialGroupCloses::elements();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let g: Vec<Monomial> = (0..M * M).map(|_| elements[lcg(&mut seed) % 27]).collect();
+    let mut before = Vec::new();
+    for h in 1..3 {
+        for wd in 1..3 {
+            for y in 0..M {
+                for x in 0..M {
+                    before.push(real_trace_times_two(&wilson_loop(&l, x, y, wd, h)));
+                }
+            }
+        }
+    }
+    gauge_transform(&mut l, &g);
+    let mut k = 0;
+    for h in 1..3 {
+        for wd in 1..3 {
+            for y in 0..M {
+                for x in 0..M {
+                    assert_eq!(
+                        real_trace_times_two(&wilson_loop(&l, x, y, wd, h)),
+                        before[k],
+                        "the loop trace moved under a gauge transform at ({x},{y}) {wd}x{h}"
+                    );
+                    k += 1;
+                }
+            }
+        }
+    }
 }
