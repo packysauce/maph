@@ -215,3 +215,49 @@ fn the_colour_lattice_also_fluctuates_under_metropolis() {
     assert_eq!(a, b);
     assert_eq!(LinkLattice::len(&a), 3 * 8 * 8);
 }
+
+#[test]
+fn the_group_is_q8_extended_by_the_z3_omega_and_the_bits_are_a_bijection() {
+    // 2T = Q8 ⋊ <omega>: every unit is omega^k * q with q in Q8, k in 0..3
+    assert_eq!(mul(&OMEGA, &mul(&OMEGA, &OMEGA)), IDENTITY);
+    assert_ne!(OMEGA, IDENTITY);
+    let mut counts = [0usize; 3];
+    let mut codes = std::collections::BTreeSet::new();
+    for u in UNITS.iter() {
+        let k = coset(u) as usize;
+        let q = q8_part(u);
+        assert!(is_q8(&q), "the q8 part of {u:?} is not in Q8: {q:?}");
+        counts[k] += 1;
+        let mut lhs = IDENTITY;
+        for _ in 0..k {
+            lhs = mul(&lhs, &OMEGA);
+        }
+        assert_eq!(mul(&lhs, &q), *u, "the decomposition failed for {u:?}");
+        let bits = q8_bits(u);
+        assert!(bits.iter().all(|&b| b <= 1));
+        if k == 0 {
+            let code = bits[0] as usize | (bits[1] as usize) << 1 | (bits[2] as usize) << 2;
+            assert!(codes.insert(code), "two Q8 units share the code {code}");
+        }
+    }
+    assert_eq!(counts, [8, 8, 8], "the Q8 cosets are not 8/8/8");
+    assert_eq!(
+        codes.len(),
+        8,
+        "the three bitplanes are not a bijection on Q8"
+    );
+    // the coding: 1 = (0, 0, 0), -1 = sign, i/j/k = the axis bits
+    assert_eq!(q8_bits(&IDENTITY), [0, 0, 0]);
+    let minus_one = UNITS
+        .iter()
+        .copied()
+        .find(|h| h.v == [-2, 0, 0, 0])
+        .unwrap();
+    assert_eq!(q8_bits(&minus_one), [1, 0, 0]);
+    let iu = UNITS.iter().copied().find(|h| h.v == [0, 2, 0, 0]).unwrap();
+    assert_eq!(q8_bits(&iu), [0, 1, 0]);
+    let ju = UNITS.iter().copied().find(|h| h.v == [0, 0, 2, 0]).unwrap();
+    assert_eq!(q8_bits(&ju), [0, 0, 1]);
+    let ku = UNITS.iter().copied().find(|h| h.v == [0, 0, 0, 2]).unwrap();
+    assert_eq!(q8_bits(&ku), [0, 1, 1]);
+}

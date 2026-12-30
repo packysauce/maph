@@ -118,6 +118,74 @@ pub const fn elements() -> [Hurwitz; 24] {
 /// The 24 units, materialised once.
 pub const UNITS: [Hurwitz; 24] = elements();
 
+/// The Z/3 generator of `2T = Q8 ⋊ Z/3`: the order-3 unit
+/// `ω = (−1 + i + j + k)/2` (the quaternion analogue of `su3`'s clock).
+pub const OMEGA: Hurwitz = Hurwitz { v: [-1, 1, 1, 1] };
+
+/// `ω^{-1} = ω²`, the conjugate of `OMEGA`.
+pub const OMEGA_INV: Hurwitz = conj(&OMEGA);
+
+/// Is this unit in the quaternion group `Q8` (one of the 8 axis units)?
+pub const fn is_q8(u: &Hurwitz) -> bool {
+    let mut nonzero = 0u8;
+    if u.v[0] != 0 {
+        nonzero += 1;
+    }
+    if u.v[1] != 0 {
+        nonzero += 1;
+    }
+    if u.v[2] != 0 {
+        nonzero += 1;
+    }
+    if u.v[3] != 0 {
+        nonzero += 1;
+    }
+    nonzero == 1
+}
+
+/// The `Z/3` coset `k` in `u = ω^k · q`, `q ∈ Q8` (the three cosets of the
+/// Sylow-2 `Q8` in `2T`).
+pub const fn coset(u: &Hurwitz) -> u8 {
+    if is_q8(u) {
+        0
+    } else if is_q8(&mul(&OMEGA_INV, u)) {
+        1
+    } else {
+        2
+    }
+}
+
+/// The `Q8` part `q` of `u = ω^k · q`.
+pub const fn q8_part(u: &Hurwitz) -> Hurwitz {
+    let k = coset(u);
+    if k == 0 {
+        *u
+    } else if k == 1 {
+        mul(&OMEGA_INV, u)
+    } else {
+        let w2 = mul(&OMEGA_INV, &OMEGA_INV);
+        mul(&w2, u)
+    }
+}
+
+/// The three bitplanes of the `Q8` part — the `2³`: `[sign, axis_lo,
+/// axis_hi]`, where the axis is `0..=3` for `{1, i, j, k}` and the sign
+/// is 1 for the negated unit. Read as cyan, magenta and yellow ink.
+pub const fn q8_bits(u: &Hurwitz) -> [u8; 3] {
+    let q = q8_part(u);
+    let mut axis = 0u8;
+    let mut sign = 0u8;
+    let mut i = 0usize;
+    while i < 4 {
+        if q.v[i] != 0 {
+            axis = i as u8;
+            sign = if q.v[i] < 0 { 1 } else { 0 };
+        }
+        i += 1;
+    }
+    [sign, axis & 1, (axis >> 1) & 1]
+}
+
 fn at<const N: usize>(x: usize, y: usize) -> usize {
     (y % N) * N + (x % N)
 }
