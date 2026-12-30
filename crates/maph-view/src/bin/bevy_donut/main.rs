@@ -206,6 +206,11 @@ fn main() {
     let frame = frame_of(&host);
 
     let mut app = App::new();
+    // Simulation time is decoupled from frame time (advance runs on Time,
+    // not frame counts), so the render loop can be paced for heat without
+    // touching the step rate: reactive 1/60 s while focused (a 60 Hz cap,
+    // not ProMotion's 120), low-power 1 s while unfocused.
+    app.insert_resource(bevy::winit::WinitSettings::mobile());
     app.add_plugins((
         DefaultPlugins
             .set(WindowPlugin {

@@ -20,7 +20,7 @@ use bevy::ui_widgets::{
 };
 
 use super::gauge::GaugeState;
-use super::machine::{HostResource, Mode, RUN_EVERY};
+use super::machine::{HostResource, Mode, TICK_MS};
 
 /// A view radio's marker: which mode it stands for.
 #[derive(Component, Clone, Copy, Default)]
@@ -85,13 +85,13 @@ fn chrome() -> impl SceneList {
                    -- @FeathersRadio { @caption: bsn! { @caption("slice") } }
                       ViewRadio(Mode::Slice)
                ]
-            -- @label("tick · frames/step")
-            -- @FeathersSlider { @min: 1.0, @max: 60.0 }
-               SliderValue({ RUN_EVERY as f32 })
+            -- @label("tick · ms/step")
+            -- @FeathersSlider { @min: 16.0, @max: 1000.0 }
+               SliderValue({ TICK_MS as f32 })
                TickSlider
                on(slider_self_update)
                on(|change: On<ValueChange<f32>>, mut host: ResMut<HostResource>| {
-                   host.0.run_every = change.value.round().clamp(1.0, 60.0) as u32;
+                   host.0.tick_ms = change.value.round().clamp(16.0, 1000.0) as u32;
                })
             -- @label("descend")
             -- @FeathersToggleSwitch

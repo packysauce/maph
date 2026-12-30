@@ -41,8 +41,11 @@ use maph::pipeline::nca::{MultiField, MultiNca};
 
 use super::party::Theme;
 
-/// The dispatch cadence: one machine step every RUN_EVERY frames.
-pub const RUN_EVERY: u32 = 14;
+/// The dispatch cadence: one machine step per TICK_MS of wall-clock
+/// time. The simulation clock is TIME, not frames — decoupled, so a
+/// capped or reactive render loop, a dropped frame or a hitch never
+/// changes the step rate (a hitch replays at most four steps).
+pub const TICK_MS: u32 = 233; // ≈ 14 frames at 60 fps, the old cadence
 
 /// The WGSL step: out[i] = (xor(bit, delta), delta, class/34, moved). The
 /// XOR of two 0/1 values is |a - b| — exact in f32, no branch, no drift.
@@ -393,9 +396,11 @@ pub struct Host {
     pub class: usize,
     pub step: u64,
     pub running: bool,
-    /// The dispatch cadence register: one machine step every `run_every`
-    /// frames. The chrome's tick slider writes it; the keyboard never does.
-    pub run_every: u32,
+    /// The dispatch cadence register: one machine step per `tick_ms`
+    /// milliseconds of wall-clock time (the simulation clock; the
+    /// render loop's pace never enters). The chrome's tick slider writes
+    /// it; the keyboard never does.
+    pub tick_ms: u32,
     pub delta: Mask,
     pub expected: Mask,
     /// Monotone execution counter: bumped on every execute and reset. The
@@ -519,7 +524,7 @@ impl Host {
             class: 0,
             step: 0,
             running: true,
-            run_every: RUN_EVERY,
+            tick_ms: TICK_MS,
             delta: [0; WORDS],
             expected,
             generation: 0,
@@ -744,12 +749,21 @@ pub struct SurfaceMaterial {
     pub material: Handle<NcaSurfaceMaterial>,
 }
 
-pub fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: Local<u32>) {
+/// The simulation clock: accumulate wall-clock time and step once per
+/// `tick_ms`, independent of how many frames rendered. A hitch replays
+/// at most four steps (no spiral of death); pause resets the backlog.
+pub fn advance(
+    mut host: ResMut<HostResource>,
+    mut frame: ResMut<Frame>,
+    time: Res<Time>,
+    mut backlog: Local<f64>,
+) {
     let host = &mut host.0;
     if host.running {
-        *tick += 1;
-        if *tick >= host.run_every {
-            *tick = 0;
+        let period = host.tick_ms as f64 / 1000.0;
+        *backlog = (*backlog + time.delta_secs_f64()).min(period * 4.0);
+        while *backlog >= period {
+            *backlog -= period;
             match host.mode {
                 Mode::Lap => host.step_forward(),
                 Mode::Evolve => host.evolve_step(),
@@ -757,6 +771,8 @@ pub fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tic
                 Mode::Gauge | Mode::Slice => {}
             }
         }
+    } else {
+        *backlog = 0.0;
     }
     *frame = frame_of(host);
 }

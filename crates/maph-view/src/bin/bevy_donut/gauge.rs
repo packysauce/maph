@@ -28,7 +28,7 @@ use maph::pipeline::link::{
 };
 
 use crate::DonutName;
-use crate::machine::{HostResource, Mode, RUN_EVERY};
+use crate::machine::{HostResource, Mode};
 
 /// The wedge's opening: toroidal angles [0, CUT) hold no medium — the
 /// marcher skips them and the two cut faces sit at 0 and CUT·2π.
@@ -614,16 +614,18 @@ pub fn field_ram(links: &Links, matter: &Matter) -> Vec<f32> {
     field
 }
 
-/// One generation per RUN_EVERY frames: a relax sweep (the lattice's own
-/// gradient descent — the action is the Lyapunov function), a matter sweep
-/// beside it, the field RAM rebuilt and re-uploaded same-sized. The ledger
-/// records the action; the greedy is not a proven descent, so a rise is a
-/// measured fact the panel will show, not an error to hide.
+/// One generation per `tick_ms` of wall-clock time (the simulation
+/// clock, not frames): a relax sweep (the lattice's own gradient
+/// descent — the action is the Lyapunov function), a matter sweep
+/// beside it, the field RAM rebuilt and re-uploaded same-sized. The
+/// ledger records the action; the greedy is not a proven descent, so a
+/// rise is a measured fact the panel will show, not an error to hide.
 pub fn gauge_descend(
     host: Option<Res<HostResource>>,
     mut state: ResMut<GaugeState>,
     mut buffers: ResMut<Assets<ShaderBuffer>>,
-    mut tick: Local<u32>,
+    time: Res<Time>,
+    mut acc: Local<f64>,
 ) {
     let Some(host) = host else { return };
     if !state.descending || !host.0.running {
@@ -632,11 +634,12 @@ pub fn gauge_descend(
     if host.0.mode != Mode::Gauge && host.0.mode != Mode::Slice {
         return;
     }
-    *tick += 1;
-    if *tick < RUN_EVERY {
+    *acc += time.delta_secs_f64();
+    let period = host.0.tick_ms as f64 / 1000.0;
+    if *acc < period {
         return;
     }
-    *tick = 0;
+    *acc = 0.0;
     let GaugeState { links, matter, .. } = &mut *state;
     relax_sweep(links);
     matter_sweep(links, matter);
