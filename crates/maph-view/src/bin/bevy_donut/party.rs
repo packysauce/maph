@@ -38,12 +38,12 @@ impl Theme {
     pub fn party() -> Self {
         Theme {
             void: Color::srgb(0.020, 0.008, 0.048),
-            wire: Color::linear_rgb(1.05, 0.12, 0.95),
-            tape: Color::linear_rgb(0.12, 1.00, 1.00),
-            grid: Color::linear_rgb(1.05, 0.12, 0.95),
-            sun: Color::linear_rgb(1.00, 0.85, 0.12),
+            wire: Color::linear_rgb(0.10, 0.55, 1.60), // electric blue: the axis + scaffold
+            tape: Color::linear_rgb(1.60, 1.00, 0.12), // gold: the coil, the focal warmth
+            grid: Color::linear_rgb(1.05, 0.12, 0.95), // magenta: the floor
+            sun: Color::linear_rgb(1.00, 0.45, 0.10),  // orange sun, separate from the gold
             fog: Color::srgb(0.10, 0.045, 0.20),
-            bloom: 0.45,
+            bloom: 0.6,
             fog_density: 0.10,
         }
     }

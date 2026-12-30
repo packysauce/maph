@@ -601,6 +601,8 @@ fn orbit(
     mut cursor: MessageReader<CursorMoved>,
     mut wheel: MessageReader<MouseWheel>,
     mut last: Local<Option<Vec2>>,
+    // any UI node under the cursor (the rin, the chrome, the slider)
+    ui: Query<(), With<bevy::picking::hover::Hovered>>,
 ) {
     let Ok((mut orbit, mut transform)) = cameras.single_mut() else {
         return;
@@ -609,9 +611,16 @@ fn orbit(
     for spin in wheel.read() {
         orbit.dist = (orbit.dist * (-0.08f32 * spin.y).exp()).clamp(1.15, 12.0);
     }
-    // Drag: orbit. A fresh press re-seeds the anchor so no jump.
-    let dragging = mouse.any_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle]);
-    if mouse.any_just_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle]) {
+    // Drag: orbit. A fresh press re-seeds the anchor so no jump. When the
+    // pointer is over UI the drag belongs to the widget (the tick slider
+    // was also rotating the camera — pressing it counted as a scene drag),
+    // so the anchor resets and the camera holds still.
+    let over_ui = !ui.is_empty();
+    let dragging = mouse.any_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle])
+        && !over_ui;
+    if mouse.any_just_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle])
+        || over_ui
+    {
         *last = None;
     }
     for event in cursor.read() {
