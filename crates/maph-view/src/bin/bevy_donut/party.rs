@@ -44,7 +44,7 @@ impl Theme {
             sun: Color::linear_rgb(1.00, 0.45, 0.10),  // orange sun, separate from the gold
             fog: Color::srgb(0.10, 0.045, 0.20),
             bloom: 0.6,
-            fog_density: 0.10,
+            fog_density: 0.045,
         }
     }
 
@@ -89,12 +89,33 @@ const TERRAIN_STEP: f32 = 1.0; // line and sample spacing
 pub fn terrain_grid_mesh() -> (Vec<[f32; 3]>, Mesh) {
     let n = (2.0 * TERRAIN_HALF / TERRAIN_STEP) as usize + 1; // 91 lines
     let mut pos: Vec<[f32; 3]> = Vec::with_capacity(2 * n * n);
+    // A LineList pairs CONSECUTIVE vertices into segments, so each line
+    // must own a contiguous run of vertices with its own (j, j+1) index
+    // pairs — interleaving the two directions and indexing 0,1,2,3…
+    // connects (s,t) to (t,s): a field of diagonals across the lattice.
+    let mut idx: Vec<u32> = Vec::with_capacity(2 * n * (n - 1) * 2);
     for i in 0..n {
         let t = -TERRAIN_HALF + i as f32 * TERRAIN_STEP;
+        let base = pos.len() as u32;
         for j in 0..n {
             let s = -TERRAIN_HALF + j as f32 * TERRAIN_STEP;
             pos.push([s, TERRAIN_Y, t]); // line along x at z = t
+        }
+        for j in 0..n - 1 {
+            idx.push(base + j as u32);
+            idx.push(base + j as u32 + 1);
+        }
+    }
+    for i in 0..n {
+        let t = -TERRAIN_HALF + i as f32 * TERRAIN_STEP;
+        let base = pos.len() as u32;
+        for j in 0..n {
+            let s = -TERRAIN_HALF + j as f32 * TERRAIN_STEP;
             pos.push([t, TERRAIN_Y, s]); // line along z at x = t
+        }
+        for j in 0..n - 1 {
+            idx.push(base + j as u32);
+            idx.push(base + j as u32 + 1);
         }
     }
     // MAIN_WORLD | RENDER_WORLD: the heights are rewritten on the CPU
@@ -103,7 +124,6 @@ pub fn terrain_grid_mesh() -> (Vec<[f32; 3]>, Mesh) {
         bevy::render::mesh::PrimitiveTopology::LineList,
         bevy::asset::RenderAssetUsages::all(),
     );
-    let idx: Vec<u32> = (0..pos.len() as u32).collect(); // line list: pairs
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos.clone());
     // the height tint rides per-vertex COLOR (white = pass-through);
     // terrain_update rewrites it from the theme's grid/wire colors
@@ -172,7 +192,11 @@ pub fn flat_mask(x: f32, z: f32, cam: Vec3, fwd: Vec3) -> f32 {
     } else {
         1.0
     };
-    let swath = sstep(0.55, 0.85, dot); // the flat cone ahead
+    // The swath is the frustum itself: a narrow cone INSIDE the half-FOV
+    // (so the frame's edges show crags, not flat) that ends at a reach
+    // ahead of the eye — past it the range rises into the background.
+    let reach = 1.0 - sstep(13.0, 21.0, dist);
+    let swath = sstep(0.913, 0.964, dot) * reach; // 24° → 15.5° half-angle
     plate.max(near).max(swath)
 }
 

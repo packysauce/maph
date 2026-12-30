@@ -61,7 +61,7 @@ use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
-use bevy::input::mouse::MouseWheel;
+use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::pbr::MaterialPlugin;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
@@ -115,6 +115,16 @@ const PIXELS: u32 = SIDE as u32;
 struct Shot {
     path: String,
     frames: u32,
+}
+
+/// BRP hook: spawn an entity carrying this component through the bevy-mcp
+/// bridge (`world.spawn_entity`, value `{"path": "…png"}`) and the primary
+/// window is captured to `path` a few frames later — no exit, unlike
+/// `--screenshot`. Registered as a reflect component so BRP can see it.
+#[derive(Component, Reflect, Clone, Debug)]
+#[reflect(Component)]
+pub struct Snap {
+    pub path: String,
 }
 
 /// On the web the query string is the command line: `?mode=gauge`
@@ -259,6 +269,8 @@ fn main() {
     ))
     .register_type::<Theme>()
     .register_type::<Party>()
+    .register_type::<Snap>()
+    .register_type::<Orbit>()
     .insert_resource(UiTheme(create_dark_theme()))
     .insert_resource(ClearColor(Color::srgb(0.012, 0.004, 0.030)))
     .insert_resource(Party(true))
@@ -292,6 +304,7 @@ fn main() {
             gauge_drift,
             gauge_descend,
             nca_reconfigure,
+            take_snap,
         ),
     );
 
@@ -595,8 +608,12 @@ fn surface_visibility(
 }
 
 /// The camera rig. No auto-orbit: the camera sits where you leave it.
-/// Drag orbits, two-finger scroll (or a wheel) zooms.
-#[derive(Component)]
+/// Drag orbits, two-finger scroll (or a wheel) zooms. Reflect so the
+/// bevy-mcp bridge can read and set the pose live (`world.get_components`
+/// / `world.insert_components` on the camera entity, type
+/// `bevy_donut::Orbit`): yaw, pitch, dist belong to the orbit rail.
+#[derive(Component, Reflect)]
+#[reflect(Component)]
 struct Orbit {
     yaw: f32,
     pitch: f32,
@@ -616,15 +633,26 @@ fn orbit(
     mut cursor: MessageReader<CursorMoved>,
     mut wheel: MessageReader<MouseWheel>,
     mut last: Local<Option<Vec2>>,
-    // any UI node under the cursor (the rail, the chrome, the slider)
-    ui: Query<(), With<bevy::picking::hover::Hovered>>,
+    // widgets that track hover insert `Hovered(bool)` on themselves — the
+    // VALUE is the state (it is not a marker: the query matches false
+    // too, and once any widget exists the query is never empty)
+    ui: Query<&bevy::picking::hover::Hovered>,
 ) {
     let Ok((mut orbit, mut transform)) = cameras.single_mut() else {
         return;
     };
     // Two fingers (or a wheel): dolly the eye, clamped inside the scene.
+    // Trackpads send Pixel events at touch frequency with big deltas (a
+    // trackpad flick at the line gain flew the eye across the whole
+    // clamp), wheels send a few Line events: gain each by its unit and
+    // clamp one event's exponent so nothing jumps.
     for spin in wheel.read() {
-        orbit.dist = (orbit.dist * (-0.08f32 * spin.y).exp()).clamp(1.15, 12.0);
+        let gain = match spin.unit {
+            MouseScrollUnit::Line => 0.09,
+            MouseScrollUnit::Pixel => 0.0035,
+        };
+        let d = (spin.y * gain).clamp(-0.35, 0.35);
+        orbit.dist = (orbit.dist * (-d).exp()).clamp(1.15, 12.0);
     }
     // F: toggle flight. Entering flight seeds the eye from the orbit eye
     // and zeroes the momentum; leaving snaps back to the orbit rail.
@@ -639,10 +667,10 @@ fn orbit(
         *last = None;
     }
     // Drag: look. A fresh press re-seeds the anchor so no jump. When the
-    // pointer is over UI the drag belongs to the widget (the tick slider
-    // was also rotating the camera — pressing it counted as a scene drag),
-    // so the anchor resets and the camera holds still.
-    let over_ui = !ui.is_empty();
+    // pointer is over a widget the drag belongs to the widget (the tick
+    // slider was also rotating the camera — pressing it counted as a scene
+    // drag), so the anchor resets and the camera holds still.
+    let over_ui = ui.iter().any(|h| h.0);
     let dragging = mouse.any_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle])
         && !over_ui;
     if mouse.any_just_pressed([MouseButton::Left, MouseButton::Right, MouseButton::Middle])
@@ -1101,5 +1129,16 @@ fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
                     exit.write(AppExit::Success);
                 },
             );
+    }
+}
+
+/// Each `Snap` entity spawned over BRP fires one capture to its path and is
+/// despawned right away; the image lands a few frames later asynchronously.
+fn take_snap(requests: Query<(Entity, &Snap)>, mut commands: Commands) {
+    for (e, snap) in &requests {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(snap.path.clone()));
+        commands.entity(e).despawn();
     }
 }
