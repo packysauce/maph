@@ -73,8 +73,10 @@ const REFLECTION: &[&str] = &["registry", "foundation"];
 /// `bonnet` between the geometry claim and its picture. `link` splits between the geometry
 /// linking numbers and `pipeline`'s U(1) link layer (the field over the blanket lattice); `maph::link`
 /// is pinned to `geometry::link` in `lib.rs`, and the field module is `maph::pipeline::link`.
+/// `chart` splits between `structure::chart` (the `Chart` trait of the `N x N` torus) and
+/// `search::chart` (the p-adic chart of a permutation-group action); neither is re-exported at the root.
 /// A new collision is a naming decision, so the test fails on one rather than guessing.
-const AMBIGUOUS: &[&str] = &["bonnet", "link", "quaternion", "zeta"];
+const AMBIGUOUS: &[&str] = &["bonnet", "chart", "link", "quaternion", "zeta"];
 
 /// Every `pub mod X;` a domain declares, so `crate::gauss` is attributed to `structure` and not ignored.
 fn submodules(source: &Path) -> BTreeMap<String, Vec<&'static str>> {

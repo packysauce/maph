@@ -27,6 +27,8 @@
 //! A2, Eisenstein, 3-colouring, three-colouring, trit, colour, coil,
 //! winding, magnet coil, torus.
 
+use super::chart::Chart;
+
 /// The six neighbour offsets of the triangular lattice in axial
 /// coordinates, in 60° order: direction `d` is at 60°·d. The two
 /// lattice vectors are `a1 = (1, 0)` and `a2 = (0, 1)` at 60°; the
@@ -233,5 +235,65 @@ impl<const N: usize, const P: i32, const Q: i32> Coil<N, P, Q> {
     /// How many coil bonds make one closed circuit through the torus.
     pub const fn coil_order() -> usize {
         Triangular::<N>::coil_order(P, Q)
+    }
+}
+
+/// The axial hex chart as a [`Chart`].
+impl<const N: usize> Chart for Triangular<N> {
+    const SIDE: usize = N;
+    const DIRECTIONS: usize = 6;
+
+    fn wrap(v: i32) -> usize {
+        Triangular::<N>::wrap(v)
+    }
+
+    fn neighbour(x: usize, y: usize, dir: usize) -> (usize, usize) {
+        Triangular::<N>::neighbour(x, y, dir)
+    }
+
+    fn colour_at(x: usize, y: usize) -> u8 {
+        Triangular::<N>::colour_at(x, y)
+    }
+
+    fn colour_closes() -> bool {
+        Triangular::<N>::colour_closes()
+    }
+
+    fn twist() -> u8 {
+        Triangular::<N>::twist()
+    }
+
+    fn to_square(x: usize, y: usize) -> (usize, usize) {
+        Triangular::<N>::coil_chart(x, y)
+    }
+}
+
+/// The coil on the square chart as a [`Chart`].
+impl<const N: usize, const P: i32, const Q: i32> Chart for Coil<N, P, Q> {
+    const SIDE: usize = N;
+    const DIRECTIONS: usize = 6;
+
+    fn wrap(v: i32) -> usize {
+        Coil::<N, P, Q>::wrap(v)
+    }
+
+    fn neighbour(x: usize, y: usize, dir: usize) -> (usize, usize) {
+        Coil::<N, P, Q>::neighbour(x, y, dir)
+    }
+
+    fn colourable() -> bool {
+        Coil::<N, P, Q>::colourable()
+    }
+
+    fn colour_at(x: usize, y: usize) -> u8 {
+        Coil::<N, P, Q>::colour_at(x, y)
+    }
+
+    fn colour_closes() -> bool {
+        Coil::<N, P, Q>::colour_closes()
+    }
+
+    fn twist() -> u8 {
+        Coil::<N, P, Q>::twist()
     }
 }

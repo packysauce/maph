@@ -29,6 +29,7 @@
 //! Susskind, vortex.
 
 use super::universe::{Blanket, blanket_derived};
+use crate::structure::chart::{Chart, SQUARE_DIRECTIONS, square_colour};
 use crate::structure::lattice_loop::LoopLinks;
 
 /// The lattice side: the blanket is square.
@@ -601,5 +602,25 @@ mod tests {
             .collect();
         assert_eq!(div_before, div_after, "the matter sweep touched the links");
         println!("coupled action: {start} -> {previous} over 8 matter sweeps");
+    }
+}
+
+/// The square 2-grid chart as a [`Chart`]: four directions, the
+/// 3-colouring `(x + y) mod 3`.
+impl Chart for Links {
+    const SIDE: usize = crate::pipeline::link::SIDE;
+    const DIRECTIONS: usize = 4;
+
+    fn wrap(v: i32) -> usize {
+        v.rem_euclid(crate::pipeline::link::SIDE as i32) as usize
+    }
+
+    fn neighbour(x: usize, y: usize, dir: usize) -> (usize, usize) {
+        let (dx, dy) = SQUARE_DIRECTIONS[dir % 4];
+        (Self::wrap(x as i32 + dx), Self::wrap(y as i32 + dy))
+    }
+
+    fn colour_at(x: usize, y: usize) -> u8 {
+        square_colour(x as i32, y as i32)
     }
 }

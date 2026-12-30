@@ -35,6 +35,7 @@ use alloc::vec;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
+use super::chart::Chart;
 use super::lattice_loop::LoopLinks;
 use super::lattice_qcd::action_of;
 use super::su3::{Monomial, TheMonomialGroupCloses};
@@ -260,5 +261,33 @@ impl<const N: usize> LoopLinks for ColorLinks<N> {
 
     fn backward(acc: Monomial, link: Monomial) -> Monomial {
         acc.mul(&link.inverse())
+    }
+}
+
+/// The hex chart as a [`Chart`]: the axial directions and the proper
+/// 3-colouring of `Triangular` (the colour lattice's vertex chart is
+/// that chart).
+impl<const N: usize> Chart for ColorLinks<N> {
+    const SIDE: usize = N;
+    const DIRECTIONS: usize = 6;
+
+    fn wrap(v: i32) -> usize {
+        Triangular::<N>::wrap(v)
+    }
+
+    fn neighbour(x: usize, y: usize, dir: usize) -> (usize, usize) {
+        Triangular::<N>::neighbour(x, y, dir)
+    }
+
+    fn colour_at(x: usize, y: usize) -> u8 {
+        Triangular::<N>::colour_at(x, y)
+    }
+
+    fn colour_closes() -> bool {
+        Triangular::<N>::colour_closes()
+    }
+
+    fn twist() -> u8 {
+        Triangular::<N>::twist()
     }
 }
