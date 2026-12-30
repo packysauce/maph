@@ -33,6 +33,13 @@ pub struct Theme {
     /// HDR gain on the sun: it sits behind the range, so distance fog
     /// eats most of its light — the gain restores it through the haze.
     pub sun_gain: f32,
+    /// The HUD roles: card background, card edge (also the divider rule),
+    /// body ink, muted ink (footers), and the title ink.
+    pub ui_card: Color,
+    pub ui_edge: Color,
+    pub ui_ink: Color,
+    pub ui_muted: Color,
+    pub ui_title: Color,
 }
 
 impl Theme {
@@ -49,6 +56,11 @@ impl Theme {
             bloom: 0.25,
             fog_density: 0.045,
             sun_gain: 6.0,
+            ui_card: Color::srgba(0.050, 0.024, 0.095, 0.86),
+            ui_edge: Color::srgba(0.62, 0.22, 0.86, 0.55),
+            ui_ink: Color::srgb(0.88, 0.90, 0.98),
+            ui_muted: Color::srgb(0.55, 0.56, 0.78),
+            ui_title: Color::srgb(1.00, 0.55, 0.95),
         }
     }
 
@@ -64,6 +76,11 @@ impl Theme {
             bloom: 0.3,
             fog_density: 0.0,
             sun_gain: 1.0,
+            ui_card: Color::srgba(0.032, 0.038, 0.048, 0.88),
+            ui_edge: Color::srgba(0.36, 0.42, 0.50, 0.70),
+            ui_ink: Color::srgb(0.86, 0.89, 0.91),
+            ui_muted: Color::srgb(0.55, 0.60, 0.64),
+            ui_title: Color::srgb(0.68, 0.86, 0.95),
         }
     }
 }

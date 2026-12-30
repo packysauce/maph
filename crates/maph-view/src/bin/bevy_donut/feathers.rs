@@ -34,6 +34,12 @@ struct TickSlider;
 #[derive(Component, Clone, Copy, Default)]
 struct DescendToggle;
 
+/// The chrome card's marker: the paint system inks its background and
+/// edge from the live `Theme` (and rounds the corners), so the
+/// workstation matches the rest of the HUD in both the party and the lab.
+#[derive(Component, Clone, Copy, Default)]
+pub struct ChromeCard;
+
 pub struct FeathersChromePlugin;
 
 impl Plugin for FeathersChromePlugin {
@@ -62,6 +68,7 @@ fn chrome() -> impl SceneList {
             row_gap: px(6.0),
             padding: { UiRect::all(px(10.0)) },
         }
+        ChromeCard
         BackgroundColor(Srgba::new(0.055, 0.065, 0.10, 0.86))
         Children [
             @label("the workstation")
