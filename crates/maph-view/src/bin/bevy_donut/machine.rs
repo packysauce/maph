@@ -158,6 +158,9 @@ pub struct Host {
     pub class: usize,
     pub step: u64,
     pub running: bool,
+    /// The dispatch cadence register: one machine step every `run_every`
+    /// frames. The chrome's tick slider writes it; the keyboard never does.
+    pub run_every: u32,
     pub delta: Mask,
     pub expected: Mask,
     /// Monotone execution counter: bumped on every execute and reset. The
@@ -230,8 +233,9 @@ impl Host {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Default)]
 pub enum Mode {
+    #[default]
     Lap,
     Evolve,
     /// The Neural-Patterns dynamics: `pipeline::nca`'s MultiNCA kernel on
@@ -282,6 +286,7 @@ impl Host {
             class: 0,
             step: 0,
             running: true,
+            run_every: RUN_EVERY,
             delta: [0; WORDS],
             expected,
             generation: 0,
@@ -550,7 +555,7 @@ pub fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tic
     let host = &mut host.0;
     if host.running {
         *tick += 1;
-        if *tick >= RUN_EVERY {
+        if *tick >= host.run_every {
             *tick = 0;
             match host.mode {
                 Mode::Lap => host.step_forward(),

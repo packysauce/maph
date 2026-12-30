@@ -27,6 +27,7 @@ features = [
     "2d_bevy_render",
     "ui",
     "bevy_feathers",
+    "bevy_scene",
     "keyboard",
     "mouse",
     "bevy_winit",

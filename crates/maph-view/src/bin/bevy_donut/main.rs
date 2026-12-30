@@ -91,7 +91,9 @@ use maph::pipeline::link::{
 };
 use maph::pipeline::nca::{MultiField, MultiNca};
 
+mod feathers;
 mod gauge;
+use feathers::FeathersChromePlugin;
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
@@ -206,6 +208,7 @@ fn main() {
                 ..default()
             }),
         FeathersPlugins,
+        FeathersChromePlugin,
     ));
 
     // The surface shader registers as a proper runtime asset after the
