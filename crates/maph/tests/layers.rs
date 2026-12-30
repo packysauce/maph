@@ -68,11 +68,13 @@ const REFLECTION: &[&str] = &["registry", "foundation"];
 
 /// Submodule names two domains both export, so `crate::<name>` does not say which one is meant.
 ///
-/// The three are real: `crate::zeta` resolves through `pub use analysis::*` to the analytic module, and
+/// The four are real: `crate::zeta` resolves through `pub use analysis::*` to the analytic module, and
 /// `crate::gl::zeta` names the shader one. `quaternion` splits between the carrier and its shader body, and
-/// `bonnet` between the geometry claim and its picture. A new collision is a naming decision, so the test
-/// fails on one rather than guessing.
-const AMBIGUOUS: &[&str] = &["bonnet", "quaternion", "zeta"];
+/// `bonnet` between the geometry claim and its picture. `link` splits between the geometry
+/// linking numbers and `pipeline`'s U(1) link layer (the field over the blanket lattice); `maph::link`
+/// is pinned to `geometry::link` in `lib.rs`, and the field module is `maph::pipeline::link`.
+/// A new collision is a naming decision, so the test fails on one rather than guessing.
+const AMBIGUOUS: &[&str] = &["bonnet", "link", "quaternion", "zeta"];
 
 /// Every `pub mod X;` a domain declares, so `crate::gauss` is attributed to `structure` and not ignored.
 fn submodules(source: &Path) -> BTreeMap<String, Vec<&'static str>> {
