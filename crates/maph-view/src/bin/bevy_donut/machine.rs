@@ -500,6 +500,9 @@ pub enum Mode {
     /// interior, depth through the altitude ladder — the nested torii
     /// as renormalization shells behind the boundary surface.
     Slice,
+    /// The atlas: every torus of the workbench on one screen (static
+    /// overlay of exact fields, see `atlas.rs`).
+    Atlas,
 }
 
 impl Mode {
@@ -511,6 +514,7 @@ impl Mode {
             Mode::Nca => "NCA",
             Mode::Gauge => "GAUGE",
             Mode::Slice => "SLICE",
+            Mode::Atlas => "ATLAS",
         }
     }
 }
@@ -524,6 +528,7 @@ pub fn mode_accent(mode: Mode) -> Color {
         Mode::Nca => Color::srgb(0.55, 0.85, 1.00), // ice: the texture
         Mode::Gauge => Color::srgb(0.50, 0.95, 0.78), // mint: the field
         Mode::Slice => Color::srgb(0.72, 0.60, 1.00), // violet: the bulk
+        Mode::Atlas => Color::srgb(0.88, 0.95, 1.00), // white-ice: the map
     }
 }
 
@@ -652,7 +657,7 @@ impl Host {
     /// the census from class 0.
     pub fn toggle_mode(&mut self) {
         match self.mode {
-            Mode::Lap | Mode::Nca | Mode::Gauge | Mode::Slice => {
+            Mode::Lap | Mode::Nca | Mode::Gauge | Mode::Slice | Mode::Atlas => {
                 self.mode = Mode::Evolve;
                 self.seed = self.expected;
                 self.evolve_hits = 0;
@@ -744,6 +749,7 @@ pub fn frame_of(host: &Host) -> Frame {
             Mode::Nca => 2,
             Mode::Gauge => 3,
             Mode::Slice => 4,
+            Mode::Atlas => 5,
         },
         nca_epoch: host.nca_epoch,
         nca_seed: host.field.cells.clone(),
@@ -805,7 +811,7 @@ pub fn advance(
                 Mode::Lap => host.step_forward(),
                 Mode::Evolve => host.evolve_step(),
                 Mode::Nca => host.nca_step(),
-                Mode::Gauge | Mode::Slice => {}
+                Mode::Gauge | Mode::Slice | Mode::Atlas => {}
             }
         }
     } else {

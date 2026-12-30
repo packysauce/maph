@@ -91,6 +91,8 @@ fn chrome() -> impl SceneList {
                       ViewRadio(Mode::Gauge)
                    -- @FeathersRadio { @caption: bsn! { @caption("slice") } }
                       ViewRadio(Mode::Slice)
+                   -- @FeathersRadio { @caption: bsn! { @caption("atlas") } }
+                      ViewRadio(Mode::Atlas)
                ]
             -- @label("tick · ms/step")
             -- @FeathersSlider { @min: 16.0, @max: 1000.0 }
@@ -141,6 +143,10 @@ fn radio_modes(
             }
             Mode::Slice => {
                 host.0.mode = Mode::Slice;
+                host.0.generation += 1;
+            }
+            Mode::Atlas => {
+                host.0.mode = Mode::Atlas;
                 host.0.generation += 1;
             }
         }
