@@ -54,6 +54,12 @@
 //! `flux_distance`, parameterized by the group order:
 //! `S(phi) = min(phi, N - phi)`.
 
+// the no_std build has no prelude Vec/vec!; those come from alloc
+#[cfg(not(feature = "std"))]
+use alloc::vec;
+#[cfg(not(feature = "std"))]
+use alloc::vec::Vec;
+
 /// The widest polynomial the engine needs: four single-link weights
 /// multiplied, each of degree at most `N/2 <= 6` for the groups handled,
 /// so degree <= 24 plus headroom.
