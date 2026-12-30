@@ -75,6 +75,7 @@ pub struct ThemeMaterials {
     pub grid_mat: Handle<StandardMaterial>,
     pub grid_mesh: Handle<Mesh>,
     pub sun_mat: Handle<StandardMaterial>,
+    pub stripe_mat: Handle<StandardMaterial>,
 }
 
 /// The terrain grid: a line lattice over the valley — the flat stage
@@ -104,6 +105,9 @@ pub fn terrain_grid_mesh() -> (Vec<[f32; 3]>, Mesh) {
     );
     let idx: Vec<u32> = (0..pos.len() as u32).collect(); // line list: pairs
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos.clone());
+    // the height tint rides per-vertex COLOR (white = pass-through);
+    // terrain_update rewrites it from the theme's grid/wire colors
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0f32, 1.0, 1.0, 1.0]; pos.len()]);
     mesh.insert_indices(bevy::render::mesh::Indices::U32(idx));
     (pos, mesh)
 }
@@ -173,39 +177,61 @@ pub fn flat_mask(x: f32, z: f32, cam: Vec3, fwd: Vec3) -> f32 {
 }
 
 /// Rewrite the valley's heights from the camera's pose: called whenever
-/// the camera moves; a still camera costs nothing.
+/// the camera moves; a still camera costs nothing. Also bakes the height
+/// tint (grid color in the flat, wire color on the peaks) into the
+/// mesh's per-vertex colors, so a theme change recolors too.
 pub fn terrain_update(
     cams: Query<&Transform, With<Camera3d>>,
+    theme_res: Res<Theme>,
     terrain: Res<TerrainGrid>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut last: Local<Option<(Vec3, Vec3)>>,
+    mut last: Local<Option<(Vec3, Vec3, [f32; 3], [f32; 3])>>,
 ) {
     let Ok(cam) = cams.single() else {
         return;
     };
     let pos = cam.translation;
     let fwd = cam.rotation * Vec3::NEG_Z;
-    if let Some((lp, lf)) = *last {
+    let g = theme_res.grid.to_linear();
+    let w = theme_res.wire.to_linear();
+    let grid_c = [g.red, g.green, g.blue];
+    let wire_c = [w.red, w.green, w.blue];
+    if let Some((lp, lf, lc0, lc1)) = *last {
         if lp.distance_squared(pos) < 1e-4
             && lf.dot(fwd) > 0.99995
             && lf.distance_squared(fwd) < 1e-4
+            && lc0 == grid_c
+            && lc1 == wire_c
         {
             return;
         }
     }
-    *last = Some((pos, fwd));
+    *last = Some((pos, fwd, grid_c, wire_c));
     let Some(mut mesh) = meshes.get_mut(&terrain.handle) else {
         return;
     };
     let mut out = Vec::with_capacity(terrain.base.len());
+    let mut cols = Vec::with_capacity(terrain.base.len());
     for &[x, y, z] in &terrain.base {
         let flat = flat_mask(x, z, pos, fwd);
         let r = (x * x + z * z).sqrt();
         let taper = 1.0 - sstep(34.0, 44.0, r); // fade into the haze
         let h = terrain_height(x, z) * 6.0 * (1.0 - flat) * taper;
         out.push([x, y + h, z]);
+        // the tint: valley = the grid's magenta, peaks = the wire's blue,
+        // rising on an s-curve; the tips burn hotter for the bloom
+        let u = (h / 4.5).clamp(0.0, 1.0);
+        let k = u * u * (3.0 - 2.0 * u);
+        let burn = 1.0 + 1.3 * u * u;
+        cols.push([
+            (grid_c[0] + (wire_c[0] - grid_c[0]) * k) * burn,
+            (grid_c[1] + (wire_c[1] - grid_c[1]) * k) * burn,
+            (grid_c[2] + (wire_c[2] - grid_c[2]) * k) * burn,
+            1.0,
+        ]);
     }
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, out);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, cols);
 }
 
 /// The terrain's lattice: the handle plus the base positions.
@@ -237,11 +263,19 @@ pub fn apply(
     }
     let t = (*theme_res).clone();
     **clear = t.void;
+    // the terrain carries its own height tint in per-vertex colors (baked
+    // by terrain_update from grid→wire), so its material stays a white
+    // unlit carrier: the vertex color IS the pixel
+    if let Some(mut mat) = mats.get_mut(&theme.grid_mat) {
+        mat.base_color = Color::WHITE;
+        mat.emissive = LinearRgba::BLACK;
+        mat.unlit = true;
+    }
     for (m, color) in [
         (&theme.wire, t.wire),
         (&theme.tape, t.tape),
-        (&theme.grid_mat, t.grid),
         (&theme.sun_mat, t.sun),
+        (&theme.stripe_mat, t.void), // the sun's slits read as holes to the sky
     ] {
         if let Some(mut mat) = mats.get_mut(m) {
             mat.base_color = color;
@@ -286,14 +320,34 @@ pub fn spawn_grid(commands: &mut Commands, meshes: &mut Assets<Mesh>, theme: &Th
         Visibility::Inherited,
     ));
     // the sun: a glowing sphere far behind the stage, half-drowned in
-    // the indigo haze — the one piece of iconography the party owns
+    // the indigo haze — the one piece of iconography the party owns.
+    // The stripes are flat bars just in front of the face: slit the
+    // lower half like the poster sun, thinner slits toward the equator.
+    let sun_center = Vec3::new(0.0, 0.9, -15.0);
+    let r = 2.2;
     commands.spawn((
         Mesh3d(meshes.add(meshes_primitive_sun())),
         MeshMaterial3d(theme.sun_mat.clone()),
-        Transform::from_xyz(0.0, 0.9, -15.0).with_scale(Vec3::splat(2.2)),
+        Transform::from_xyz(sun_center.x, sun_center.y, sun_center.z).with_scale(Vec3::splat(r)),
         PartyOnly,
         Visibility::Inherited,
     ));
+    for i in 0..5 {
+        let dy = -0.10 - 0.40 * i as f32; // walking down the face
+        let h = 0.06 + 0.05 * i as f32; // slits thicken toward the rim
+        let reach = (r * r - (dy.abs() + h * 0.5).powi(2)).max(0.0).sqrt();
+        if reach < 0.2 {
+            continue;
+        }
+        let width = 2.0 * reach + 0.16;
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(width, h, 0.06))),
+            MeshMaterial3d(theme.stripe_mat.clone()),
+            Transform::from_xyz(sun_center.x, sun_center.y + dy, sun_center.z + r + 0.30),
+            PartyOnly,
+            Visibility::Inherited,
+        ));
+    }
 }
 
 fn meshes_primitive_sun() -> Mesh {
@@ -305,9 +359,11 @@ pub fn make_theme(
     wire: Handle<StandardMaterial>,
     tape: Handle<StandardMaterial>,
 ) -> (ThemeMaterials, TerrainGrid) {
+    // the terrain's material: a white unlit carrier — terrain_update bakes
+    // the height tint into the mesh's vertex colors
     let grid_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.10, 0.01, 0.09),
-        emissive: LinearRgba::rgb(1.4, 0.18, 1.1),
+        base_color: Color::WHITE,
+        emissive: LinearRgba::BLACK,
         unlit: true,
         ..default()
     });
@@ -316,6 +372,12 @@ pub fn make_theme(
     let sun_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.9, 0.75, 0.10),
         emissive: LinearRgba::rgb(1.0, 0.85, 0.12),
+        unlit: true,
+        ..default()
+    });
+    // the sun's slit bars: void-colored (the sky showing through)
+    let stripe_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.02, 0.008, 0.048),
         unlit: true,
         ..default()
     });
@@ -330,6 +392,7 @@ pub fn make_theme(
             grid_mat,
             grid_mesh,
             sun_mat,
+            stripe_mat,
         },
         terrain,
     )
