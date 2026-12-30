@@ -39,6 +39,8 @@ pub mod nca;
 #[cfg(feature = "std")]
 pub mod nodegraph;
 pub mod preview;
+#[cfg(feature = "std")]
+pub mod renorm;
 pub mod stability;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod step;
