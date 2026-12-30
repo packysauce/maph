@@ -14,6 +14,27 @@
 //! - the force is linear in the flux, so a localized flux bump radiates
 //!   two wave packets moving out at the lattice's causal speed.
 //!
+//! The tick's stability bound, and the kinetic matrix that meets it: with
+//! the unit kinetic term the linearised dispersion is `ω²(k) = 4 − 2(cos
+//! kx + cos ky) ∈ [0, 8]` (`ω = 2√2 ≈ 2.83` at the corner), and the
+//! one-tick leapfrog is stable only for `ω² ≤ 4`: the corner grows
+//! `3 + 2√2 ≈ 5.83` per tick. No rescaling of the phase or momentum
+//! rings buys a fractional tick (`drift · kick = h² ∈ Z`, so `h = 1` is
+//! the finest), so the fix is a term in `H`. `Kinetic` is one:
+//! `H ⊃ ½ Σ (a E_r² + 2b E_r E_u + e E_u²)`, an integer symmetric 2×2 on
+//! the two link families. Among the integer matrices with entries in
+//! `[-2, 2]` only the rank-one `DIAGONAL` `½ Σ (E_r + E_u)²` stays inside
+//! the band: `ω²(k) = 2 − 2 cos(kx − ky) ≤ 4`, a photon propagating on
+//! the `(1, 1)` diagonal. Its edge `kx − ky = π` sits on the momentum
+//! grid iff `SIDE` is even (256: marginal, the flux frozen and the
+//! kernel momentum `E_r − E_u` growing four per tick); an odd torus is
+//! strictly stable.
+//!
+//! A mixed term (phase × momentum, the rotor–translate cross term)
+//! cannot help: the only local gauge-invariant integer one,
+//! `c Σ f_p(θ) f_p(E)`, gives `ω² = λ(1 − c²λ)`, which is a tachyon at
+//! the corner for every integer `c ≠ 0`.
+//!
 //! `Rotor` adds the charged matter in the Hamiltonian form: a compact
 //! phase σ per site with an integer angular momentum π, coupled through
 //! `κ D²` where `D` is the signed covariant difference (gauge-invariant).
@@ -131,18 +152,97 @@ pub fn kick(links: &Links, e: &mut Electric) {
     }
 }
 
-/// The exact leapfrog's drift: `θ += E` in `Z/65536`.
-pub fn drift(links: &mut Links, e: &Electric) {
+/// The kinetic matrix of a site's two link families: the mixed electric
+/// term `½ Σ (rr·E_r² + 2·ru·E_r·E_u + uu·E_u²)`. An integer symmetric
+/// 2×2, so the drift `θ += K E` stays exact.
+///
+/// `UNIT` is the standard kinetic term `½ Σ E²`. `DIAGONAL` is the
+/// rank-one `½ Σ (E_r + E_u)²` — one momentum per site shared by both
+/// families. It is the one non-unit integer matrix whose linearised
+/// dispersion is stable at the one-tick leapfrog:
+/// `ω²(k) = 2 − 2 cos(kx − ky) ≤ 4`, a photon propagating only along
+/// the `(1, 1)` diagonal. The extremum `ω² = 4` sits at `kx − ky = π`,
+/// which is on the momentum grid only when `SIDE` is even (it is: 256).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kinetic {
+    pub rr: i32,
+    pub ru: i32,
+    pub uu: i32,
+}
+
+/// `½ Σ (E_r² + E_u²)`, the standard kinetic term.
+pub const UNIT: Kinetic = Kinetic {
+    rr: 1,
+    ru: 0,
+    uu: 1,
+};
+
+/// `½ Σ (E_r + E_u)²`, the rank-one diagonal kinetic term.
+pub const DIAGONAL: Kinetic = Kinetic {
+    rr: 1,
+    ru: 1,
+    uu: 1,
+};
+
+/// Twice the electric energy with a kinetic matrix: `Σ Eᵀ K E`.
+pub fn electric_energy_kinetic(e: &Electric, k: Kinetic) -> i64 {
+    let (rr, ru, uu) = (k.rr as i64, k.ru as i64, k.uu as i64);
+    (0..SIDE * SIDE)
+        .map(|i| {
+            let (er, eu) = (e.right[i] as i64, e.up[i] as i64);
+            rr * er * er + 2 * ru * er * eu + uu * eu * eu
+        })
+        .sum()
+}
+
+/// Twice the Hamiltonian with a kinetic matrix: `Σ Eᵀ K E + Σ f²`.
+pub fn chamber_energy_kinetic(links: &Links, e: &Electric, k: Kinetic) -> i64 {
+    electric_energy_kinetic(e, k) + flux_energy(links)
+}
+
+/// The exact leapfrog's drift with a kinetic matrix: `θ += K E` in
+/// `Z/65536`, i.e. `θ_r += rr·E_r + ru·E_u`, `θ_u += ru·E_r + uu·E_u`.
+pub fn drift_kinetic(links: &mut Links, e: &Electric, k: Kinetic) {
     for i in 0..SIDE * SIDE {
-        links.right[i] = (links.right[i] as i64 + e.right[i] as i64).rem_euclid(65536) as u16;
-        links.up[i] = (links.up[i] as i64 + e.up[i] as i64).rem_euclid(65536) as u16;
+        let (er, eu) = (e.right[i] as i64, e.up[i] as i64);
+        links.right[i] =
+            (links.right[i] as i64 + k.rr as i64 * er + k.ru as i64 * eu).rem_euclid(65536) as u16;
+        links.up[i] =
+            (links.up[i] as i64 + k.ru as i64 * er + k.uu as i64 * eu).rem_euclid(65536) as u16;
     }
+}
+
+/// The exact leapfrog's drift: `θ += E` in `Z/65536` (`UNIT` kinetic).
+pub fn drift(links: &mut Links, e: &Electric) {
+    drift_kinetic(links, e, UNIT);
+}
+
+/// One symplectic-Euler step of the pure gauge field with a kinetic
+/// matrix: kick, then drift.
+pub fn step_kinetic(links: &mut Links, e: &mut Electric, k: Kinetic) {
+    kick(links, e);
+    drift_kinetic(links, e, k);
 }
 
 /// One symplectic-Euler step of the pure gauge field: kick, then drift.
 pub fn step(links: &mut Links, e: &mut Electric) {
-    kick(links, e);
-    drift(links, e);
+    step_kinetic(links, e, UNIT);
+}
+
+/// The squared frequency of the linearised chamber at momentum
+/// `(kx, ky)`, in radians per lattice spacing: `ω²(k) = v† K v` with
+/// `v = (1 − e^{−i ky}, e^{−i kx} − 1)` the flux symbol and `K` the
+/// kinetic matrix:
+///
+/// `ω² = rr·(2 − 2 cos ky) + uu·(2 − 2 cos kx) + 2·ru·(cos kx + cos ky − 1 − cos(kx − ky))`.
+///
+/// The one-tick leapfrog is stable at a momentum when `0 ≤ ω² ≤ 4`
+/// (the map's trace is `2 − ω²`); `ω² > 4` grows exponentially, and
+/// `ω² = 4` is the marginal double root −1.
+pub fn dispersion(k: Kinetic, kx: f64, ky: f64) -> f64 {
+    let (cx, cy) = (kx.cos(), ky.cos());
+    let (rr, ru, uu) = (k.rr as f64, k.ru as f64, k.uu as f64);
+    rr * (2.0 - 2.0 * cy) + uu * (2.0 - 2.0 * cx) + 2.0 * ru * (cx + cy - 1.0 - (kx - ky).cos())
 }
 
 /// The charge sheet from localized point charges `(x, y, q)`: entries
