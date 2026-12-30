@@ -372,3 +372,37 @@ impl<const N: usize> LinkLattice for Su2Links<N> {
         adjoint_sum(self, a, b)
     }
 }
+
+/// The Wilson loop of the `w` by `h` rectangle whose lower-left corner is
+/// `(x0, y0)`: `w` steps along `+x`, `h` along `+y`, `w` back along `-x`,
+/// `h` back along `-y`, as one group element. Its trace `trace` is the
+/// gauge-invariant observable; `h = 0` is a spatial line, `w, h` both
+/// nonzero a loop.
+pub fn wilson_loop<const N: usize>(
+    l: &Su2Links<N>,
+    x0: usize,
+    y0: usize,
+    w: usize,
+    h: usize,
+) -> Hurwitz {
+    let mut u = IDENTITY;
+    let mut x = x0 % N;
+    let mut y = y0 % N;
+    for _ in 0..w {
+        u = mul(&u, &l.link(0, x, y));
+        x = (x + 1) % N;
+    }
+    for _ in 0..h {
+        u = mul(&u, &l.link(1, x, y));
+        y = (y + 1) % N;
+    }
+    for _ in 0..w {
+        x = (x + N - 1) % N;
+        u = mul(&u, &conj(&l.link(0, x, y)));
+    }
+    for _ in 0..h {
+        y = (y + N - 1) % N;
+        u = mul(&u, &conj(&l.link(1, x, y)));
+    }
+    u
+}
