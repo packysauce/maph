@@ -346,8 +346,6 @@ fn step_e(@builtin(global_invocation_id) id: vec3<u32>) {
 
 #[cfg(test)]
 mod tests {
-    use crate::nodegraph::points_backwards;
-
     use super::*;
 
     /// The kernel is the step plus the schedule: naga parses it and validates its bindings.

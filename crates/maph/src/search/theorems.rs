@@ -309,7 +309,6 @@ use crate::number::Frac;
 use crate::search::cyclo::{Cyclo, exact_energy, transform4d};
 use crate::search::facets::{affine_coordinates, behaviours, vertex_generators};
 use crate::search::gale_dd::{HoloPolicy, ray_from_tight_mask, walk_classes};
-use crate::search::integer_rows::dot_int;
 
 /// The shared q = 3 setup: the walk, the homogenized rows, the class count.
 fn q3_setup() -> (crate::search::gale_dd::WalkReport, Vec<Vec<Frac>>, usize) {

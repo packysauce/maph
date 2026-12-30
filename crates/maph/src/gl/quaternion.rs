@@ -262,7 +262,7 @@ mod tests {
     }
     #[test]
     fn quaternion_operations_carry_their_target_rows() {
-        use crate::ir::{ToBlenderNode, ToShaderNode, ToWgslNode};
+        use crate::ir::{ToBlenderNode, ToShaderNode};
         assert_eq!(
             (QuaternionMul::ALGEBRA, QuaternionMul::NAME),
             ("Quaternion", "compose")

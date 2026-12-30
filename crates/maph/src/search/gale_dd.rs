@@ -2586,7 +2586,7 @@ pub fn walk_classes_with_mode(
     let mut transposed: Vec<Vec<Frac>> = Vec::with_capacity(dim1);
     for d in 0..dim1 {
         let mut row: Vec<Frac> = Vec::with_capacity(n);
-        for (i, coord) in coordinates.iter().enumerate() {
+        for (_i, coord) in coordinates.iter().enumerate() {
             if d < affine_dim {
                 row.push(coord[d].clone());
             } else {
@@ -2786,7 +2786,7 @@ pub fn walk_probe(
     let mut transposed: Vec<Vec<Frac>> = Vec::with_capacity(dim1);
     for d in 0..dim1 {
         let mut row: Vec<Frac> = Vec::with_capacity(n);
-        for (i, coord) in coordinates.iter().enumerate() {
+        for (_i, coord) in coordinates.iter().enumerate() {
             if d < affine_dim {
                 row.push(coord[d].clone());
             } else {

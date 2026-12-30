@@ -25,8 +25,6 @@
 //! Engine: the scenario group's equivariance (mankind's: the group acts);
 //! ours: the orbit-wise DD design and its collapse-curve instrument.
 
-use crate::search::facets::vertex_generators;
-
 /// The canonical orbit count of a mask set: how many distinct canonical
 /// forms the group's action folds the set to. This is rays -> orbits, the
 /// DD's memory wall measured in the currency the orbit-wise DD spends.
@@ -44,7 +42,7 @@ where
     // the asymmetric tower's index space (an entry 64 in a 36-wide space
     // panicked the first draft) — the DD's own q8 classification used the
     // generator closure alone, and so does the instrument
-    let mut seen: std::collections::HashSet<Vec<u64>> = std::collections::HashSet::new();
+    let _seen: std::collections::HashSet<Vec<u64>> = std::collections::HashSet::new();
     // the DD's masks are over W*64 bits with the hologram riding the top
     // word; the strategy space is 4*oa*ob. The canonicalizer walks
     // STRATEGY indices, so the instrument strips the hologram region
@@ -90,7 +88,7 @@ pub fn collapse_curve(
         .collect();
     let eqs = crate::search::gale_dd::gale_constraints(&hom_rows);
     let m = hom_rows.len();
-    use crate::structure::pow2_mask::{Pow2, Words, words_for_bits};
+    use crate::structure::pow2_mask::words_for_bits;
     let w = words_for_bits(m);
     macro_rules! run_traced {
         ($ww:literal) => {{

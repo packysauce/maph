@@ -18,7 +18,7 @@
 //! counts the distinct windows of any block, so the generator's job —
 //! once it exists — is to drive the census from repeats to 65,536.
 
-use super::donut::{CELLS, Mask, WORDS, bit, ring_step, set_bit};
+use super::donut::{CELLS, Mask, bit, ring_step};
 
 /// The space-time block: `rows[g]` is generation `g` of the ring, the
 /// seed included, so the block is one row per step taken.
@@ -454,6 +454,7 @@ pub fn weave_blanket_with(colours: impl Fn(usize, usize) -> bool) -> Blanket {
 
 #[cfg(test)]
 mod tests {
+    use super::super::donut::{WORDS, set_bit};
     use super::*;
 
     #[test]

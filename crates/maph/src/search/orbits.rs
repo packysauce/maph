@@ -488,10 +488,9 @@ pub fn canonical_orbit_wide<
     matrices: &[[[Wide<W>; DIM]; DIM]; GENS],
     workspace: &mut [[Wide<W>; DIM]; OC],
 ) -> ([Wide<W>; DIM], usize, bool) {
-    let mut count = 0usize;
+    let mut count = 1usize;
     let mut complete = true;
     workspace[0] = *ray;
-    count = 1;
     let mut best = *ray;
     let mut head = 0usize;
     while head < count {

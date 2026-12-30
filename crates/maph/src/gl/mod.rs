@@ -738,7 +738,7 @@ mod shader_tests {
             "newton_flow",
             "energy_density",
         ] {
-            let function = crate::registry::functions()
+            let _function = crate::registry::functions()
                 .find(|function| function.name == name)
                 .unwrap_or_else(|| panic!("function `{name}` is not registered"));
             let shader = crate::ir::shader_nodes()

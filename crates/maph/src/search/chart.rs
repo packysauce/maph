@@ -271,7 +271,7 @@ pub fn stratum_polynomial(layer: &Layer) -> String {
 }
 
 /// Evaluate a layer's stratum polynomial at its own prime — should recover the number of rows.
-pub fn stratum_total(chart: &Chart, layer: &Layer) -> usize {
+pub fn stratum_total(_chart: &Chart, layer: &Layer) -> usize {
     layer
         .orbit_rank
         .iter()

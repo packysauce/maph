@@ -537,7 +537,7 @@ impl AnUnlinkedPairCountsNothing {
             );
             match crossings.linking_number() {
                 Some(0) => {}
-                Some(other) => panic!("the unlinked pair was counted as linked"),
+                Some(_other) => panic!("the unlinked pair was counted as linked"),
                 None => panic!("the control's count is not a linking number"),
             }
             at += 1;
