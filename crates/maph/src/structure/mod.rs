@@ -47,6 +47,7 @@ pub mod rotor;
 pub mod standard_model;
 pub mod strobe;
 pub mod su3;
+pub mod triangular;
 pub mod unitary;
 pub mod units;
 pub mod vanishing;
