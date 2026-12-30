@@ -1225,6 +1225,7 @@ pub fn readback(
     live_b: Res<LiveB>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
+    mut seen: Local<Option<u64>>,
 ) {
     let (Some(frame), Some(pipeline)) = (frame, pipeline) else {
         return;
@@ -1234,6 +1235,14 @@ pub fn readback(
         // the NCA lane has its own readback. The gauge mode rests.
         return;
     }
+    // The state only changes once per generation (dispatch already gates
+    // on it). Reading back — a blocking device.poll(wait) — EVERY frame
+    // stalled the render thread against the GPU at display refresh rate;
+    // verify once per generation instead.
+    if *seen == Some(frame.generation) {
+        return;
+    }
+    *seen = Some(frame.generation);
     let live = if live_b.0 {
         &pipeline.state_b
     } else {

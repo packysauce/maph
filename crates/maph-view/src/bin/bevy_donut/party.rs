@@ -244,11 +244,12 @@ pub fn terrain_update(
     };
     let mut out = Vec::with_capacity(terrain.base.len());
     let mut cols = Vec::with_capacity(terrain.base.len());
-    for &[x, y, z] in &terrain.base {
+    for (k, &[x, y, z]) in terrain.base.iter().enumerate() {
         let flat = flat_mask(x, z, pos, fwd);
         // no taper: the range stays tall to the rim, where the lattice
-        // is CUT — nothing of the grid is drawn past the mountains
-        let h = terrain_height(x, z) * 6.0 * (1.0 - flat);
+        // is CUT — nothing of the grid is drawn past the mountains.
+        // base_h is the fbm computed once at setup (x*6): it never moves.
+        let h = terrain.base_h[k] * (1.0 - flat);
         out.push([x, y + h, z]);
         // the tint: valley = the grid's magenta, peaks = the wire's blue,
         // rising on an s-curve; the tips burn hotter for the bloom
@@ -298,11 +299,14 @@ pub fn terrain_update(
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, cols);
 }
 
-/// The terrain's lattice: the handle plus the base positions.
+/// The terrain's lattice: the handle, the base positions, and the fbm
+/// heights (x6.0) computed once — the camera move only re-applies the
+/// flatten mask and the rim cut, never the noise.
 #[derive(Resource)]
 pub struct TerrainGrid {
     pub handle: Handle<Mesh>,
     pub base: Vec<[f32; 3]>,
+    pub base_h: Vec<f32>,
 }
 
 /// Applies the live theme whenever the party switch OR the theme
@@ -458,6 +462,10 @@ pub fn make_theme(
     });
     let terrain = TerrainGrid {
         handle: grid_mesh.clone(),
+        base_h: base
+            .iter()
+            .map(|p| terrain_height(p[0], p[2]) * 6.0)
+            .collect(),
         base,
     };
     (

@@ -1005,7 +1005,7 @@ fn write_resting_panel(
         let _ = writeln!(out, "{line}");
     }
     for (idx, mut t) in texts.iter_mut().enumerate() {
-        if idx == 0 {
+        if idx == 0 && **t != out {
             **t = out.clone();
         }
     }
@@ -1165,8 +1165,12 @@ fn panel(
     }
     let _ = writeln!(out, "m = {} bits lit", popcount(&host.0.expected));
     let _ = writeln!(out, "gold = lit vertex · cyan = moved this step");
+    // only write when the text actually changes — assigning Text every
+    // frame re-runs text layout every frame
     if let Ok(mut text) = texts.single_mut() {
-        text.0 = out;
+        if text.0 != out {
+            text.0 = out;
+        }
     }
 }
 

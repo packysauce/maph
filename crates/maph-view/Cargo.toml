@@ -70,6 +70,10 @@ default = ["registry"]
 bevy = ["dep:bevy"]
 bevy3d = ["bevy", "bevy/3d_bevy_render"]
 glyphs = ["bevy", "bevy/3d_bevy_render"]
+# The fast dev loop (Bevy's setup page): bevy as a dynamic library so each
+# rebuild relinks against libbevy_dylib instead of re-linking the engine.
+# Native-only and dev-only — never for wasm/shipping builds or trunk.
+fast = ["bevy", "bevy/dynamic_linking"]
 registry = []
 
 [[bin]]
