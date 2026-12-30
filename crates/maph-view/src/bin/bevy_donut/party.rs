@@ -77,29 +77,142 @@ pub struct ThemeMaterials {
     pub sun_mat: Handle<StandardMaterial>,
 }
 
-/// The horizon grid: a flat line lattice far below the stage, the one
-/// purely decorative object in the scene. Lab mode hides it.
-pub fn grid_mesh() -> Mesh {
-    const N: usize = 24; // divisions per side
-    const HALF: f32 = 12.0; // half-extent
-    const Y: f32 = -1.6; // the floor's height
-    let mut pos: Vec<[f32; 3]> = Vec::new();
-    for i in 0..=N {
-        let t = -HALF + (2.0 * HALF) * i as f32 / N as f32;
-        pos.push([-HALF, Y, t]);
-        pos.push([HALF, Y, t]);
-        pos.push([t, Y, -HALF]);
-        pos.push([t, Y, HALF]);
+/// The terrain grid: a line lattice over the valley — the flat stage
+/// plate at the origin, then craggy mountains, with a flat swath carved
+/// by the camera's frustum. The mesh carries the full lattice topology;
+/// `terrain_update` rewrites the heights each time the camera moves.
+pub const TERRAIN_HALF: f32 = 45.0; // half-extent of the lattice
+pub const TERRAIN_Y: f32 = -1.6; // the flat plate's height
+const TERRAIN_STEP: f32 = 1.0; // line and sample spacing
+
+pub fn terrain_grid_mesh() -> (Vec<[f32; 3]>, Mesh) {
+    let n = (2.0 * TERRAIN_HALF / TERRAIN_STEP) as usize + 1; // 91 lines
+    let mut pos: Vec<[f32; 3]> = Vec::with_capacity(2 * n * n);
+    for i in 0..n {
+        let t = -TERRAIN_HALF + i as f32 * TERRAIN_STEP;
+        for j in 0..n {
+            let s = -TERRAIN_HALF + j as f32 * TERRAIN_STEP;
+            pos.push([s, TERRAIN_Y, t]); // line along x at z = t
+            pos.push([t, TERRAIN_Y, s]); // line along z at x = t
+        }
     }
+    // MAIN_WORLD | RENDER_WORLD: the heights are rewritten on the CPU
+    // whenever the camera moves (RENDER_WORLD alone forbids that).
     let mut mesh = Mesh::new(
         bevy::render::mesh::PrimitiveTopology::LineList,
-        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+        bevy::asset::RenderAssetUsages::all(),
     );
-    let count = pos.len() as u32;
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
-    let idx: Vec<u32> = (0..count / 2).flat_map(|l| [2 * l, 2 * l + 1]).collect();
+    let idx: Vec<u32> = (0..pos.len() as u32).collect(); // line list: pairs
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos.clone());
     mesh.insert_indices(bevy::render::mesh::Indices::U32(idx));
-    mesh
+    (pos, mesh)
+}
+
+fn hash2(xi: i32, zi: i32) -> f32 {
+    let mut h = (xi as u32)
+        .wrapping_mul(0x8da6b343)
+        .wrapping_add((zi as u32).wrapping_mul(0xd8163841));
+    h ^= h >> 13;
+    h = h.wrapping_mul(0x5bd1e995);
+    h ^= h >> 15;
+    (h & 0x00ff_ffff) as f32 / 0x00ff_ffff as f32
+}
+
+fn vnoise(x: f32, z: f32) -> f32 {
+    let (x0, z0) = (x.floor(), z.floor());
+    let (fx, fz) = (x - x0, z - z0);
+    let (sx, sz) = (fx * fx * (3.0 - 2.0 * fx), fz * fz * (3.0 - 2.0 * fz));
+    let (xi, zi) = (x0 as i32, z0 as i32);
+    let a = hash2(xi, zi);
+    let b = hash2(xi + 1, zi);
+    let c = hash2(xi, zi + 1);
+    let d = hash2(xi + 1, zi + 1);
+    let top = a + (b - a) * sx;
+    let bot = c + (d - c) * sx;
+    top + (bot - top) * sz
+}
+
+/// Ridged fbm: spiky crags rather than rolling hills.
+pub fn terrain_height(x: f32, z: f32) -> f32 {
+    let mut sum = 0.0f32;
+    let mut amp = 1.0f32;
+    let mut freq = 0.11f32;
+    let mut norm = 0.0f32;
+    for oct in 0..4 {
+        let n = vnoise(x * freq + 17.3 * oct as f32, z * freq - 9.1 * oct as f32);
+        let ridge = 1.0 - (2.0 * n - 1.0).abs();
+        sum += ridge * amp;
+        norm += amp;
+        amp *= 0.5;
+        freq *= 2.07;
+    }
+    sum / norm
+}
+
+fn sstep(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How much to flatten a point: 1 = flat (the stage plate, the near
+/// radius, the camera's forward swath), 0 = full crags.
+pub fn flat_mask(x: f32, z: f32, cam: Vec3, fwd: Vec3) -> f32 {
+    let r_stage = (x * x + z * z).sqrt();
+    let plate = 1.0 - sstep(10.0, 16.0, r_stage); // the stage arena stays flat
+    let dx = x - cam.x;
+    let dz = z - cam.z;
+    let dist = (dx * dx + dz * dz).sqrt();
+    let near = 1.0 - sstep(4.0, 10.0, dist); // flat around the eye
+    let dot = if dist > 1e-3 {
+        (dx * fwd.x + dz * fwd.z) / (dist * (fwd.x * fwd.x + fwd.z * fwd.z).sqrt().max(1e-3))
+    } else {
+        1.0
+    };
+    let swath = sstep(0.55, 0.85, dot); // the flat cone ahead
+    plate.max(near).max(swath)
+}
+
+/// Rewrite the valley's heights from the camera's pose: called whenever
+/// the camera moves; a still camera costs nothing.
+pub fn terrain_update(
+    cams: Query<&Transform, With<Camera3d>>,
+    terrain: Res<TerrainGrid>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut last: Local<Option<(Vec3, Vec3)>>,
+) {
+    let Ok(cam) = cams.single() else {
+        return;
+    };
+    let pos = cam.translation;
+    let fwd = cam.rotation * Vec3::NEG_Z;
+    if let Some((lp, lf)) = *last {
+        if lp.distance_squared(pos) < 1e-4
+            && lf.dot(fwd) > 0.99995
+            && lf.distance_squared(fwd) < 1e-4
+        {
+            return;
+        }
+    }
+    *last = Some((pos, fwd));
+    let Some(mut mesh) = meshes.get_mut(&terrain.handle) else {
+        return;
+    };
+    let mut out = Vec::with_capacity(terrain.base.len());
+    for &[x, y, z] in &terrain.base {
+        let flat = flat_mask(x, z, pos, fwd);
+        let r = (x * x + z * z).sqrt();
+        let taper = 1.0 - sstep(34.0, 44.0, r); // fade into the haze
+        let h = terrain_height(x, z) * 6.0 * (1.0 - flat) * taper;
+        out.push([x, y + h, z]);
+    }
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, out);
+}
+
+/// The terrain's lattice: the handle plus the base positions.
+#[derive(Resource)]
+pub struct TerrainGrid {
+    pub handle: Handle<Mesh>,
+    pub base: Vec<[f32; 3]>,
 }
 
 /// Applies the live theme whenever the party switch OR the theme
@@ -191,25 +304,33 @@ pub fn make_theme(
     materials: &mut Assets<StandardMaterial>,
     wire: Handle<StandardMaterial>,
     tape: Handle<StandardMaterial>,
-) -> ThemeMaterials {
+) -> (ThemeMaterials, TerrainGrid) {
     let grid_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.10, 0.01, 0.09),
         emissive: LinearRgba::rgb(1.4, 0.18, 1.1),
         unlit: true,
         ..default()
     });
-    let grid_mesh = meshes.add(grid_mesh());
+    let (base, lattice) = terrain_grid_mesh();
+    let grid_mesh = meshes.add(lattice);
     let sun_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.9, 0.75, 0.10),
         emissive: LinearRgba::rgb(1.0, 0.85, 0.12),
         unlit: true,
         ..default()
     });
-    ThemeMaterials {
-        wire,
-        tape,
-        grid_mat,
-        grid_mesh,
-        sun_mat,
-    }
+    let terrain = TerrainGrid {
+        handle: grid_mesh.clone(),
+        base,
+    };
+    (
+        ThemeMaterials {
+            wire,
+            tape,
+            grid_mat,
+            grid_mesh,
+            sun_mat,
+        },
+        terrain,
+    )
 }

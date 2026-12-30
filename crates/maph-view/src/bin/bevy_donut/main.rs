@@ -95,7 +95,10 @@ mod feathers;
 mod party;
 mod gauge;
 use feathers::FeathersChromePlugin;
-use party::{apply as apply_party, make_theme, spawn_grid, Party, PartyOnly, Theme, ThemeMaterials};
+use party::{
+    apply as apply_party, make_theme, spawn_grid, terrain_update, Party, PartyOnly, Theme,
+    ThemeMaterials,
+};
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
@@ -282,6 +285,7 @@ fn main() {
             advance,
             keys,
             apply_party,
+            terrain_update,
             orbit,
             panel,
             surface_visibility,
@@ -395,6 +399,9 @@ fn setup(
             yaw: 0.85,
             pitch: 0.50,
             dist: 3.35,
+            fly: false,
+            pos: Vec3::ZERO,
+            vel: Vec3::ZERO,
         },
     ));
 
@@ -424,12 +431,13 @@ fn setup(
     commands.spawn((Mesh3d(tape), MeshMaterial3d(tape_material.clone())));
     // the party switch's painters: the theme owns the wire, tape and
     // horizon-grid materials; apply() recolors them on toggle
-    let theme = make_theme(
+    let (theme, terrain) = make_theme(
         meshes.as_mut(),
         materials.as_mut(),
         wire_material,
         tape_material,
     );
+    commands.insert_resource(terrain);
     spawn_grid(&mut commands, meshes.as_mut(), &theme);
 
     commands
@@ -593,15 +601,22 @@ struct Orbit {
     yaw: f32,
     pitch: f32,
     dist: f32,
+    /// F toggles flight: the camera leaves the orbit rail and flies.
+    fly: bool,
+    /// The flying eye and its momentum (exponentially damped velocity).
+    pos: Vec3,
+    vel: Vec3,
 }
 
 fn orbit(
+    time: Res<Time>,
     mut cameras: Query<(&mut Orbit, &mut Transform), With<Camera3d>>,
     mouse: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
     mut cursor: MessageReader<CursorMoved>,
     mut wheel: MessageReader<MouseWheel>,
     mut last: Local<Option<Vec2>>,
-    // any UI node under the cursor (the rin, the chrome, the slider)
+    // any UI node under the cursor (the rail, the chrome, the slider)
     ui: Query<(), With<bevy::picking::hover::Hovered>>,
 ) {
     let Ok((mut orbit, mut transform)) = cameras.single_mut() else {
@@ -611,7 +626,19 @@ fn orbit(
     for spin in wheel.read() {
         orbit.dist = (orbit.dist * (-0.08f32 * spin.y).exp()).clamp(1.15, 12.0);
     }
-    // Drag: orbit. A fresh press re-seeds the anchor so no jump. When the
+    // F: toggle flight. Entering flight seeds the eye from the orbit eye
+    // and zeroes the momentum; leaving snaps back to the orbit rail.
+    if keys.just_pressed(KeyCode::KeyF) {
+        orbit.fly = !orbit.fly;
+        if orbit.fly {
+            let (cy, sy, cp) = (orbit.yaw.cos(), orbit.yaw.sin(), orbit.pitch.cos());
+            let sp = orbit.pitch.sin();
+            orbit.pos = Vec3::new(orbit.dist * cp * sy, orbit.dist * sp, orbit.dist * cp * cy);
+            orbit.vel = Vec3::ZERO;
+        }
+        *last = None;
+    }
+    // Drag: look. A fresh press re-seeds the anchor so no jump. When the
     // pointer is over UI the drag belongs to the widget (the tick slider
     // was also rotating the camera — pressing it counted as a scene drag),
     // so the anchor resets and the camera holds still.
@@ -633,6 +660,42 @@ fn orbit(
             }
         }
         *last = Some(pos);
+    }
+    if orbit.fly {
+        // Flight: WASD thrust, Q down / E up, exponential momentum decay.
+        // The camera's forward swath carves the terrain below it.
+        let dt = time.delta_secs().min(0.1);
+        let (sy, cy) = (orbit.yaw.sin(), orbit.yaw.cos());
+        let (sp, cp) = (orbit.pitch.sin(), orbit.pitch.cos());
+        let fwd = Vec3::new(-cp * sy, -sp, -cp * cy);
+        let right = fwd.cross(Vec3::Y).normalize_or_zero();
+        let mut thrust = Vec3::ZERO;
+        if keys.pressed(KeyCode::KeyW) {
+            thrust += fwd;
+        }
+        if keys.pressed(KeyCode::KeyS) {
+            thrust -= fwd;
+        }
+        if keys.pressed(KeyCode::KeyD) {
+            thrust += right;
+        }
+        if keys.pressed(KeyCode::KeyA) {
+            thrust -= right;
+        }
+        if keys.pressed(KeyCode::KeyE) {
+            thrust += Vec3::Y;
+        }
+        if keys.pressed(KeyCode::KeyQ) {
+            thrust -= Vec3::Y;
+        }
+        let accel = 30.0;
+        orbit.vel += thrust.normalize_or_zero() * accel * dt;
+        orbit.vel *= (-2.6 * dt).exp(); // exponential momentum decay
+        let v = orbit.vel;
+        orbit.pos += v * dt;
+        let eye = orbit.pos;
+        *transform = Transform::from_translation(eye).looking_at(eye + fwd, Vec3::Y);
+        return;
     }
     let (cy, sy, cp) = (orbit.yaw.cos(), orbit.yaw.sin(), orbit.pitch.cos());
     let sp = orbit.pitch.sin();
@@ -774,18 +837,21 @@ fn keys(
     mut state: ResMut<GaugeState>,
     mut party: ResMut<Party>,
     keys: Res<ButtonInput<KeyCode>>,
+    cam: Query<&Orbit, With<Camera3d>>,
 ) {
     let host = &mut host.0;
+    // while flying, E/S/D are thrust keys, not mode switches
+    let flying = cam.single().map(|o| o.fly).unwrap_or(false);
     if keys.just_pressed(KeyCode::KeyT) {
         party.0 = !party.0;
     }
-    if keys.just_pressed(KeyCode::KeyD) {
+    if keys.just_pressed(KeyCode::KeyD) && !flying {
         state.descending = !state.descending;
     }
     if keys.just_pressed(KeyCode::Space) {
         host.running = !host.running;
     }
-    if keys.just_pressed(KeyCode::KeyE) {
+    if keys.just_pressed(KeyCode::KeyE) && !flying {
         host.toggle_mode();
     }
     if keys.just_pressed(KeyCode::KeyN) {
@@ -807,7 +873,7 @@ fn keys(
             host.generation += 1;
         }
     }
-    if keys.just_pressed(KeyCode::KeyS) {
+    if keys.just_pressed(KeyCode::KeyS) && !flying {
         if host.mode == Mode::Slice {
             host.reset();
         } else {
