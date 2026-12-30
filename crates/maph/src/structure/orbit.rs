@@ -106,7 +106,7 @@ pub const fn closure<const N: usize, const M: usize, const CAP: usize>(
     generators: &[[usize; N]; M],
 ) -> ([[usize; N]; CAP], usize) {
     let mut elements = [[0usize; N]; CAP];
-    let mut count = 0usize;
+    let mut count = 1usize;
     let mut identity = [0usize; N];
     let mut i = 0usize;
     while i < N {
@@ -114,7 +114,6 @@ pub const fn closure<const N: usize, const M: usize, const CAP: usize>(
         i += 1;
     }
     elements[0] = identity;
-    count = 1;
     let mut cursor = 0usize;
     while cursor < count {
         let mut g = 0usize;

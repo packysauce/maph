@@ -81,7 +81,7 @@ pub struct CensusReport {
 /// The tight cells of one mask in the strategy grid: vertex `v` indexes the
 /// pair `(row, col)` with `row` the first party's strategy (one per
 /// deterministic behaviour) and `col` the second's.
-fn cells(words: &[u64], rows: usize, cols: usize) -> Vec<(usize, usize)> {
+fn cells(words: &[u64], _rows: usize, cols: usize) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     for (wi, &w) in words.iter().enumerate() {
         for j in 0..64 {

@@ -26,7 +26,7 @@
 
 use crate::number::frac::Frac;
 use crate::search::cyclo::{Cyclo, conj, transform4d};
-use crate::search::facets::{affine_coordinates, behaviours, behaviours_const};
+use crate::search::facets::{affine_coordinates, behaviours_const};
 
 /// A facet of the tower's local polytope: the primitive integer inequality
 /// `c · v + b >= 0` over the raw strategy vertices.
@@ -178,7 +178,7 @@ impl<const Q: usize, const W: usize> Tower<Q, W> {
 /// Pebble's swingMace, sign conventions verbatim.
 pub fn swing<const Q: usize, const W: usize>(t: &Tower<Q, W>, dir0: &[Frac]) -> Facet {
     let width = t.y[0].len();
-    let dim = t.dim;
+    let _dim = t.dim;
     let dir: Vec<Frac> = if dir0.iter().all(|x| x.is_zero()) {
         let mut d = vec![Frac::zero(); width];
         d[0] = Frac::one();

@@ -16,7 +16,6 @@
 
 use maph_macros::{cuda, metal};
 
-use crate::gl;
 use crate::number::limbs::popcount;
 
 /// The per-pair work of the screen kernel: the union mask's popcount,

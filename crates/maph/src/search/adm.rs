@@ -791,12 +791,6 @@ fn is_subset(small: &[usize], big: &[usize]) -> bool {
     small.iter().all(|s| big.contains(s))
 }
 
-/// Pebble.Adm's `facetsOfPolytopeAdm`: every facet of `conv(verts)` — `verts` a list of vertex
-/// indices of homogeneous rank `r` — as orbit representatives under `group` (generators over the
-/// `n` scenario vertices), plus the total facet count and the largest leaf `k` seen.
-///
-/// Returns `(orbit representatives, total facets, max leaf k)`. The recursion is exact and
-/// unbounded in depth: pyramid apexes are peeled first, so every step strictly decreases `k`.
 // thread-local scratch pool: each wave worker reuses one exact scratch across faces
 // instead of zeroing ~1.5MB of fractions per face.
 thread_local! {
@@ -1156,6 +1150,12 @@ pub fn pivot_face_integer(
     Some(count)
 }
 
+/// Pebble.Adm's `facetsOfPolytopeAdm`: every facet of `conv(verts)` — `verts` a list of vertex
+/// indices of homogeneous rank `r` — as orbit representatives under `group` (generators over the
+/// `n` scenario vertices), plus the total facet count and the largest leaf `k` seen.
+///
+/// Returns `(orbit representatives, total facets, max leaf k)`. The recursion is exact and
+/// unbounded in depth: pyramid apexes are peeled first, so every step strictly decreases `k`.
 fn facets_of_polytope_adm(
     leaf_max_k: usize,
     r: usize,

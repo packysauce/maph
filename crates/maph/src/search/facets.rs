@@ -1597,11 +1597,11 @@ pub(crate) fn canonical_mask_grid<const W: usize>(mask: &Mask<W>, group: &GridGr
         out
     };
     let mut best: Option<[u64; W]> = None;
-    let mut run = |rows: &[u64],
-                   row_perms: &[Vec<u16>],
-                   col_perms: &[Vec<u16>],
-                   recipes: &[(u64, u64, u64)],
-                   best: &mut Option<[u64; W]>| {
+    let run = |rows: &[u64],
+               row_perms: &[Vec<u16>],
+               col_perms: &[Vec<u16>],
+               recipes: &[(u64, u64, u64)],
+               best: &mut Option<[u64; W]>| {
         let mut permuted = [0u64; 64];
         for row_perm in row_perms {
             for (fa, &row) in rows.iter().enumerate().take(fa_n) {

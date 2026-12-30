@@ -16,7 +16,6 @@
 //!
 //! The API is generic over the scenario so the other checkpoints
 //! (the trit worlds' Eisenstein reads) land on the same functions.
-use maph::number::frac::Frac;
 
 /// The Gaussian read of a (q-1)-coefficient block row: the IPv6
 /// session's convention — (c1, c2, c3) -> (-c2, c1 - c3) for the

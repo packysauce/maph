@@ -86,7 +86,6 @@ fn lcg(state: &mut u64) -> u64 {
 
 /// Write an RGB image as an uncompressed 24-bit BMP (`rgb` is row-major, top row first).
 pub fn write_bmp(path: &str, width: usize, height: usize, rgb: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
     let row_bytes = width * 3;
     let pad = (4 - (row_bytes % 4)) % 4;
     let pad_row = row_bytes + pad;

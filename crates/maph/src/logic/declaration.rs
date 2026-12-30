@@ -13,11 +13,11 @@
 //! A definition that is intentionally unreferenced is a library entry, not an error; the caller decides whether to
 //! fail on orphans. Dangling and cycles are always findings.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use crate::depgraph::Component;
 pub use crate::depgraph::Walk;
-use crate::depgraph::{DepGraph, DepNode, Text, Visitor, Walk as _};
+use crate::depgraph::{DepGraph, DepNode, Text, Visitor};
 use crate::registry::{ClaimSpec, DeclKind, DeclSpec, SentenceSpec, inventory};
 
 /// One declaration and the declarations it needs.

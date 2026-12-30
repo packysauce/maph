@@ -447,7 +447,7 @@ pub const fn stabiliser_generators_fixed<
         table[t] = 0;
         t += 1;
     }
-    let mut slot = (mask_hash::<W>(target) as usize) & (TABLE - 1);
+    let slot = (mask_hash::<W>(target) as usize) & (TABLE - 1);
     table[slot] = 1;
 
     let mut head = 0usize;

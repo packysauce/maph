@@ -28,7 +28,7 @@
 //! Search terms: gauge, U(1), link, lattice, plaquette, Gauss,
 //! Susskind, vortex.
 
-use super::universe::{Blanket, blanket_derived};
+use super::universe::blanket_derived;
 use crate::structure::lattice_loop::LoopLinks;
 
 /// The lattice side: the blanket is square.
@@ -580,7 +580,7 @@ mod tests {
     #[test]
     fn the_coupled_system_relaxes_and_keeps_gauss() {
         let charges = blanket_charges();
-        let mut links = solve_gauss(&charges);
+        let links = solve_gauss(&charges);
         let mut matter = matter_from_blanket();
         let div_before: Vec<u16> = (0..SIDE * SIDE)
             .map(|i| divergence(&links, i % SIDE, i / SIDE))

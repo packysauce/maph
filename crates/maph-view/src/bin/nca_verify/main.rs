@@ -8,9 +8,7 @@
 
 use std::borrow::Cow;
 
-use maph::pipeline::nca::{CHANNELS, Initial, MultiField, MultiNca};
-use pollster::FutureExt;
-use wgpu::util::DeviceExt;
+use maph::pipeline::nca::{CHANNELS, Initial, MultiNca};
 
 const SIZE: usize = 64;
 const SEED: u64 = 0x5eed;

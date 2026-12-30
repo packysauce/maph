@@ -823,7 +823,7 @@ pub(crate) fn stabiliser_generators(
     let mut count = 1usize;
     const TABLE: usize = 1 << 20;
     let mut table = vec![0u32; TABLE];
-    let mut slot = (mask_hash_words(&masks[0..words]) as usize) & (TABLE - 1);
+    let slot = (mask_hash_words(&masks[0..words]) as usize) & (TABLE - 1);
     table[slot] = 1;
     let mut image = vec![0u64; words];
     let mut head = 0usize;

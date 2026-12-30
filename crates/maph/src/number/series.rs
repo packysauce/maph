@@ -19,7 +19,6 @@
 //! Refusals this module inherits: no decimal in a rule, no unbounded
 //! series, no function whose error is a shrug.
 
-use crate::number::fix::Fix;
 use crate::number::phasor::FRAC;
 
 /// The fixed-point one, in bits.
