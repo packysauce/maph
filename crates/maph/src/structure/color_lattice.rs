@@ -35,6 +35,7 @@ use alloc::vec;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
+use super::lattice_loop::LoopLinks;
 use super::lattice_qcd::action_of;
 use super::su3::{Monomial, TheMonomialGroupCloses};
 use super::thermal::LinkLattice;
@@ -155,22 +156,6 @@ pub fn gauge_transform<const N: usize>(l: &mut ColorLinks<N>, g: &[Monomial]) {
     }
 }
 
-/// The Wilson loop that winds once around the torus: `axis = 0` is the
-/// product of the `one` links along row 0 (the `a1` wrap), `axis = 1` the
-/// product of the `two` links along column 0 (the `a2` wrap).
-pub fn winding_loop<const N: usize>(l: &ColorLinks<N>, axis: usize) -> Monomial {
-    let mut product = Monomial::identity();
-    for k in 0..N {
-        let link = if axis == 0 {
-            l.link(0, k, 0)
-        } else {
-            l.link(1, 0, k)
-        };
-        product = product.mul(&link);
-    }
-    product
-}
-
 fn triangle_sum<const N: usize>(
     l: &ColorLinks<N>,
     up: (usize, usize),
@@ -257,34 +242,23 @@ impl<const N: usize> LinkLattice for ColorLinks<N> {
     }
 }
 
-/// The Wilson loop of the `w` by `h` parallelogram whose corner is
-/// `(x0, y0)`: `w` steps along `a1`, `h` along `a2`, `w` back along
-/// `-a1`, `h` back along `-a2`, as one group element. Its
-/// `lattice_qcd::real_trace_times_two` is the gauge-invariant observable.
-pub fn wilson_loop<const N: usize>(
-    l: &ColorLinks<N>,
-    x0: usize,
-    y0: usize,
-    w: usize,
-    h: usize,
-) -> Monomial {
-    let mut u = Monomial::identity();
-    let (mut x, mut y) = (x0 % N, y0 % N);
-    for _ in 0..w {
-        u = u.mul(&l.link(0, x, y));
-        x = (x + 1) % N;
+impl<const N: usize> LoopLinks for ColorLinks<N> {
+    type Link = Monomial;
+    const SIDE: usize = N;
+
+    fn link_at(&self, dir: usize, x: usize, y: usize) -> Monomial {
+        ColorLinks::<N>::link(self, dir, x, y)
     }
-    for _ in 0..h {
-        u = u.mul(&l.link(1, x, y));
-        y = (y + 1) % N;
+
+    fn identity() -> Monomial {
+        Monomial::identity()
     }
-    for _ in 0..w {
-        x = (x + N - 1) % N;
-        u = u.mul(&l.link(0, x, y).inverse());
+
+    fn forward(acc: Monomial, link: Monomial) -> Monomial {
+        acc.mul(&link)
     }
-    for _ in 0..h {
-        y = (y + N - 1) % N;
-        u = u.mul(&l.link(1, x, y).inverse());
+
+    fn backward(acc: Monomial, link: Monomial) -> Monomial {
+        acc.mul(&link.inverse())
     }
-    u
 }

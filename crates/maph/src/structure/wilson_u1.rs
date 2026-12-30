@@ -337,7 +337,7 @@ mod receipts {
 /// with `A = RT - B`. By the evenness of the shortest-arc action the
 /// numerator is real: terms pair `r` with `N - r` into `2 cos(2 pi r/N)`
 /// times an integer polynomial. This is the exact anchor the driven
-/// sampling receipt (tests/gauge_wilson.rs) was missing, and the curve it
+/// sampling receipt (tests/gauge_temperature.rs) was missing, and the curve it
 /// prints is the area-law table that measurement could not resolve.
 ///
 /// Exactness standing: the small-lattice receipts (2x2, 2x3, 2x4) are

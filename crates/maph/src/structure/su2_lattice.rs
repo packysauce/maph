@@ -36,6 +36,7 @@ use alloc::vec;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
+use super::lattice_loop::LoopLinks;
 use super::thermal::LinkLattice;
 use super::triangular::Triangular;
 
@@ -272,22 +273,6 @@ pub fn gauge_transform<const N: usize>(l: &mut Su2Links<N>, g: &[Hurwitz]) {
     }
 }
 
-/// The Wilson loop that winds once around the torus: `axis = 0` is the
-/// product of the `one` links along row 0, `axis = 1` the product of the
-/// `two` links along column 0.
-pub fn winding_loop<const N: usize>(l: &Su2Links<N>, axis: usize) -> Hurwitz {
-    let mut product = IDENTITY;
-    for k in 0..N {
-        let link = if axis == 0 {
-            l.link(0, k, 0)
-        } else {
-            l.link(1, 0, k)
-        };
-        product = mul(&product, &link);
-    }
-    product
-}
-
 fn adjoint_sum<const N: usize>(l: &Su2Links<N>, a: (usize, usize), b: (usize, usize)) -> i32 {
     action_of(&plaquette(l, a.0, a.1)) + action_of(&plaquette(l, b.0, b.1))
 }
@@ -373,36 +358,23 @@ impl<const N: usize> LinkLattice for Su2Links<N> {
     }
 }
 
-/// The Wilson loop of the `w` by `h` rectangle whose lower-left corner is
-/// `(x0, y0)`: `w` steps along `+x`, `h` along `+y`, `w` back along `-x`,
-/// `h` back along `-y`, as one group element. Its trace `trace` is the
-/// gauge-invariant observable; `h = 0` is a spatial line, `w, h` both
-/// nonzero a loop.
-pub fn wilson_loop<const N: usize>(
-    l: &Su2Links<N>,
-    x0: usize,
-    y0: usize,
-    w: usize,
-    h: usize,
-) -> Hurwitz {
-    let mut u = IDENTITY;
-    let mut x = x0 % N;
-    let mut y = y0 % N;
-    for _ in 0..w {
-        u = mul(&u, &l.link(0, x, y));
-        x = (x + 1) % N;
+impl<const N: usize> LoopLinks for Su2Links<N> {
+    type Link = Hurwitz;
+    const SIDE: usize = N;
+
+    fn link_at(&self, dir: usize, x: usize, y: usize) -> Hurwitz {
+        self.link(dir, x, y)
     }
-    for _ in 0..h {
-        u = mul(&u, &l.link(1, x, y));
-        y = (y + 1) % N;
+
+    fn identity() -> Hurwitz {
+        IDENTITY
     }
-    for _ in 0..w {
-        x = (x + N - 1) % N;
-        u = mul(&u, &conj(&l.link(0, x, y)));
+
+    fn forward(acc: Hurwitz, link: Hurwitz) -> Hurwitz {
+        mul(&acc, &link)
     }
-    for _ in 0..h {
-        y = (y + N - 1) % N;
-        u = mul(&u, &conj(&l.link(1, x, y)));
+
+    fn backward(acc: Hurwitz, link: Hurwitz) -> Hurwitz {
+        mul(&acc, &conj(&link))
     }
-    u
 }

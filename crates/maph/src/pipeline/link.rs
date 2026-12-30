@@ -29,6 +29,7 @@
 //! Susskind, vortex.
 
 use super::universe::{Blanket, blanket_derived};
+use crate::structure::lattice_loop::LoopLinks;
 
 /// The lattice side: the blanket is square.
 pub const SIDE: usize = 256;
@@ -71,6 +72,31 @@ impl Links {
     fn up_add(&mut self, x: usize, y: usize, d: u16) {
         let i = (y % SIDE) * SIDE + x % SIDE;
         self.up[i] = self.up[i].wrapping_add(d);
+    }
+}
+
+impl LoopLinks for Links {
+    type Link = u16;
+    const SIDE: usize = crate::pipeline::link::SIDE;
+
+    fn link_at(&self, dir: usize, x: usize, y: usize) -> u16 {
+        if dir % 2 == 0 {
+            self.right(x, y)
+        } else {
+            self.up(x, y)
+        }
+    }
+
+    fn identity() -> u16 {
+        0
+    }
+
+    fn forward(acc: u16, link: u16) -> u16 {
+        acc.wrapping_add(link)
+    }
+
+    fn backward(acc: u16, link: u16) -> u16 {
+        acc.wrapping_sub(link)
     }
 }
 
@@ -366,6 +392,7 @@ pub fn matter_sweep(links: &Links, matter: &mut Matter) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::structure::lattice_loop::{loop_walk, winding_walk};
 
     #[test]
     fn gauge_transforms_are_bit_exact_symmetries() {
@@ -386,33 +413,13 @@ mod tests {
         let flux_before: Vec<u16> = (0..SIDE * SIDE)
             .map(|i| plaquette(&links, i % SIDE, i / SIDE))
             .collect();
-        // a Wilson loop: a 37x11 rectangle, walked right along the
-        // bottom, up the east side, left along the top, down the west
-        let wilson = |links: &Links, x0: usize, y0: usize, w: usize, h: usize| -> u16 {
-            let mut sum = 0u16;
-            for i in 0..w {
-                sum = sum.wrapping_add(links.right[(y0 % SIDE) * SIDE + (x0 + i) % SIDE]);
-            }
-            for j in 0..h {
-                sum = sum.wrapping_add(links.up[((y0 + j) % SIDE) * SIDE + (x0 + w) % SIDE]);
-            }
-            for i in 0..w {
-                sum = sum.wrapping_sub(links.right[((y0 + h) % SIDE) * SIDE + (x0 + i) % SIDE]);
-            }
-            for j in 0..h {
-                sum = sum.wrapping_sub(links.up[((y0 + j) % SIDE) * SIDE + x0 % SIDE]);
-            }
-            sum
-        };
-        let flux_before: Vec<u16> = (0..SIDE * SIDE)
-            .map(|i| plaquette(&links, i % SIDE, i / SIDE))
-            .collect();
-        let loop_before = wilson(&links, 40, 91, 37, 11);
+        // a Wilson loop: a 37x11 rectangle, the shared walk
+        let loop_before = loop_walk(&links, 40, 91, 37, 11);
         gauge_transform(&mut links, &g);
         let flux_after: Vec<u16> = (0..SIDE * SIDE)
             .map(|i| plaquette(&links, i % SIDE, i / SIDE))
             .collect();
-        let loop_after = wilson(&links, 40, 91, 37, 11);
+        let loop_after = loop_walk(&links, 40, 91, 37, 11);
         assert_eq!(
             flux_before, flux_after,
             "flux moved under a gauge transform"
@@ -421,6 +428,53 @@ mod tests {
             loop_before, loop_after,
             "a Wilson loop moved under a gauge transform"
         );
+    }
+
+    #[test]
+    fn the_shared_loop_walk_is_the_signed_phase_sum() {
+        let mut links = Links::zero();
+        let mut state = 0xba5e_0001u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) as u16
+        };
+        for i in 0..SIDE * SIDE {
+            links.right[i] = next();
+            links.up[i] = next();
+        }
+        for &(x0, y0, w, h) in &[
+            (0usize, 0usize, 1usize, 1usize),
+            (17, 203, 37, 11),
+            (250, 250, 9, 13),
+        ] {
+            let mut s: i64 = 0;
+            for i in 0..w {
+                let x = (x0 + i) % SIDE;
+                s += links.right(x, y0) as i64;
+                s -= links.right(x, (y0 + h) % SIDE) as i64;
+            }
+            for j in 0..h {
+                let y = (y0 + j) % SIDE;
+                s += links.up((x0 + w) % SIDE, y) as i64;
+                s -= links.up(x0, y) as i64;
+            }
+            let expected = s.rem_euclid(65536) as u16;
+            assert_eq!(
+                loop_walk(&links, x0, y0, w, h),
+                expected,
+                "loop ({x0},{y0}) {w}x{h}"
+            );
+        }
+        let wx: u16 = links.right[0..SIDE]
+            .iter()
+            .fold(0u16, |a, &b| a.wrapping_add(b));
+        let wy: u16 = (0..SIDE)
+            .map(|y| links.up[y * SIDE])
+            .fold(0u16, |a, b| a.wrapping_add(b));
+        assert_eq!(winding_walk(&links, 0), wx);
+        assert_eq!(winding_walk(&links, 1), wy);
     }
 
     #[test]

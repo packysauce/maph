@@ -1,4 +1,5 @@
 use maph::structure::color_lattice::*;
+use maph::structure::lattice_loop::{loop_walk, winding_walk};
 use maph::structure::lattice_qcd::real_trace_times_two;
 use maph::structure::su3::{Monomial, TheMonomialGroupCloses};
 use maph::structure::thermal::{Boltzmann, Rng, metropolis};
@@ -35,13 +36,13 @@ fn disordered<const N: usize>(seed0: u64) -> ColorLinks<N> {
 fn the_vacuum_and_the_flat_colouring_are_zero_action() {
     let l = ColorLinks::<24>::vacuum();
     assert_eq!(action(&l), 0, "the vacuum was not zero action");
-    assert_eq!(winding_loop(&l, 0), Monomial::identity());
-    assert_eq!(winding_loop(&l, 1), Monomial::identity());
+    assert_eq!(winding_walk(&l, 0), Monomial::identity());
+    assert_eq!(winding_walk(&l, 1), Monomial::identity());
     let flat = ColorLinks::<24>::flat_colouring();
     assert_eq!(action(&flat), 0, "the flat colouring was not zero action");
     // 24 = 3*8: the colour closes, so both winding loops are identity
-    assert_eq!(winding_loop(&flat, 0), Monomial::identity());
-    assert_eq!(winding_loop(&flat, 1), Monomial::identity());
+    assert_eq!(winding_walk(&flat, 0), Monomial::identity());
+    assert_eq!(winding_walk(&flat, 1), Monomial::identity());
     // every triangle holonomy is the identity
     for y in 0..24 {
         for x in 0..24 {
@@ -52,8 +53,8 @@ fn the_vacuum_and_the_flat_colouring_are_zero_action() {
     // 256 = 3*85 + 1: the colour slip is a Z/3 centre flux
     let twist = ColorLinks::<256>::flat_colouring();
     assert_eq!(action(&twist), 0, "the twisted colouring was not flat");
-    assert_eq!(winding_loop(&twist, 0), clock_power(1), "x winding");
-    assert_eq!(winding_loop(&twist, 1), clock_power(2), "y winding");
+    assert_eq!(winding_walk(&twist, 0), clock_power(1), "x winding");
+    assert_eq!(winding_walk(&twist, 1), clock_power(2), "y winding");
     assert_eq!(Triangular::<256>::twist(), 1);
 }
 
@@ -83,14 +84,14 @@ fn the_action_is_gauge_invariant() {
     let mut seed = 0xfeed_face_dead_beef;
     let n = 12usize;
     let g: Vec<Monomial> = (0..n * n).map(|_| elements[lcg(&mut seed)]).collect();
-    let w0 = winding_loop(&l, 0);
+    let w0 = winding_walk(&l, 0);
     gauge_transform(&mut l, &g);
     assert_eq!(action(&l), a0, "the gauge transform changed the action");
     // the winding loop is conjugated by the gauge at the basepoint
     let g0 = g[0];
     let expect = g0.mul(&w0).mul(&g0.inverse());
     assert_eq!(
-        winding_loop(&l, 0),
+        winding_walk(&l, 0),
         expect,
         "the winding loop was not conjugated"
     );
@@ -158,7 +159,7 @@ fn colour_wilson_loops_decay_with_area_and_are_gauge_invariant() {
                 let mut sum = 0f64;
                 for y in 0..M {
                     for x in 0..M {
-                        sum += real_trace_times_two(&wilson_loop(&l, x, y, wd, h)) as f64;
+                        sum += real_trace_times_two(&loop_walk(&l, x, y, wd, h)) as f64;
                     }
                 }
                 w[h][wd] += sum / (3.0 * (M * M) as f64);
@@ -206,7 +207,7 @@ fn colour_wilson_loops_decay_with_area_and_are_gauge_invariant() {
         for wd in 1..3 {
             for y in 0..M {
                 for x in 0..M {
-                    before.push(real_trace_times_two(&wilson_loop(&l, x, y, wd, h)));
+                    before.push(real_trace_times_two(&loop_walk(&l, x, y, wd, h)));
                 }
             }
         }
@@ -218,7 +219,7 @@ fn colour_wilson_loops_decay_with_area_and_are_gauge_invariant() {
             for y in 0..M {
                 for x in 0..M {
                     assert_eq!(
-                        real_trace_times_two(&wilson_loop(&l, x, y, wd, h)),
+                        real_trace_times_two(&loop_walk(&l, x, y, wd, h)),
                         before[k],
                         "the loop trace moved under a gauge transform at ({x},{y}) {wd}x{h}"
                     );

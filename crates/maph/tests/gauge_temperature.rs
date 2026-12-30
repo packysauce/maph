@@ -26,6 +26,7 @@
 use maph::pipeline::link::{
     Links, SIDE, action, blanket_charges, flip_plaquette, flux_distance, plaquette, solve_gauss,
 };
+use maph::structure::lattice_loop::loop_walk;
 
 /// The five plaquettes a flip at (x, y) touches, as (dx, dy) offsets
 /// from (x, y): the flipped face plus its four share-a-link neighbours.
@@ -77,21 +78,10 @@ fn metropolis_generation(links: &mut Links, rng: &mut u64, kicks: usize, theta: 
     accepted
 }
 
-/// The exact loop phase of an L×L square rooted at (x0, y0) — the signed
-/// u16 sum of the earlier receipts (gauge-invariant, no gauge fix).
+/// The loop phase of an L×L square rooted at (x0, y0): the shared U(1)
+/// walk, a `Z/65536` phase in `0..65536` (gauge-invariant, no gauge fix).
 fn wilson_phase(links: &Links, x0: usize, y0: usize, l: usize) -> i64 {
-    let mut s: i64 = 0;
-    for i in 0..l {
-        let x = (x0 + i) % SIDE;
-        s += links.right(x, y0) as i64;
-        s -= links.right(x, (y0 + l) % SIDE) as i64;
-    }
-    for j in 0..l {
-        let y = (y0 + j) % SIDE;
-        s += links.up((x0 + l) % SIDE, y) as i64;
-        s -= links.up(x0, y) as i64;
-    }
-    s.rem_euclid(65536)
+    loop_walk(links, x0, y0, l, l) as i64
 }
 
 /// The frozen integer Boltzmann table: E[d] = round(2^32 * e^(-beta*d))
