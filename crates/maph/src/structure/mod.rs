@@ -26,6 +26,7 @@ pub mod gaussian_integers;
 pub mod hopf;
 pub mod kronecker;
 pub mod laplacian;
+pub mod lattice_loop;
 pub mod lattice_qcd;
 pub mod linear;
 pub mod local_polytope;

@@ -1,4 +1,5 @@
 use maph::structure::color_lattice::{self, ColorLinks};
+use maph::structure::lattice_loop::{loop_walk, winding_walk};
 use maph::structure::su2_lattice::*;
 use maph::structure::thermal::{Boltzmann, LinkLattice, Rng, metropolis};
 
@@ -79,8 +80,8 @@ fn the_vacuum_and_every_pure_gauge_configuration_are_zero_action() {
     let l = Su2Links::<12>::vacuum();
     assert_eq!(action(&l), 0, "the vacuum was not zero action");
     assert_eq!(plaquette(&l, 3, 4), IDENTITY);
-    assert_eq!(winding_loop(&l, 0), IDENTITY);
-    assert_eq!(winding_loop(&l, 1), IDENTITY);
+    assert_eq!(winding_walk(&l, 0), IDENTITY);
+    assert_eq!(winding_walk(&l, 1), IDENTITY);
     // the vacuum dressed by any site gauge is pure gauge: every plaquette
     // holonomy is a conjugate of the identity, so the action stays zero
     let mut dressed = Su2Links::<12>::vacuum();
@@ -100,12 +101,12 @@ fn the_action_is_gauge_invariant_and_the_winding_loop_conjugates() {
     println!("disordered 12x12 SU(2) action {a0} (max {})", 4 * 12 * 12);
     assert!(a0 > 0);
     let q8 = UNITS.iter().copied().find(|h| h.v == [0, 2, 0, 0]).unwrap();
-    let w0 = winding_loop(&l, 0);
+    let w0 = winding_walk(&l, 0);
     let g = gauge::<12>(0xfeed_face_1234_5678);
     gauge_transform(&mut l, &g);
     assert_eq!(action(&l), a0, "the gauge transform changed the action");
     let expect = mul(&mul(&g[0], &w0), &conj(&g[0]));
-    let got = winding_loop(&l, 0);
+    let got = winding_walk(&l, 0);
     assert_eq!(got, expect, "the winding loop was not conjugated");
     let _ = q8;
 }
@@ -283,7 +284,7 @@ fn wilson_loops_show_the_area_law_and_match_the_exact_plaquette() {
                 let mut sum = 0f64;
                 for y in 0..M {
                     for x in 0..M {
-                        sum += trace(&wilson_loop(&l, x, y, wd, h)) as f64;
+                        sum += trace(&loop_walk(&l, x, y, wd, h)) as f64;
                     }
                 }
                 w[h][wd] += sum / (2.0 * (M * M) as f64);

@@ -16,27 +16,15 @@
 //! opposite charges.
 
 use maph::pipeline::link::*;
+use maph::structure::lattice_loop::winding_walk;
 
 fn main() {
     let charges = blanket_charges();
     let mut links = solve_gauss(&charges);
-    let winding = |links: &Links, axis: usize| -> u16 {
-        let mut sum = 0u16;
-        if axis == 0 {
-            for x in 0..SIDE {
-                sum = sum.wrapping_add(links.right[x]);
-            }
-        } else {
-            for y in 0..SIDE {
-                sum = sum.wrapping_add(links.up[y * SIDE]);
-            }
-        }
-        sum
-    };
     println!(
         "global windings at the solution: wx = {} wy = {}",
-        winding(&links, 0),
-        winding(&links, 1)
+        winding_walk(&links, 0),
+        winding_walk(&links, 1)
     );
     let mut previous = action(&links);
     println!("action at the solution: {previous}");
@@ -49,8 +37,8 @@ fn main() {
                 sweep,
                 now,
                 previous as i64 - now as i64,
-                winding(&links, 0),
-                winding(&links, 1)
+                winding_walk(&links, 0),
+                winding_walk(&links, 1)
             );
             previous = now;
         }
