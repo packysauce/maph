@@ -705,6 +705,10 @@ pub fn init_pipeline(
         ..default()
     });
     let state_words = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
+    // The NCA lane runs the SIDE x SIDE four-channel field (the texture
+    // mode), NOT the tape ring — its buffers hold SIDE*SIDE vec4s, and
+    // its dispatch grid covers the full square at workgroup_size(8,8).
+    let nca_words = (SIDE * SIDE * core::mem::size_of::<[f32; 4]>()) as u64;
     let words = (CELLS * core::mem::size_of::<f32>()) as u64;
     let buffer = |label: &'static str, size: u64, usage: BufferUsages| {
         device.create_buffer(&BufferDescriptor {
@@ -755,17 +759,17 @@ pub fn init_pipeline(
     queue.write_buffer(&state, 0, &initial);
     let nca_a = buffer(
         "donut.nca_a",
-        state_words,
+        nca_words,
         BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
     );
     let nca_b = buffer(
         "donut.nca_b",
-        state_words,
+        nca_words,
         BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
     );
     let nca_staging = buffer(
         "donut.nca_readback",
-        state_words,
+        nca_words,
         BufferUsages::MAP_READ | BufferUsages::COPY_DST,
     );
     // The paint uniform: binding 3 of the kernel module (the palette
@@ -1010,9 +1014,12 @@ pub fn dispatch(
         .begin_compute_pass(&ComputePassDescriptor::default());
     pass.set_bind_group(0, group, &[]);
     pass.set_pipeline(pipeline);
-    // The NCA module is workgroup_size(8, 8), so a 16x16 grid is 2x2.
+    // The NCA module is workgroup_size(8, 8) over the SIDE x SIDE field:
+    // the full square needs SIDE/8 workgroups per axis. (The old 2x2
+    // dispatch covered a 16x16 corner of the 256x256 texture — the field
+    // stepped 0.4% of itself, which read as "nothing evolves".)
     let (side_x, side_y) = match frame.evolve {
-        2 => (2u32, 2u32),
+        2 => (SIDE as u32 / 8, SIDE as u32 / 8),
         _ => (1u32, 1u32),
     };
     pass.dispatch_workgroups(side_x, side_y, 1);
@@ -1147,6 +1154,7 @@ pub fn readback_nca(
     flip: Option<Res<NcaFlip>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
+    mut nth: Local<u32>,
 ) {
     let (Some(frame), Some(pipeline), Some(flip)) = (frame, pipeline, flip) else {
         return;
@@ -1154,12 +1162,19 @@ pub fn readback_nca(
     if frame.evolve != 2 {
         return;
     }
+    // the field is 1 MiB of vec4s; map+poll every 4th frame keeps the
+    // verification receipt without starving the frame loop
+    *nth += 1;
+    if *nth % 4 != 0 {
+        return;
+    }
     let live = if flip.0 {
         &pipeline.nca_b
     } else {
         &pipeline.nca_a
     };
-    let bytes = (CELLS * core::mem::size_of::<[f32; 4]>()) as u64;
+    // the FULL field, not the tape ring's 4 KB corner
+    let bytes = (SIDE * SIDE * core::mem::size_of::<[f32; 4]>()) as u64;
     let mut encoder = device.create_command_encoder(&Default::default());
     encoder.copy_buffer_to_buffer(live, 0, &pipeline.nca_staging, 0, bytes);
     queue.submit(Some(encoder.finish()));

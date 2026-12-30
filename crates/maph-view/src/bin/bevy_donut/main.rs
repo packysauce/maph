@@ -92,8 +92,10 @@ use maph::pipeline::link::{
 use maph::pipeline::nca::{MultiField, MultiNca};
 
 mod feathers;
+mod party;
 mod gauge;
 use feathers::FeathersChromePlugin;
+use party::{apply as apply_party, make_theme, spawn_grid, Party, PartyOnly, ThemeMaterials};
 use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
@@ -253,7 +255,8 @@ fn main() {
         DonutPlugin,
     ))
     .insert_resource(UiTheme(create_dark_theme()))
-    .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
+    .insert_resource(ClearColor(Color::srgb(0.012, 0.004, 0.030)))
+    .insert_resource(Party(true))
     .insert_resource(DonutName(name))
     .insert_resource(HostResource(host))
     .insert_resource(frame)
@@ -275,6 +278,7 @@ fn main() {
         (
             advance,
             keys,
+            apply_party,
             orbit,
             panel,
             paint_surface,
@@ -417,7 +421,7 @@ fn setup(
         unlit: true,
         ..default()
     });
-    commands.spawn((Mesh3d(wire), MeshMaterial3d(wire_material)));
+    commands.spawn((Mesh3d(wire), MeshMaterial3d(wire_material.clone())));
     let tape = tape_mesh(meshes.as_mut());
     let tape_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.55, 0.45, 0.20),
@@ -425,7 +429,18 @@ fn setup(
         unlit: true,
         ..default()
     });
-    commands.spawn((Mesh3d(tape), MeshMaterial3d(tape_material)));
+    commands.spawn((Mesh3d(tape), MeshMaterial3d(tape_material.clone())));
+    // the party switch's painters: the theme owns the wire, tape and
+    // horizon-grid materials; apply() recolors them on toggle
+    spawn_grid(
+        &mut commands,
+        &make_theme(
+            meshes.as_mut(),
+            materials.as_mut(),
+            wire_material,
+            tape_material,
+        ),
+    );
 
     commands
         .spawn((
@@ -443,7 +458,7 @@ fn setup(
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new("maph · donut pc"),
+                Text::new("maph · workbench"),
                 TextFont {
                     font: assets.load(bevy::feathers::constants::fonts::BOLD).into(),
                     font_size: FontSize::Px(16.0),
@@ -756,9 +771,13 @@ fn nca_reconfigure(
 fn keys(
     mut host: ResMut<HostResource>,
     mut state: ResMut<GaugeState>,
+    mut party: ResMut<Party>,
     keys: Res<ButtonInput<KeyCode>>,
 ) {
     let host = &mut host.0;
+    if keys.just_pressed(KeyCode::KeyT) {
+        party.0 = !party.0;
+    }
     if keys.just_pressed(KeyCode::KeyD) {
         state.descending = !state.descending;
     }
