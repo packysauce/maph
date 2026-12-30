@@ -9,6 +9,7 @@ pub mod bilinear;
 pub mod braid;
 pub mod character;
 pub mod clifford;
+pub mod color_lattice;
 pub mod complex;
 pub mod contextuality;
 pub mod cord;
