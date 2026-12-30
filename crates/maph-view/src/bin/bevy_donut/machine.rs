@@ -73,9 +73,17 @@ struct FragmentIn {
     @location(2) uv: vec2<f32>,
 }
 
+// The kernel's own plot: the nca compute shader textureStores the
+// colorized field into the plot texture every dispatch; the surface
+// samples it directly — zero copies, no readback, no shadow buffer.
+@group(3) @binding(0) var plot: texture_2d<f32>;
+
 @fragment
 fn fragment(mesh: FragmentIn) -> @location(0) vec4<f32> {
-    return vec4<f32>(mesh.uv.x, 0.0, mesh.uv.y, 1.0);
+    let side = 256.0;
+    var px = vec2<i32>((mesh.uv * side));
+    px = clamp(px, vec2<i32>(0), vec2<i32>(255));
+    return textureLoad(plot, px, 0);
 }
 "#;
 
@@ -84,7 +92,13 @@ pub static SURFACE_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
 /// The donut surface's own material: the state buffer bound as a storage
 /// resource, painted by the shader above.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-pub struct NcaSurfaceMaterial {}
+pub struct NcaSurfaceMaterial {
+    /// The kernel's plot texture: written by the nca compute dispatch
+    /// every step, sampled by the surface fragment — the only display
+    /// path, no readback in it.
+    #[texture(0)]
+    pub plot: Handle<Image>,
+}
 
 #[derive(ShaderType, Clone)]
 struct NcaSurfaceParams {
@@ -186,7 +200,6 @@ pub struct Host {
     pub field: MultiField,
     /// The field one step back, so the panel can compare the GPU
     /// readback (which lags one frame) against the matching generation.
-    pub prev_field: MultiField,
     /// Bumped whenever the NCA mode is (re-)entered, so the render world
     /// re-seeds its buffers exactly once.
     pub nca_epoch: u64,
@@ -216,7 +229,6 @@ impl Host {
         self.nca = nca;
         self.nca_preset = preset.to_string();
         self.field = self.nca.init(initial, SIDE, SIDE, 0x5eed);
-        self.prev_field = self.field.clone();
         self.nca_epoch += 1;
         self.generation += 1;
     }
@@ -299,8 +311,7 @@ impl Host {
                 .0,
             nca_preset: "game_of_life".to_string(),
             field: Self::seed_field(&expected),
-            prev_field: Self::seed_field(&expected),
-            nca_epoch: 0,
+                nca_epoch: 0,
         }
     }
 
@@ -402,8 +413,7 @@ impl Host {
             let _ = Mode::Gauge; // gauge -> nca is also a plain enter
             self.mode = Mode::Nca;
             self.field = Self::seed_field(&self.expected);
-            self.prev_field = self.field.clone();
-            self.nca_epoch += 1;
+                self.nca_epoch += 1;
             self.generation += 1;
         }
     }
@@ -412,7 +422,6 @@ impl Host {
     /// kernel the GPU runs; the panel reports their drift.
     pub fn nca_step(&mut self) {
         let next = self.field.step(&self.nca);
-        self.prev_field = std::mem::replace(&mut self.field, next);
         self.step += 1;
         self.generation += 1;
     }
@@ -512,43 +521,6 @@ pub struct DonutPlot(pub Handle<Image>);
 #[derive(Resource)]
 pub struct SurfaceMaterial {
     pub material: Handle<NcaSurfaceMaterial>,
-    pub state: Handle<ShaderBuffer>,
-}
-
-/// Push the latest verified NCA readback into the surface's state
-/// buffer: the donut paints exactly the state the panel verified, one
-/// frame behind the live dispatch.
-pub fn paint_surface(
-    host: Option<Res<HostResource>>,
-    surface: Option<Res<SurfaceMaterial>>,
-    mut buffers: ResMut<Assets<ShaderBuffer>>,
-    mut materials: ResMut<Assets<NcaSurfaceMaterial>>,
-    mut seen: Local<u64>,
-) {
-    let (Some(host), Some(surface)) = (host, surface) else {
-        return;
-    };
-    if host.0.mode != Mode::Nca {
-        return;
-    }
-    let guard = nca_slot().lock().expect("nca lock");
-    let Some(gpu) = guard.as_ref() else {
-        return;
-    };
-    if *seen == gpu.version {
-        return;
-    }
-    *seen = gpu.version;
-    let Some(mut buffer) = buffers.get_mut(&surface.state) else {
-        return;
-    };
-    let chunks: Vec<[f32; 4]> = gpu
-        .cells
-        .chunks_exact(4)
-        .map(|c| [c[0], c[1], c[2], c[3]])
-        .collect();
-    buffer.clear();
-    buffer.extend(chunks);
 }
 
 pub fn advance(mut host: ResMut<HostResource>, mut frame: ResMut<Frame>, mut tick: Local<u32>) {
@@ -608,8 +580,7 @@ impl Plugin for DonutPlugin {
             .add_systems(Render, upload_frame.in_set(RenderSystems::Prepare))
             .add_systems(Render, bind.in_set(RenderSystems::PrepareBindGroups))
             .add_systems(RenderGraph, dispatch.before(camera_driver))
-            .add_systems(Render, readback.in_set(RenderSystems::Cleanup))
-            .add_systems(Render, readback_nca.in_set(RenderSystems::Cleanup));
+            .add_systems(Render, readback.in_set(RenderSystems::Cleanup));
     }
 }
 
@@ -1127,83 +1098,5 @@ pub fn readback(
         moved,
         matches,
         healed,
-    });
-}
-
-/// The NCA's GPU readback, shared from the render world to the UI: the
-/// state the kernel actually holds, for the drift panel.
-#[derive(Clone)]
-pub struct NcaReadback {
-    pub version: u64,
-    pub step: u64,
-    pub cells: Vec<f32>,
-}
-
-pub static NCA_READBACK: OnceLock<Mutex<Option<NcaReadback>>> = OnceLock::new();
-pub static NCA_VERSION: AtomicU64 = AtomicU64::new(0);
-
-pub fn nca_slot() -> &'static Mutex<Option<NcaReadback>> {
-    NCA_READBACK.get_or_init(|| Mutex::new(None))
-}
-
-/// Read the live NCA buffer back (the nca-verify contract: the panel
-/// reports this state's drift against the CPU reference field).
-pub fn readback_nca(
-    frame: Option<Res<Frame>>,
-    pipeline: Option<Res<DonutPipeline>>,
-    flip: Option<Res<NcaFlip>>,
-    device: Res<RenderDevice>,
-    queue: Res<RenderQueue>,
-    mut nth: Local<u32>,
-) {
-    let (Some(frame), Some(pipeline), Some(flip)) = (frame, pipeline, flip) else {
-        return;
-    };
-    if frame.evolve != 2 {
-        return;
-    }
-    // the field is 1 MiB of vec4s; map+poll every 4th frame keeps the
-    // verification receipt without starving the frame loop
-    *nth += 1;
-    if *nth % 4 != 0 {
-        return;
-    }
-    let live = if flip.0 {
-        &pipeline.nca_b
-    } else {
-        &pipeline.nca_a
-    };
-    // the FULL field, not the tape ring's 4 KB corner
-    let bytes = (SIDE * SIDE * core::mem::size_of::<[f32; 4]>()) as u64;
-    let mut encoder = device.create_command_encoder(&Default::default());
-    encoder.copy_buffer_to_buffer(live, 0, &pipeline.nca_staging, 0, bytes);
-    queue.submit(Some(encoder.finish()));
-
-    let slice = pipeline.nca_staging.slice(..);
-    let (tx, rx) = mpsc::channel();
-    slice.map_async(wgpu::MapMode::Read, move |result| {
-        let _ = tx.send(result);
-    });
-    if device.poll(wgpu::PollType::wait_indefinitely()).is_err() {
-        return;
-    }
-    if rx.recv().is_err() {
-        return;
-    }
-    let Ok(mapped) = slice.get_mapped_range() else {
-        return;
-    };
-    let cells: Vec<f32> = mapped
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-        .collect();
-    drop(mapped);
-    pipeline.nca_staging.unmap();
-
-    let version = NCA_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
-    *nca_slot().lock().expect("nca lock") = Some(NcaReadback {
-        version,
-        step: frame.step as u64,
-        cells,
     });
 }

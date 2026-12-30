@@ -23,7 +23,7 @@
 //! itself as a gold filament; the camera auto-orbits like the page.
 //!
 //! **The texture mode is the NCA painting the donut itself.** `pipeline::nca`'s
-//! MultiNCA kernel (the Neural-Patterns drawing code) runs on the 16x16
+//! MultiNCA kernel (the Neural-Patterns drawing code) runs on the
 //! grid — the certified class mask laid on it by the cord scan is the
 //! seed texture — and the kernel writes its own plot texture every
 //! dispatch; that texture is the donut surface's material, so the torus
@@ -281,7 +281,6 @@ fn main() {
             apply_party,
             orbit,
             panel,
-            paint_surface,
             surface_visibility,
             gauge_drift,
             gauge_descend,
@@ -374,16 +373,6 @@ fn setup(
     };
     commands.insert_resource(shader);
 
-    // The NCA plot texture: the kernel writes its state here every
-    // dispatch, and the same texture is the donut surface's material —
-    // the torus space mapped via texture, zero copies.
-    let mut plot_image =
-        Image::new_target_texture(PIXELS, PIXELS, TextureFormat::Rgba16Float, None);
-    plot_image.asset_usage = RenderAssetUsages::RENDER_WORLD;
-    plot_image.texture_descriptor.usage =
-        TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING;
-    let plot = images.add(plot_image);
-    commands.insert_resource(DonutPlot(plot.clone()));
 
     // The orbiting camera, the page's own eye (pitch 0.5, dist 3.35) and
     // its additive-glow look: HDR + AgX + bloom, glow filament on void.
@@ -524,21 +513,24 @@ fn setup_surface(
     mut commands: Commands,
     host: Res<HostResource>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
     mut surface_materials: ResMut<Assets<NcaSurfaceMaterial>>,
     mut gauge_materials: ResMut<Assets<GaugeSurfaceMaterial>>,
     mut slice_materials: ResMut<Assets<GaugeSliceMaterial>>,
     mut buffers: ResMut<Assets<ShaderBuffer>>,
 ) {
     eprintln!("[setup-surface] ran");
-    let state_buffer = buffers.add(ShaderBuffer::from(
-        host.0
-            .field
-            .cells
-            .chunks_exact(4)
-            .map(|c| [c[0], c[1], c[2], c[3]])
-            .collect::<Vec<[f32; 4]>>(),
-    ));
-    let surface_handle = surface_materials.add(NcaSurfaceMaterial {});
+    // The nca plot texture: the kernel textureStores the colorized field
+    // here every dispatch; the surface material samples it directly. The
+    // whole display is this one texture — zero copies, no shadow buffer.
+    let mut plot_image =
+        Image::new_target_texture(PIXELS, PIXELS, TextureFormat::Rgba16Float, None);
+    plot_image.asset_usage = RenderAssetUsages::RENDER_WORLD;
+    plot_image.texture_descriptor.usage =
+        TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING;
+    let plot = images.add(plot_image);
+    commands.insert_resource(DonutPlot(plot.clone()));
+    let surface_handle = surface_materials.add(NcaSurfaceMaterial { plot });
     let surface = surface_mesh(meshes.as_mut());
     commands.spawn((
         Mesh3d(surface),
@@ -547,7 +539,6 @@ fn setup_surface(
     ));
     commands.insert_resource(SurfaceMaterial {
         material: surface_handle,
-        state: state_buffer,
     });
     let torus_mesh = surface_mesh(meshes.as_mut());
     spawn_gauge(
@@ -915,71 +906,23 @@ fn panel(
         );
         return;
     }
-    // The NCA mode reads its own slot: the machine's buffers are dormant.
+    // The NCA mode: GPU-only. The emitted maph kernel runs the field on
+    // the device and paints the plot texture directly; the CPU keeps the
+    // seed and the clock. The panel reports the registers, not a shadow
+    // it no longer holds.
     if host.0.mode == Mode::Nca {
-        let mut out = String::new();
-        let _ = writeln!(out, "{}", name.0);
-        let _ = writeln!(
-            out,
-            "nca · {} · on the 16x16 class grid · step {}",
-            host.0.nca_preset, host.0.step
+        write_resting_panel(
+            &mut texts,
+            &name,
+            &[
+                &format!(
+                    "nca · {} · {}x{} field · step {}",
+                    host.0.nca_preset, SIDE, SIDE, host.0.step
+                ),
+                "canvas = the kernel's own plot write",
+                &format!("seed = class {}", seed_class(&host.0)),
+            ],
         );
-        let slot = nca_slot().lock().expect("nca lock");
-        if let Some(gpu) = slot.as_ref() {
-            let reference = match (gpu.step, host.0.step) {
-                (g, h) if g == h => Some(&host.0.field),
-                (g, h) if g + 1 == h => Some(&host.0.prev_field),
-                _ => None,
-            };
-            if let Some(reference) = reference {
-                let mut drift = 0f32;
-                let mut total = 0f32;
-                let mut count = 0usize;
-                for (a, b) in gpu.cells.iter().zip(reference.cells.iter()) {
-                    drift = drift.max((a - b).abs());
-                    total += (a - b).abs();
-                    count += 1;
-                }
-                let mut xs: Vec<f32> = Vec::new();
-                let mut ys: Vec<f32> = Vec::new();
-                for (i, a) in gpu.cells.iter().enumerate() {
-                    if i % 4 == 0 {
-                        xs.push(*a);
-                        ys.push(reference.cells[i]);
-                    }
-                }
-                let (mx, my) = (
-                    xs.iter().sum::<f32>() / xs.len() as f32,
-                    ys.iter().sum::<f32>() / ys.len() as f32,
-                );
-                let mut cov = 0f32;
-                let mut vx = 0f32;
-                let mut vy = 0f32;
-                for (x, y) in xs.iter().zip(ys.iter()) {
-                    cov += (x - mx) * (y - my);
-                    vx += (x - mx) * (x - mx);
-                    vy += (y - my) * (y - my);
-                }
-                let corr = if vx > 0.0 && vy > 0.0 {
-                    cov / (vx.sqrt() * vy.sqrt())
-                } else {
-                    f32::NAN
-                };
-                let _ = writeln!(
-                    out,
-                    "GPU vs CPU drift · max {drift:.4} · mean {:.4} · corr {corr:.3}",
-                    total / count.max(1) as f32
-                );
-            }
-            let _ = writeln!(
-                out,
-                "canvas = the kernel's own plot write · seed = class {}",
-                seed_class(&host.0)
-            );
-        }
-        if let Ok(mut text) = texts.single_mut() {
-            text.0 = out;
-        }
         return;
     }
     let guard = readback_slot().lock().expect("readback lock");
@@ -1029,62 +972,15 @@ fn panel(
             }
         }
         Mode::Nca => {
+            // GPU-only: the emitted maph kernel runs the field on the
+            // device and paints the plot texture directly; the CPU keeps
+            // the seed and the clock. The panel reports the registers,
+            // not a shadow it no longer holds.
             let _ = writeln!(
                 out,
-                "nca · {} · on the 16x16 class grid · step {}",
-                host.0.nca_preset, readback.step
+                "nca · {} · {}x{} field · step {}",
+                host.0.nca_preset, SIDE, SIDE, host.0.step
             );
-            let slot = nca_slot().lock().expect("nca lock");
-            if let Some(gpu) = slot.as_ref() {
-                // Compare the GPU state against the CPU field of the same
-                // generation (the readback lags one frame).
-                let reference = match (gpu.step, readback.step) {
-                    (g, h) if g == h => Some(&host.0.field),
-                    (g, h) if g + 1 == h => Some(&host.0.prev_field),
-                    _ => None,
-                };
-                if let Some(reference) = reference {
-                    let mut drift = 0f32;
-                    let mut total = 0f32;
-                    let mut count = 0usize;
-                    for (a, b) in gpu.cells.iter().zip(reference.cells.iter()) {
-                        drift = drift.max((a - b).abs());
-                        total += (a - b).abs();
-                        count += 1;
-                    }
-                    // correlation on channel 0 (the scalar layer)
-                    let mut xs: Vec<f32> = Vec::new();
-                    let mut ys: Vec<f32> = Vec::new();
-                    for (i, a) in gpu.cells.iter().enumerate() {
-                        if i % 4 == 0 {
-                            xs.push(*a);
-                            ys.push(reference.cells[i]);
-                        }
-                    }
-                    let (mx, my) = (
-                        xs.iter().sum::<f32>() / xs.len() as f32,
-                        ys.iter().sum::<f32>() / ys.len() as f32,
-                    );
-                    let mut cov = 0f32;
-                    let mut vx = 0f32;
-                    let mut vy = 0f32;
-                    for (x, y) in xs.iter().zip(ys.iter()) {
-                        cov += (x - mx) * (y - my);
-                        vx += (x - mx) * (x - mx);
-                        vy += (y - my) * (y - my);
-                    }
-                    let corr = if vx > 0.0 && vy > 0.0 {
-                        cov / (vx.sqrt() * vy.sqrt())
-                    } else {
-                        f32::NAN
-                    };
-                    let _ = writeln!(
-                        out,
-                        "GPU vs CPU drift · max {drift:.4} · mean {:.4} · corr {corr:.3}",
-                        total / count.max(1) as f32
-                    );
-                }
-            }
             let _ = writeln!(
                 out,
                 "canvas = the kernel's own plot write · seed = class {}",
