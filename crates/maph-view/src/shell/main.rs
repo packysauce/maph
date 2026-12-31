@@ -3,7 +3,7 @@
 //! `cargo run` at the workspace root is this binary (`maph-view` is the one
 //! default member, its `default-run` is `maph-shell`). A mix of a game and a
 //! lab notebook: the window shows one **scene** at a time (`scene::Scene`, a
-//! Bevy state) and you switch between scenes with the digit keys `1..8`,
+//! Bevy state) and you switch between scenes with the digit keys `1..9, 0`,
 //! `Tab`, or `--scene <name>`. Every scene used to be its own binary with its
 //! own `App::new()`; now each is a `Plugin` that adds its resources, its
 //! render-world pipelines and its systems gated on `in_state(Scene::…)`, and
@@ -24,6 +24,7 @@
 //! 7 em3    · the 3D electromagnetic field (Yee cube, compute)
 //! 8 standard · the Standard Model: one generation's exact table (multiplets, 6Y, anomalies, gauge sector) beside the three gauge link fields live (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32² triangular)
 //! 9 skin   · SVG-sourced skinning: the sheet and ornament drawn by vello (`UiVelloSvg`, a live `UiVelloScene`) beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`)
+//! 0 music  · the cyclotomic music bench: sheet → rule 110 CA, circle of fifths, exact Z[ζ₁₂] DFT readout, self-playing audio
 //! ```
 //!
 //! Scene-specific flags still work as before: they are read from the
@@ -46,6 +47,7 @@ mod em;
 mod em3;
 mod glyphs;
 mod graph;
+mod music;
 mod nca;
 mod orbit;
 mod palette;
@@ -126,6 +128,7 @@ fn main() {
             em3::Em3Scene,
             standard::StandardScene,
             skin::SkinScene,
+            music::MusicScene,
         ));
     // The live-shot bridge: a `shot::Snap` entity spawned over BRP captures
     // the window to its path without exiting (any scene).

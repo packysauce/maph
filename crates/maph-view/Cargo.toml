@@ -72,6 +72,14 @@ version = "0.20"
 default-features = false
 features = ["webgl2"]
 
+# Native sound for the music bench: rodio is already in the graph through
+# bevy_audio/bevy_dev_tools, so this adds no new packages and no decoders —
+# playback only. The browser build gets the same scene silent.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.rodio]
+version = "0.22"
+default-features = false
+features = ["playback", "tracing"]
+
 [target.'cfg(target_arch = "wasm32")'.dependencies.bevy]
 version = "0.20"
 default-features = false

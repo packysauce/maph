@@ -6,7 +6,7 @@
 //! `OnEnter(Scene::…)`. The app itself owns only what outlives a switch:
 //! the window, the asset server, the glow, and this bar.
 //!
-//! Switching: digit keys `1..7` pick a scene directly, `Tab` cycles;
+//! Switching: digit keys `1..9` and `0` pick a scene directly, `Tab` cycles;
 //! `--scene <name>` picks the starting one. On exit of any scene every
 //! root entity that is not [`Chrome`] (and not the window) is despawned,
 //! so a scene's `OnEnter` always starts from an empty stage: there is no
@@ -33,11 +33,12 @@ pub enum Scene {
     Em3,
     Standard,
     Skin,
+    Music,
 }
 
 impl Scene {
     /// Every scene, in digit-key order.
-    pub const ALL: [Scene; 9] = [
+    pub const ALL: [Scene; 10] = [
         Scene::Donut,
         Scene::Nca,
         Scene::Graph,
@@ -47,7 +48,24 @@ impl Scene {
         Scene::Em3,
         Scene::Standard,
         Scene::Skin,
+        Scene::Music,
     ];
+
+    /// The digit that picks the scene (`1..9`, then `0` for the music bench).
+    pub fn key(self) -> char {
+        match self {
+            Scene::Donut => '1',
+            Scene::Nca => '2',
+            Scene::Graph => '3',
+            Scene::Glyphs => '4',
+            Scene::Play => '5',
+            Scene::Em => '6',
+            Scene::Em3 => '7',
+            Scene::Standard => '8',
+            Scene::Skin => '9',
+            Scene::Music => '0',
+        }
+    }
 
     /// The name on the bar and on `--scene`.
     pub fn name(self) -> &'static str {
@@ -61,6 +79,7 @@ impl Scene {
             Scene::Em3 => "em3",
             Scene::Standard => "standard",
             Scene::Skin => "skin",
+            Scene::Music => "music",
         }
     }
 
@@ -76,6 +95,7 @@ impl Scene {
             Scene::Em3 => "electromagnetic field · 3d",
             Scene::Standard => "the standard model",
             Scene::Skin => "the skin",
+            Scene::Music => "cyclotomic music bench",
         }
     }
 
@@ -168,9 +188,9 @@ fn spawn_bar(mut commands: Commands, assets: Res<AssetServer>) {
             Chrome,
         ))
         .with_children(|bar| {
-            for (i, scene) in Scene::ALL.iter().enumerate() {
+            for scene in &Scene::ALL {
                 bar.spawn((
-                    Text::new(format!("{}{}", i + 1, scene.name())),
+                    Text::new(format!("{}{}", scene.key(), scene.name())),
                     TextFont {
                         font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
                         font_size: FontSize::Px(10.0),
@@ -190,7 +210,7 @@ fn scene_keys(
     current: Res<State<Scene>>,
     mut next: ResMut<NextState<Scene>>,
 ) {
-    const DIGITS: [KeyCode; 9] = [
+    const DIGITS: [KeyCode; 10] = [
         KeyCode::Digit1,
         KeyCode::Digit2,
         KeyCode::Digit3,
@@ -200,6 +220,7 @@ fn scene_keys(
         KeyCode::Digit7,
         KeyCode::Digit8,
         KeyCode::Digit9,
+        KeyCode::Digit0,
     ];
     for (i, key) in DIGITS.iter().enumerate() {
         if keys.just_pressed(*key) && *current.get() != Scene::ALL[i] {
@@ -266,5 +287,26 @@ fn clear_scene(
 ) {
     for e in &roots {
         commands.entity(e).despawn();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_music_bench_is_scene_zero() {
+        assert_eq!(Scene::ALL.len(), 10);
+        assert_eq!(Scene::ALL[9], Scene::Music);
+        assert_eq!(Scene::Music.key(), '0');
+        assert_eq!(Scene::Music.name(), "music");
+        assert_eq!(Scene::from_name("music"), Some(Scene::Music));
+        assert_eq!(
+            Scene::ALL
+                .iter()
+                .map(|scene| scene.key())
+                .collect::<Vec<_>>(),
+            vec!['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+        );
     }
 }

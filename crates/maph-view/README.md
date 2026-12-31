@@ -25,7 +25,7 @@ features are exactly what the shell needs — `default = ["registry", "bevy3d"]`
 
 ### Scenes
 
-Scenes are a Bevy state (`shell::scene::Scene`). Digit keys `1..8` or `Tab`
+Scenes are a Bevy state (`shell::scene::Scene`). Digit keys `1..9` and `0`, or `Tab`,
 switch; the current scene shows in the bottom-right scene bar and in the
 window title; `--scene <name>` picks the start scene.
 
@@ -40,13 +40,47 @@ window title; `--scene <name>` picks the start scene.
 | 7 | `em3` | electromagnetic field (3d) | the Yee cube, GPU compute |
 | 8 | `standard` | the standard model | one generation's exact ledger beside three live gauge link fields (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32²) |
 | 9 | `skin` | the skin | SVG-sourced skinning: the sheet and an ornament drawn by Vello (`UiVelloSvg`) and a live `UiVelloScene` beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`) |
+| 0 | `music` | cyclotomic music bench | a written melody ending in a 12-bit seed; rule 110 grows the cool half, the circle of fifths and the exact `Z[ζ₁₂]` DFT readout track every column, and the whole roll plays itself (synth + audio) |
 
-Every scene is a `Plugin` in `src/shell/<scene>.rs`: its systems gate on
+Every scene is a `Plugin` in `src/shell/<scene>.rs` (or a folder): its systems gate on
 `in_state(Scene::…)` and it builds entities in `OnEnter(Scene::…)`.
 `shell::scene::clear_scene` despawns everything that is not app furniture on
 `OnExit`, so a scene always enters an empty stage and there is no teardown to
 write. App furniture (`Persistent`) is stamped once in the startup
 `StateTransition` schedule, before the first `OnEnter`.
+
+### The music bench (`src/shell/music/`, scene `0 music`)
+
+`cargo run -- --scene music`, or `0music` from the bottom bar. A 12-step
+"Ode to Joy" phrase in the warm half ends on a C-major seed chord; the seed is
+a 12-bit mask over `μ₁₂`, rule 110 (the Bell machine's `lane_rule` in
+`maph::pipeline::donut`) grows 12 cool generations from it, and every column
+plays: written columns at octave 4, CA columns as the notes that are born at
+octave 5 over the lowest active pitch class as a bass.
+
+The right side is drawn on a small RGB software canvas into three images: the
+circle of fifths (fifth order, active notes joined as a polygon), the sheet →
+CA roll, and the 12 DFT energy bars (sqrt-scaled, species-coloured). The left
+side is the exact readout from `score::analyze`, the same
+`maph::unitary::dft::<Root<12>, 12>` as the receipt: `X(1)`, interval vector,
+`E(1)`, the twelve `a + b√3` energies, playback state and `fps · paint ms`.
+The playhead and the backdrop are the only things that move at frame rate; the
+canvases repaint once per column.
+
+Keys: `space` play/pause, `N` step, `R` rewind, `C` cycles rule 110/90, `M`
+sheet only/sheet+CA, `[`/`]` tempo, `←`/`→` scrub; click a written cell to
+toggle a note (the seed column is the last written column and the CA's initial
+condition, so editing it rewrites the automaton). `rodio` is native-only
+(`playback`, no decoders); the browser scene runs silent and the status line
+says so.
+
+Measurements with `--music-profile`: per-column paints are 2.6–7.8 ms (wheel
+0.6–3.2 ms as the chord fills up, roll 0.5–1.5 ms, spectrum 0.3–0.6 ms), and
+steady state is 60–75 fps (the first ~2 s after the window appears can sit near
+50 fps while the GPU pipelines warm; the profile logs the rolling rate).
+A direct cold start spends a few seconds in Bevy's first-frame pipeline
+warm-up before the first presented frame — the donut does the same, and
+switching from the donut to `0music` has no such stall.
 
 ### Flags
 
@@ -63,7 +97,10 @@ App-level (read by `main.rs` / `shot.rs`):
 Scene-level (read by that scene's plugin): `--atlas`, `--evolve`, `--nca`,
 `--gauge` (donut); `--preset <name>`, `--seed`, `--palette`, `--bare`,
 `--channel`, `--under-the-hood` (nca); `--frames` (em/em3 shot frame);
-`--seed` (standard).
+`--seed` (standard); `--music-step N`, `--music-paused`, `--music-silent`,
+`--music-rule 90`, `--music-bpm N`, `--music-profile` (music). A `--screenshot`
+run of the music scene is silent, paused and settles on the first CA column by
+default.
 
 ### Live bridge
 
@@ -133,6 +170,8 @@ graph/      the editor: mod.rs, editor.rs, editor/{doc,inspector,interact,view}.
 skin/       mod.rs (atlas resource, attach/animate wiring), sdf.rs (usvg → SDF atlas,
             tests), material.rs (SkinMaterial UiMaterial, SkinNode, heat test),
             scene.rs (the `skin` showcase + the live vello scene)
+music/      mod.rs (the scene, UI and playhead), score.rs (sheet, rule 110/90,
+            exact DFT in Z[ζ₁₂]), draw.rs (the software canvas), audio.rs (rodio synth)
 em_pump.rs  the one compute pump, included twice via #[path] (em.rs, em3.rs)
 nca.rs, glyphs.rs, play.rs, standard.rs
 ```
