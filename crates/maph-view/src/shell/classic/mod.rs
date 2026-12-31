@@ -18,7 +18,6 @@ use bevy::picking::events::PointerClick;
 use bevy::prelude::*;
 use bevy::text::EditableText;
 use bevy::ui_widgets::{Activate, ScrollArea};
-use bevy::window::PrimaryWindow;
 use bevy_vello::prelude::{UiVelloSvg, VelloSvg, VelloView};
 
 use crate::palette;
@@ -31,16 +30,6 @@ use kit::{Kit, Row as KitRow, TEXT};
 
 /// The exported Figma frame, compiled in for the `V` source view.
 const SOURCE: &str = include_str!("../../../assets/classic/main_window.svg");
-
-/// The kit's frame size in logical pixels.
-const WIDTH: f32 = 1292.0;
-const HEIGHT: f32 = 820.0;
-
-/// The workbench's window size; restored when another scene opens.
-const WORKBENCH: (f32, f32) = (1024.0, 1024.0);
-
-/// The workbench's own void (main.rs's initial `ClearColor`), restored on exit.
-const VOID: Color = Color::srgb(0.018, 0.020, 0.026);
 
 /// The last scene that was not this one: entering Back to Classic selects it.
 #[derive(Resource)]
@@ -142,8 +131,7 @@ impl Plugin for ClassicPlugin {
             .init_resource::<Choice>()
             .init_resource::<SourceView>()
             .init_resource::<ClassicActs>()
-            .add_systems(OnEnter(Scene::Classic), (enter, seed, setup).chain())
-            .add_systems(OnExit(Scene::Classic), leave)
+            .add_systems(OnEnter(Scene::Classic), (seed, setup).chain())
             .add_systems(Update, remember)
             .add_systems(
                 Update,
@@ -153,25 +141,6 @@ impl Plugin for ClassicPlugin {
             );
         crate::shot::install(app, Scene::Classic, 90);
     }
-}
-
-fn enter(
-    mut windows: Query<&mut Window, With<PrimaryWindow>>,
-    mut clear: ResMut<ClearColor>,
-) {
-    // The kit's frame is 1292×820; the workbench gets its square back on exit.
-    if let Ok(mut window) = windows.single_mut() {
-        window.resolution.set(WIDTH, HEIGHT);
-    }
-    // The desktop behind everything: the kit's lavender.
-    clear.0 = kit::DESKTOP;
-}
-
-fn leave(mut windows: Query<&mut Window, With<PrimaryWindow>>, mut clear: ResMut<ClearColor>) {
-    if let Ok(mut window) = windows.single_mut() {
-        window.resolution.set(WORKBENCH.0, WORKBENCH.1);
-    }
-    clear.0 = VOID;
 }
 
 fn seed(last: Res<LastScene>, mut choice: ResMut<Choice>) {
@@ -197,8 +166,8 @@ fn setup(
             position_type: PositionType::Absolute,
             left: px(0),
             top: px(0),
-            width: px(WIDTH),
-            height: px(HEIGHT),
+            width: percent(100),
+            height: percent(100),
             ..default()
         },
         UiVelloSvg(sheet),
@@ -220,42 +189,21 @@ fn setup(
                 position_type: PositionType::Absolute,
                 left: px(0),
                 top: px(0),
-                width: px(WIDTH),
-                height: px(HEIGHT),
+                width: percent(100),
+                height: percent(100),
                 flex_direction: FlexDirection::Column,
                 ..default()
             },
+            BackgroundColor(kit::DESKTOP),
             KitUi,
             TabGroup::new(0),
-            Name::new("classic desktop"),
+            Name::new("back to classic"),
         ))
         .id();
 
     commands.entity(root).with_children(|ui| {
-        // The classic Mac menu bar.
-        ui.spawn((
-            Node {
-                width: percent(100),
-                height: px(19.0),
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(14),
-                padding: UiRect::horizontal(px(10)),
-                border: UiRect::bottom(px(1)),
-                flex_shrink: 0.0,
-                ..default()
-            },
-            BackgroundColor(kit::WHITE),
-            BorderColor::all(kit::INK),
-        ))
-        .with_children(|bar| {
-            bar.spawn(palette::label(&kit.bold, 12.0, kit::INK, "maph"));
-            for item in ["File", "Edit", "View", "Scenes", "Window"] {
-                bar.spawn(palette::label(&kit.mono, TEXT, kit::INK, item));
-            }
-        });
-
-        // The desk: left sidebar, centre canvas, right inspector.
+        // The desk: left sidebar, centre canvas, right inspector. (The menu
+        // bar lives on the windowing system's desktop above this window.)
         ui.spawn(Node {
             flex_direction: FlexDirection::Row,
             width: percent(100),
@@ -595,7 +543,7 @@ fn keyboard_acts(
 fn apply_acts(
     mut acts: ResMut<ClassicActs>,
     mut choice: ResMut<Choice>,
-    mut next: ResMut<NextState<Scene>>,
+    mut wm: ResMut<crate::wm::WmActs>,
     mut exit: MessageWriter<AppExit>,
     mut source: ResMut<SourceView>,
     mut kit_ui: Query<&mut Visibility, (With<KitUi>, Without<SourceUi>)>,
@@ -607,10 +555,10 @@ fn apply_acts(
     for act in std::mem::take(&mut acts.queue) {
         match act {
             Act::Select(scene) => choice.0 = Some(scene),
-            Act::Open(scene) => next.set(scene),
+            Act::Open(scene) => wm.queue.push(crate::wm::WmAct::Open(scene)),
             Act::Login => {
                 if let Some(scene) = choice.0 {
-                    next.set(scene);
+                    wm.queue.push(crate::wm::WmAct::Open(scene));
                 }
             }
             Act::Quit => {

@@ -20,7 +20,7 @@ use bevy::prelude::*;
 use bevy::render::RenderApp;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::ui_render::prelude::MaterialNode;
-use bevy::window::{Monitor, PrimaryWindow};
+use bevy::window::Monitor;
 
 use crate::skin::SkinMaterial;
 use crate::skin::material::SkinNode;
@@ -151,7 +151,7 @@ impl Plugin for SceneBarPlugin {
             .add_systems(Startup, (spawn_bar, paint_bar).chain())
             .add_systems(Update, (scene_keys, paint_bar));
         for scene in Scene::ALL {
-            app.add_systems(OnEnter(scene), (set_title, set_active));
+            app.add_systems(OnEnter(scene), set_active);
             app.add_systems(OnExit(scene), clear_scene);
         }
     }
@@ -230,27 +230,26 @@ fn spawn_bar(mut commands: Commands, assets: Res<AssetServer>, current: Res<Stat
         });
 }
 
-/// Clicking a tab switches to its scene.
+/// Clicking a tab opens (or focuses) its scene's window.
 fn click_tab(
     mut click: On<PointerClick>,
     tabs: Query<&SceneTab>,
-    mut next: ResMut<NextState<Scene>>,
+    mut wm: ResMut<crate::wm::WmActs>,
 ) {
     if click.button != PointerButton::Primary {
         return;
     }
     if let Ok(tab) = tabs.get(click.event_target()) {
-        next.set(tab.0);
+        wm.queue.push(crate::wm::WmAct::Open(tab.0));
     }
     click.propagate(false);
 }
 
-/// Digit keys pick a scene, `Tab` cycles. The scene bar is the one place
-/// the app reads the keyboard; scenes read it only while active.
+/// Digit keys open a scene's window, `Tab` cycles to the next one.
 fn scene_keys(
     keys: Res<ButtonInput<KeyCode>>,
     current: Res<State<Scene>>,
-    mut next: ResMut<NextState<Scene>>,
+    mut wm: ResMut<crate::wm::WmActs>,
 ) {
     const DIGITS: [KeyCode; 9] = [
         KeyCode::Digit1,
@@ -265,7 +264,7 @@ fn scene_keys(
     ];
     for (i, key) in DIGITS.iter().enumerate() {
         if keys.just_pressed(*key) && *current.get() != Scene::ALL[i] {
-            next.set(Scene::ALL[i]);
+            wm.queue.push(crate::wm::WmAct::Open(Scene::ALL[i]));
         }
     }
     if keys.just_pressed(KeyCode::Tab) {
@@ -273,19 +272,19 @@ fn scene_keys(
             .iter()
             .position(|s| s == current.get())
             .unwrap_or(0);
-        next.set(Scene::ALL[(i + 1) % Scene::ALL.len()]);
+        wm.queue.push(crate::wm::WmAct::Open(
+            Scene::ALL[(i + 1) % Scene::ALL.len()],
+        ));
     }
 }
 
 /// Paint the bar: the active tab's material turns white (the selected tab of
-/// the classic tab strip), the rest stay paper grey; the bar hides itself in
-/// Back to Classic. Runs every frame but writes only when the value moves, so
-/// the material assets are not re-prepared.
+/// the classic tab strip), the rest stay paper grey. The bar is the desktop's
+/// window dock and is always visible.
 fn paint_bar(
     current: Res<State<Scene>>,
     tabs: Query<(&SceneTab, &MaterialNode<SkinMaterial>)>,
     mut materials: ResMut<Assets<SkinMaterial>>,
-    mut bars: Query<&mut Visibility, With<SceneBar>>,
 ) {
     let scene = *current.get();
     for (tab, handle) in &tabs {
@@ -299,23 +298,6 @@ fn paint_bar(
         {
             material.params.fill = want;
         }
-    }
-    let bar_hidden = scene == Scene::Classic;
-    for mut visibility in &mut bars {
-        let want = if bar_hidden {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        };
-        if *visibility != want {
-            *visibility = want;
-        }
-    }
-}
-
-fn set_title(scene: Res<State<Scene>>, mut windows: Query<&mut Window, With<PrimaryWindow>>) {
-    if let Ok(mut window) = windows.single_mut() {
-        window.title = format!("maph · {}", scene.get().title());
     }
 }
 

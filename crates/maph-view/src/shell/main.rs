@@ -56,6 +56,7 @@ mod headless;
 mod shot;
 mod skin;
 mod standard;
+mod wm;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
@@ -93,11 +94,8 @@ fn main() {
                 Some(Window {
                     #[cfg(target_arch = "wasm32")]
                     canvas: Some("#bevy".into()),
-                    title: format!("maph · {}", start.title()),
-                    resolution: match start {
-                        Scene::Classic => (1292u32, 820u32).into(),
-                        _ => (1024u32, 1024u32).into(),
-                    },
+                    title: "maph · workbench".into(),
+                    resolution: (wm::DESKTOP.0 as u32, wm::DESKTOP.1 as u32).into(),
                     ..default()
                 })
             },
@@ -153,6 +151,7 @@ fn main() {
             em3::Em3Scene,
             standard::StandardScene,
             classic::ClassicPlugin,
+            wm::WmPlugin,
         ));
     // The live-shot bridge: a `shot::Snap` entity spawned over BRP captures
     // the window to its path without exiting (any scene).
@@ -196,9 +195,9 @@ struct AutoSwitch {
     frame: u32,
 }
 
-fn auto_switch(mut spec: ResMut<AutoSwitch>, mut next: ResMut<NextState<Scene>>) {
+fn auto_switch(mut spec: ResMut<AutoSwitch>, mut wm: ResMut<wm::WmActs>) {
     spec.frame += 1;
     if spec.frame == spec.at {
-        next.set(spec.to);
+        wm.queue.push(wm::WmAct::Open(spec.to));
     }
 }

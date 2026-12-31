@@ -16,7 +16,6 @@ use std::time::Duration;
 use bevy::camera::{ImageRenderTarget, RenderTarget};
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
-use bevy::ui::IsDefaultUiCamera;
 
 /// The offscreen frame's size (the kit's own frame).
 pub const WIDTH: u32 = 1292;
@@ -43,8 +42,7 @@ pub struct HeadlessPlugin;
 
 impl Plugin for HeadlessPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup)
-            .add_systems(PostUpdate, (aim, brand_camera));
+        app.add_systems(Startup, setup).add_systems(PostUpdate, aim);
     }
 }
 
@@ -58,24 +56,13 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     commands.insert_resource(Headless { image });
 }
 
-/// Bevy UI's default-camera picker (`DefaultUiCamera`) only considers cameras
-/// targeting a **window** unless one carries `IsDefaultUiCamera`; an image
-/// target camera has no window, so mark the scene camera explicitly or the
-/// UI roots resolve `ComputedUiTargetCamera = None` and no node draws.
-fn brand_camera(
-    cameras: Query<Entity, (With<Camera2d>, Without<IsDefaultUiCamera>)>,
-    mut commands: Commands,
+/// Point the screen (chrome) camera at the offscreen target. The active
+/// scene's camera targets its own view image (see `wm.rs`), which is where
+/// the windowing system renders — so only the chrome camera is retargeted.
+fn aim(
+    headless: Res<Headless>,
+    mut cameras: Query<&mut RenderTarget, With<crate::wm::ChromeCamera>>,
 ) {
-    for entity in &cameras {
-        commands.entity(entity).insert(IsDefaultUiCamera);
-    }
-}
-
-/// Point the scene's 2D camera at the offscreen target (the camera's render
-/// target is its own `RenderTarget` component in Bevy 0.20). Runs every
-/// frame (cheap) so a scene that respawns its camera on a switch is picked
-/// up too.
-fn aim(headless: Res<Headless>, mut cameras: Query<&mut RenderTarget, With<Camera2d>>) {
     for mut target in &mut cameras {
         let already = matches!(
             &*target,

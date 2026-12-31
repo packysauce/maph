@@ -25,9 +25,12 @@ features are exactly what the shell needs — `default = ["registry", "bevy3d"]`
 
 ### Scenes
 
-Scenes are a Bevy state (`shell::scene::Scene`). Digit keys `1..9`, the
-bottom-right scene-bar tabs or `Tab` switch; the current scene shows in the
-window title; `--scene <name>` picks the start scene.
+Scenes are a Bevy state (`shell::scene::Scene`) and each one lives in its own
+window of the workbench's desktop (`shell/wm.rs`): a classic-Mac windowing
+system inside the one app window. Digit keys `1..9`, the bottom-right scene-bar
+tabs (now the desktop taskbar) or `Tab` open / focus a scene's window; the
+focused window's scene is the `State<Scene>` active scene; `--scene <name>`
+picks which window the desktop starts with.
 
 | # | name | title | what it is |
 | --- | --- | --- | --- |
@@ -46,7 +49,51 @@ Every scene is a `Plugin` in `src/shell/<scene>.rs`: its systems gate on
 `shell::scene::clear_scene` despawns everything that is not app furniture on
 `OnExit`, so a scene always enters an empty stage and there is no teardown to
 write. App furniture (`Persistent`) is stamped once in the startup
-`StateTransition` schedule, before the first `OnEnter`.
+`StateTransition` schedule, before the first `OnEnter`. The desktop chrome is
+marked `Chrome`, which `clear_scene` also spares.
+
+### Windows and sub-viewports (`shell/wm.rs`)
+
+- **Desktop**: a 1292×820 lavender surface. One *screen* camera renders the
+  chrome UI (menu bar, window frames with pinstriped title bars and the three
+  boxes, the taskbar) cleared to `kit::DESKTOP`; its target is the OS window
+  (or the headless offscreen image).
+- **Windowing**: `Windows` (Reflect) holds open windows (`Win { scene, x, y,
+  width, height, collapsed, zoomed, saved, z }`), the focused scene and the
+  scenes that have rendered already. `WmActs { queue: Vec<WmAct> }` (Reflect)
+  is the action layer: title-bar drag (`PointerDragStart/Drag/End`), the
+  close / collapse / zoom boxes (`PointerClick`), the taskbar tabs, the digit
+  keys, classic's LOGIN and layer-list double-click, and BRP all push
+  `WmAct::Open(Scene) | Focus(Scene) | Close(Scene) | ToggleCollapse(Scene) |
+  ToggleZoom(Scene) | Move(Scene, x, y) | Resize(Scene, w, h)`. `wm_apply` is
+  the only place window state moves; focusing a window forwards its scene to
+  `NextState<Scene>`. Over BRP: `world_insert_resources
+  resource=maph_shell::wm::WmActs value={"queue":[{"Open":"Nca"}]}` (tuple
+  fields are JSON arrays: `{"Move":["Classic",80.0,60.0]}`).
+- **Sub-viewport**: each scene owns a `DESKTOP × DESKTOP` view image
+  (`ViewImages`, scale = window scale factor, 1 in headless). The active
+  scene's camera targets its view image with `Camera.viewport` = the active
+  window's content rect, so the scene's world and its UI render only inside
+  the window; scene root UI nodes carry `UiTargetCamera(scene camera)`, chrome
+  roots target the screen camera. Bevy UI sizes a camera's UI root to its
+  viewport, so the scene's layout is window-local. Each window body is a
+  clipped box showing the cropped view image (`WinShot` shifted by the content
+  origin): inactive windows just show their last frame (frozen), a scene
+  never focused yet shows a title placeholder.
+- **Picking**: Bevy UI's picking backend only serves pointers whose render
+  target equals the camera's target — and a scene camera targets an image.
+  `wm_pointer_stage` / `wm_pointer_emit` mirror the mouse's `PointerInput`
+  messages onto a fixed custom `PointerId::Custom(Uuid)` whose `Location`
+  target is the active scene's view image (same logical positions; the image
+  scale matches the window scale), so hover, click, drag, scroll and keyboard
+  focus reach the active scene's UI exactly as when it owned the window. The
+  real mouse pointer keeps driving the window chrome.
+- **Why not stacked cameras on one target**: Bevy 0.20 shares a main texture
+  among cameras with the same `(target, usage, format, msaa)` and each
+  camera's clear wipes the shared texture, while HDR cameras (donut, nca, em)
+  get a separate format stack whose blits collide with LDR chrome cameras —
+  the image-target design keeps one screen camera and gives every scene its
+  own target, which also makes frozen frames free.
 
 ### Flags
 
@@ -90,6 +137,13 @@ replace `maph_shell::classic::ClassicActs` over BRP with
 click/keypress takes applies it. `Row { selected }`, `SelectedTab` (on the
 tab strip), `Choice` and `Text` are reflect-visible too.
 
+The window manager has the matching queue: `maph_shell::wm::WmActs` with
+`{"queue": [{"Open": "Nca"}]}`, `{"Focus": "Classic"}`, `{"Close": "Nca"}`,
+`{"ToggleCollapse": "Nca"}`, `{"ToggleZoom": "Classic"}`, `{"Move":
+["Classic", 80.0, 60.0]}`, `{"Resize": ["Nca", 420.0, 300.0]}` (tuple variants
+are JSON arrays). `maph_shell::wm::Windows` reads back the open windows, the
+active scene and the rendered (`warm`) scenes.
+
 ### The classic interface (`src/shell/classic/`, scene `9 classic`), the kit and the skin
 
 SVG is the source of truth for interface visuals, and the classic kit is a
@@ -124,9 +178,11 @@ toolkit — real Bevy UI components, not a picture:
   `ClassicActs { queue: Vec<Act> }` resource; `apply_acts` is the only system
   that mutates `Choice` / `NextState` / `SourceView` / exits. Acts:
   `Select(Scene)`, `Open(Scene)`, `Login`, `Quit`, `ToggleSource`. Click a row
-  to select it; double-click, LOGIN or Enter opens it; QUIT leaves. The
-  window takes the kit's frame size (1292×820) while the scene is active and
-  is restored to 1024×1024 on the way out.
+  to select it; double-click, LOGIN or Enter opens that scene's window (a
+  `WmAct::Open` on the window manager — the classic window stays open behind
+  as a frozen frame); QUIT leaves. The classic UI is laid out in percent of
+  its window's content rect (the kit frame's 1292×820 is the desktop, not the
+  scene), and the desktop menu bar lives on the windowing system.
 - **The Figma export** (`classic/svg.rs`, `assets/classic/main_window.svg`) is
   kept as the design source: pressing `V` flips between the kit-built UI and
   the export itself, which the scene's `VelloView` camera draws through
@@ -176,9 +232,11 @@ toolkit — real Bevy UI components, not a picture:
 ### Layout of `src/shell/`
 
 ```
-headless.rs --headless: ScheduleRunner loop, offscreen 1292×820 target, IsDefaultUiCamera
+headless.rs --headless: ScheduleRunner loop, offscreen 1292×820 screen target (chrome camera only)
 main.rs     the one App::new: window, assets, theme, BRP, Vello, scene plugins, dev flags
-scene.rs    Scene state, ActiveScene, Persistent furniture, SDF scene-bar tabs, clear_scene
+scene.rs    Scene state, ActiveScene, Persistent furniture, taskbar tabs, clear_scene
+wm.rs       the windowing system: Windows/WmActs, desktop chrome, per-scene view images,
+            scene sub-viewport camera, custom scene picking pointer
 shot.rs     --screenshot, flag(), and the BRP `Snap` live-shot bridge
 palette.rs  shared card palette, heat ramp, sheet/label/card/img builders
 orbit.rs    the shared orbit camera used by glyphs and play

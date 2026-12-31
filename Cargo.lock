@@ -4045,6 +4045,7 @@ dependencies = [
  "serde_json",
  "tiny-skia-path 0.12.0",
  "usvg 0.51.0",
+ "uuid",
  "wasm-bindgen",
  "web-sys",
  "wgpu",
