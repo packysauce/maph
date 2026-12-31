@@ -25,7 +25,6 @@
 //! fields. `--screenshot PATH` frames at 90 frames (a few sweeps in).
 
 use bevy::prelude::*;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 
 use maph::gauge::Su2;
 use maph::pipeline::link::{
@@ -592,37 +591,6 @@ fn tick(
     }
 }
 
-fn shot_path() -> Option<String> {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    arguments
-        .iter()
-        .position(|argument| argument == "--screenshot")
-        .and_then(|index| arguments.get(index + 1))
-        .cloned()
-}
-
-/// Where a `--screenshot` run writes its frame.
-#[derive(Resource)]
-struct Shot {
-    path: String,
-    frames: u32,
-}
-
-fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
-    shot.frames += 1;
-    // A few sweeps in (90 frames at ~60 fps is ~5 sweeps), then frame and exit.
-    if shot.frames == 90 {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(shot.path.clone()))
-            .observe(
-                |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
-                    exit.write(AppExit::Success);
-                },
-            );
-    }
-}
-
 /// The Standard Model scene.
 pub struct StandardScene;
 
@@ -633,10 +601,7 @@ impl Plugin for StandardScene {
                 Update,
                 (keys, tick).chain().run_if(in_state(Scene::Standard)),
             );
-        if let Some(path) = shot_path() {
-            app.insert_resource(Shot { path, frames: 0 })
-                .add_systems(Update, take_shot.run_if(in_state(Scene::Standard)));
-        }
+        crate::shot::install(app, Scene::Standard, 90);
     }
 }
 

@@ -23,7 +23,7 @@ fn the_odd_squares_are_one_mod_eight() {
 The macro writes the `const _: () = name();` that makes the compiler evaluate the body, the `#[test]`, the registry
 entry and the Lean mirror. No struct to name the sentence, no `witness()` to call, no doctest repeating the call.
 [`crates/maph/examples/the_proof_format.rs`](../crates/maph/examples/the_proof_format.rs) is a runnable template with a
-finished theorem in it: `cargo run --example the_proof_format`.
+finished theorem in it: `cargo run -p maph --example the_proof_format`.
 
 That boundary is the interesting part, and it turns out an SRE already has good words for
 all of it:
@@ -183,7 +183,7 @@ cargo run -p maph -- check    # transcribe, build the examples, break them
 cargo run -p maph -- breakit  # just the broken variants
 cargo run -p maph -- fuzz     # every mirror, compared with fuzz/report.json
 cargo run -p maph -- ledger   # what each receipt stands on
-cargo test                          # the harness's own tests
+cargo test --workspace              # the harness's own tests
 
 cargo run -p two_plus_two           # look at a proof
 cargo run -p generalized_riemann_hypothesis   # a cited root, wired steps, named blanks

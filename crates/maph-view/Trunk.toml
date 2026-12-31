@@ -1,3 +1,8 @@
+# The shell in a browser tab: one page, the whole workbench (scene bar keys
+# 1..8; it starts on the donut because the web has no `--scene`).
+#   trunk build --release --cargo-profile web
+#   trunk serve
+# Features come from maph-view's defaults (bevy3d, registry) — no extra flag.
 [build]
 target = "index.html"
 dist = "dist"

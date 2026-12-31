@@ -36,18 +36,15 @@ use bevy::render::render_resource::{
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::texture::GpuImage;
 use bevy::render::view::Tonemapping;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
-/// Everything the family varies, decided once in the bin's `main`.
+/// Everything the family varies, decided once by the scene's plugin (`em.rs` / `em3.rs`).
 #[derive(Resource, Clone, ExtractResource)]
 #[extract_app(RenderApp)]
 pub struct Spec {
     /// Which scene owns this pump: only it dispatches.
     pub scene: Scene,
-    /// The window's title.
-    pub window: &'static str,
     /// The panel's small title ("maph / electromagnetic field · compute").
     pub panel_title: &'static str,
     /// The panel's headline ("TMz on 128² cells").
@@ -85,15 +82,16 @@ pub struct Spec {
     pub restart_seed: Option<(usize, Vec<u8>)>,
     /// The readout's tail ("gpu" / "gpu 3d").
     pub readout_tail: &'static str,
-    /// The frame a `--screenshot` run waits for when `--frames` is not given.
-    pub default_at: u32,
     /// The family's per-frame slot value for `UniformX::Source` — the plane's Ricker wavelet,
     /// `maph::pipeline::em::source`. Unused by the volume family.
     pub uniform_x_source: fn(u32) -> f32,
 }
 
 /// One dispatch's shape: over the lattice's cells, or over the plot's pixels.
+/// This file is included as two module copies (em, em3) and each floor uses a
+/// subset of the enum, so an unused variant here is not dead code.
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 pub enum Dispatch {
     /// The whole lattice at `step_workgroup`.
     Lattice,
@@ -102,7 +100,9 @@ pub enum Dispatch {
 }
 
 /// What the uniform's third slot carries: the Ricker source, or the camera's turn.
+/// Same two-instances reason as [`Dispatch`].
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 pub enum UniformX {
     /// `maph::pipeline::em::source(step)`.
     Source,
@@ -152,51 +152,23 @@ struct Paused(bool);
 #[derive(Component)]
 struct Readout;
 
-/// Where a `--screenshot` run writes its frame, and how long it has waited.
-#[derive(Resource)]
-struct Shot {
-    path: String,
-    frames: u32,
-    at: u32,
-}
-
-/// Parse the pump's two launch arguments: the screenshot path and the frame to take it at.
-pub fn args_shot_at(default_at: u32) -> (Option<String>, u32) {
-    // A browser has no argv: the web build takes no screenshots and always waits the default.
-    if cfg!(target_arch = "wasm32") {
-        return (None, default_at);
-    }
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let shot = arguments
-        .iter()
-        .position(|argument| argument == "--screenshot")
-        .and_then(|index| arguments.get(index + 1))
-        .cloned();
-    let at = arguments
-        .iter()
-        .position(|argument| argument == "--frames")
-        .and_then(|index| arguments.get(index + 1))
+/// The pump's shot frame: `--frames N`, or this family's default.
+pub fn shot_frame(default_at: u32) -> u32 {
+    crate::shot::flag("--frames")
         .and_then(|frames| frames.parse().ok())
-        .unwrap_or(default_at);
-    (shot, at)
+        .unwrap_or(default_at)
 }
 
-/// Install the pump into the workbench app for one scene: the render
-/// plugin (its own copy, because each scene includes this file as its own
-/// module), the scene's systems gated on `scene`, and the optional shot.
-pub fn install(app: &mut App, scene: Scene, spec: Spec, shot: Option<String>, at: u32) {
+/// Install the pump into the shell app for one scene: the render plugin (its
+/// own copy, because each scene includes this file as its own module), the
+/// scene's systems gated on `scene`, and the optional shot.
+pub fn install(app: &mut App, scene: Scene, spec: Spec, at: u32) {
     app.add_plugins(EmPlugin { spec })
         .init_resource::<Paused>()
         .add_systems(OnEnter(scene), setup)
         .add_systems(Update, (keys, tick).run_if(in_state(scene)));
-    if let Some(path) = shot {
-        app.insert_resource(Shot {
-            path,
-            frames: 0,
-            at,
-        })
-        .add_systems(Update, take_shot.run_if(in_state(scene)));
-    }
+    // The pipeline compiles and the first frames settle inside this window.
+    crate::shot::install(app, scene, at);
 }
 
 fn setup(
@@ -623,20 +595,5 @@ fn dispatch(
             Dispatch::Plot => plot,
         };
         pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
-    }
-}
-
-fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
-    shot.frames += 1;
-    // The pipeline compiles and the first frames settle inside this window.
-    if shot.frames == shot.at {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(shot.path.clone()))
-            .observe(
-                |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
-                    exit.write(AppExit::Success);
-                },
-            );
     }
 }

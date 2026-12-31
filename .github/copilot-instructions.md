@@ -17,7 +17,7 @@ the proof**), a `#[test]` beside it, the registry entry, the citation slot and t
 arithmetic and nothing else — no `struct TheX`, no `witness()`, no doctest repeating the call, no hand-written test.
 `struct` is an older claim form still in the tree; `fn(args) -> bool` is a claim with damaged siblings; `fn(args) ->
 NodeAt` is a function node; `impl` is a product edge. [`crates/maph/examples/the_proof_format.rs`](../crates/maph/examples/the_proof_format.rs)
-is the runnable template — copy it, `cargo run --example the_proof_format`.
+is the runnable template — copy it, `cargo run -p maph --example the_proof_format`.
 
 **The `const fn`s work.** Several of them look like they should not -- arithmetic in loops, `match` on a
 generic, a `while` over indices -- and that is a model training-cutoff artifact, not a bug. Probed on rustc 1.100.1;

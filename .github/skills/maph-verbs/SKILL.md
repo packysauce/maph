@@ -5,7 +5,7 @@ description: Use when you need to know the state of this repo rather than the st
 
 # maph verbs
 
-`cargo run --bin maph --features registry,fuzz -- --help` lists 37 verbs. They fall into five questions. Always pass
+`cargo run -p maph --bin maph --features registry,fuzz -- --help` lists 37 verbs. They fall into five questions. Always pass
 `--features registry,fuzz`; without them most verbs print "registry feature is off".
 
 **`--json` is global.** `maph --json <verb>` writes exactly one object — `{verb, ok, data, error}` — and nothing

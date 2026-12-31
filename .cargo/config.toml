@@ -16,7 +16,8 @@ rustflags = ["-C", "target-cpu=native"]
 [target.x86_64-apple-darwin]
 rustflags = ["-C", "target-cpu=native"]
 
-# The fast dev loop for the workbench (Bevy's setup page, stable items):
+# The fast dev loop for the shell (Bevy's setup page, stable items):
 # dev opt-level 1, deps at 3, bevy linked as a dylib (`fast`).
+# `cargo run` at the root is the shell too; this adds the dylib.
 [alias]
-donut = "run -q -p maph-view --bin workbench --features bevy3d,fast"
+donut = "run -q -p maph-view --features fast"

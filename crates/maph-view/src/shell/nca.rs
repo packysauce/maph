@@ -5,11 +5,11 @@
 //! `Rgba16Float` storage texture. Channel 0 drives the grayscale plot; in RGB mode channels 0..2
 //! are R,G,B and channel 3 is a hidden carrier (a "protein" / "virtual photon").
 //!
-//! `cargo run --features bevy --bin bevy-nca -- --preset worms`
-//! `cargo run --features bevy --bin bevy-nca -- --preset fabric --screenshot out/nca.png`
-//! `cargo run --features bevy --bin bevy-nca -- --preset worms --under-the-hood`
-//! `cargo run --features bevy --bin bevy-nca -- --preset worms --bare [--channel N]`
-//! `cargo run --features bevy --bin bevy-nca -- --seed blanket --palette 2`
+//! `maph-shell --scene nca --preset worms`
+//! `maph-shell --scene nca --preset fabric --screenshot out/nca.png`
+//! `maph-shell --scene nca --preset worms --under-the-hood`
+//! `maph-shell --scene nca --preset worms --bare [--channel N]`
+//! `maph-shell --scene nca --seed blanket --palette 2`
 //!
 //! `--seed blanket` seeds channel 0 from [`maph::pipeline::universe::blanket_derived`]
 //! (the 256x256 perfect map, every 4x4 window exactly once); `--seed gauge` seeds
@@ -17,18 +17,17 @@
 //! (`S` cycles own -> blanket -> gauge); `--palette N` picks the
 //! plot palette (0 gray, 1 ember, 2 ice, 3 orchid, 4 spectrum) and `P` cycles it live.
 //! (`B` toggles the bare grid: nearest-neighbour, no abs, no bloom, no tonemap, no dither;
-//!  `1`-`4` choose the channel in bare mode; `H` toggles the raw readback panel)
+//!  `F1`-`F4` choose the channel in bare mode; `H` toggles the raw readback panel)
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 
-use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
+use bevy::asset::RenderAssetUsages;
 use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::core_pipeline::tonemapping::DebandDither;
-use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
 use bevy::image::ImageSampler;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
@@ -44,15 +43,14 @@ use bevy::render::render_resource::{
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::texture::GpuImage;
 use bevy::render::view::Tonemapping;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
 
 use crate::scene::Scene;
 
 use maph::pipeline::link::{
-    Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, coupled_action, flux_distance,
-    matter_from_blanket, matter_sweep, plaquette, solve_gauss,
+    Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, flux_distance, matter_from_blanket,
+    matter_sweep, plaquette, solve_gauss,
 };
 use maph::pipeline::nca::{CHANNELS, Initial, MultiNca, PALETTES};
 use maph::pipeline::universe::blanket_derived;
@@ -287,11 +285,6 @@ impl Plugin for NcaScene {
                 }
             }
         }
-        let shot = arguments
-            .iter()
-            .position(|a| a == "--screenshot")
-            .and_then(|i| arguments.get(i + 1))
-            .cloned();
 
         // The Bevy Remote Protocol and the base plugins are the app's; this
         // scene adds its compute plugin, its registers and its systems.
@@ -328,10 +321,7 @@ impl Plugin for NcaScene {
                 )
                     .run_if(in_state(Scene::Nca)),
             );
-        if let Some(path) = shot {
-            app.insert_resource(Shot { path, frames: 0 })
-                .add_systems(Update, take_shot.run_if(in_state(Scene::Nca)));
-        }
+        crate::shot::install(app, Scene::Nca, 120);
     }
 }
 
@@ -409,12 +399,6 @@ static RAW_VERSION: AtomicU64 = AtomicU64::new(0);
 
 fn raw_snapshot() -> &'static Mutex<Option<RawSnapshot>> {
     RAW_SNAPSHOT.get_or_init(|| Mutex::new(None))
-}
-
-#[derive(Resource)]
-struct Shot {
-    path: String,
-    frames: u32,
 }
 
 fn setup(
@@ -1276,18 +1260,4 @@ fn readback_state(
         hash,
     };
     *raw_snapshot().lock().expect("snapshot lock") = Some(snapshot);
-}
-
-fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
-    shot.frames += 1;
-    if shot.frames == 120 {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(shot.path.clone()))
-            .observe(
-                |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
-                    exit.write(AppExit::Success);
-                },
-            );
-    }
 }

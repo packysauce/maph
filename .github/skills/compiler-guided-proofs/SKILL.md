@@ -66,11 +66,16 @@ test is there so the same body also runs under the harness.
 **3. Compile it, then spend it.**
 
 ```sh
-cargo build -p maph                   # a build that succeeds has run the proofs
-cargo run --bin maph -- function sine # the signature, the rules, the claims
-cargo run --bin maph -- verify        # all twelve gates, with a table at the end
-cargo run --release --bin maph -- search four-cycles --n 10 --target 17  # a decision, its coverage, its census
+cargo run                                       # the shell: the Bevy workbench (scenes 1..8)
+cargo build -p maph                             # a build that succeeds has run the proofs
+cargo run -p maph --bin maph -- function sine   # the signature, the rules, the claims
+cargo run -p maph --bin maph -- verify          # all twelve gates, with a table at the end
+cargo run --release -p maph --bin maph -- search four-cycles --n 10 --target 17  # a decision, its coverage, its census
 ```
+
+An unspecified cargo verb is the shell: the workspace's `default-members` is `crates/maph-view`, whose default run is
+`maph-shell` (see [`crates/maph-view/README.md`](crates/maph-view/README.md)). Everything else names its package:
+`-p maph`, `--workspace`, `-p maph-view --bin …`.
 
 That is the loop. Nothing here needs a test run to have happened: the proofs are `const` items, so compiling is
 running them.
@@ -158,7 +163,7 @@ trait, and once that existed it exposed a latent bug in `Times`.
 0. 📄 **Copy the template.** [`crates/maph/examples/the_proof_format.rs`](crates/maph/examples/the_proof_format.rs) is
    the format with a finished theorem in it — vocabulary, premise, law, generic sentence, the instance list as a
    `#[maph]` statement, the oracle, and the `#[should_panic]` that proves the check can fail. Copy it to a new name,
-   write your theorem, and `cargo run --example <name>`: a bin that builds has run its proofs, because every
+   write your theorem, and `cargo run -p maph --example <name>`: a bin that builds has run its proofs, because every
    `#[maph]` body is a `const`. When it is right, move the pieces into `src/` — the vocabulary and the law by hand,
    the call sites with `rust-analyzer ssr` — and delete the copy.
 1. ✍️ Write the claim as the user would write it. Do not stub the vocabulary —

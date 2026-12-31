@@ -59,7 +59,7 @@ format landed, and two of the three had been saying something else for months.
 ## the template is runnable
 
 `crates/maph/examples/the_proof_format.rs` is the format with a finished theorem in it — Euler's odd square, chosen
-because the mathematics is not the point. Copy it, rename it, `cargo run --example <name>`: a bin that builds has run
+because the mathematics is not the point. Copy it, rename it, `cargo run -p maph --example <name>`: a bin that builds has run
 its proofs, because every `#[maph]` body is a `const`.
 
 It is the answer to *"what should this look like"* — not the prose. It has six parts in order: vocabulary (const fns),
