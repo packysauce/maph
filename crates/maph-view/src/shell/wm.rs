@@ -43,15 +43,16 @@
 //! (`PointerPress`).
 
 use bevy::camera::{CameraOutputMode, ClearColorConfig, ImageRenderTarget, RenderTarget, Viewport};
+use bevy::picking::cursor::EntityCursor;
 use bevy::picking::events::{
     PointerClick, PointerDrag, PointerDragEnd, PointerDragStart, PointerPress,
 };
-use bevy::picking::pointer::{Location, PointerId, PointerInput};
+use bevy::picking::pointer::{Location, PointerAction, PointerButton, PointerId, PointerInput};
 use bevy::picking::PickingSystems;
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::ui::UiTargetCamera;
-use bevy::window::PrimaryWindow;
+use bevy::window::{PrimaryWindow, SystemCursorIcon};
 use uuid::Uuid;
 
 use crate::classic::kit::{self, Kit};
@@ -197,6 +198,84 @@ struct WinBox(Scene, BoxKind);
 /// The drag anchor: window position when the title-bar drag started.
 #[derive(Component)]
 struct DragAnchor(Vec2);
+
+/// Which part of the window frame is dragged to resize it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum EdgeKind {
+    N,
+    S,
+    E,
+    W,
+    Sw,
+    Se,
+}
+
+/// A resize edge / corner handle of a window.
+#[derive(Component)]
+struct Edge(Scene, EdgeKind);
+
+/// The window rect when an edge drag started.
+#[derive(Component)]
+struct EdgeDrag {
+    scene: Scene,
+    kind: EdgeKind,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+/// The smallest a resize drag lets a window get.
+const MIN_W: f32 = 220.0;
+const MIN_H: f32 = kit::TITLE_H + 32.0;
+
+/// The rect after dragging `kind` by `d` from `base` — the one formula shared
+/// by the live edge drag and the headless `--edge-probe`.
+fn resized_rect(
+    base: (f32, f32, f32, f32),
+    kind: EdgeKind,
+    d: Vec2,
+) -> (f32, f32, f32, f32) {
+    let (bx, by, bw, bh) = base;
+    let (mut x, mut y, mut w, mut h) = (bx, by, bw, bh);
+    match kind {
+        EdgeKind::E => w = (bw + d.x).clamp(MIN_W, DESKTOP.0 - bx),
+        EdgeKind::W => {
+            let nx = (bx + d.x).clamp(0.0, bx + bw - MIN_W);
+            x = nx;
+            w = bx + bw - nx;
+        }
+        EdgeKind::S => h = (bh + d.y).clamp(MIN_H, DESKTOP.1 - by),
+        EdgeKind::N => {
+            let ny = (by + d.y).clamp(MENU_H, by + bh - MIN_H);
+            y = ny;
+            h = by + bh - ny;
+        }
+        EdgeKind::Se => {
+            w = (bw + d.x).clamp(MIN_W, DESKTOP.0 - bx);
+            h = (bh + d.y).clamp(MIN_H, DESKTOP.1 - by);
+        }
+        EdgeKind::Sw => {
+            let nx = (bx + d.x).clamp(0.0, bx + bw - MIN_W);
+            x = nx;
+            w = bx + bw - nx;
+            h = (bh + d.y).clamp(MIN_H, DESKTOP.1 - by);
+        }
+    }
+    (x, y, w, h)
+}
+
+/// The rect after a title-bar drag by `d` from `base` (matches `wm_apply`'s
+/// `Move` clamps).
+fn moved_rect(base: (f32, f32, f32, f32), d: Vec2) -> (f32, f32, f32, f32) {
+    let (bx, by, bw, bh) = base;
+    (
+        (bx + d.x).clamp(-(bw - 80.0), DESKTOP.0 - 80.0),
+        (by + d.y).clamp(MENU_H, DESKTOP.1 - kit::TITLE_H - 2.0),
+        bw,
+        bh,
+    )
+}
 
 pub struct WmPlugin;
 
@@ -630,6 +709,95 @@ fn wm_spawn(
                         ));
                     }
                 });
+
+                // Resize handles along the frame: N / S / E / W edges and the
+                // two bottom corners (the top edge is the 2 px above the title
+                // bar, clear of the box controls). Each carries a resize
+                // cursor and the drag observers; the drag itself goes through
+                // `WmActs` (Move + Resize) like every other window change.
+                for (kind, left, right, top, bottom, width, height, cursor) in [
+                    (
+                        EdgeKind::N,
+                        Some(0.0),
+                        Some(0.0),
+                        Some(0.0),
+                        None,
+                        None,
+                        Some(2.0),
+                        SystemCursorIcon::NsResize,
+                    ),
+                    (
+                        EdgeKind::S,
+                        Some(10.0),
+                        Some(10.0),
+                        None,
+                        Some(0.0),
+                        None,
+                        Some(5.0),
+                        SystemCursorIcon::NsResize,
+                    ),
+                    (
+                        EdgeKind::E,
+                        None,
+                        Some(0.0),
+                        Some(2.0),
+                        Some(10.0),
+                        Some(5.0),
+                        None,
+                        SystemCursorIcon::EwResize,
+                    ),
+                    (
+                        EdgeKind::W,
+                        Some(0.0),
+                        None,
+                        Some(2.0),
+                        Some(10.0),
+                        Some(5.0),
+                        None,
+                        SystemCursorIcon::EwResize,
+                    ),
+                    (
+                        EdgeKind::Sw,
+                        Some(0.0),
+                        None,
+                        None,
+                        Some(0.0),
+                        Some(10.0),
+                        Some(10.0),
+                        SystemCursorIcon::NeswResize,
+                    ),
+                    (
+                        EdgeKind::Se,
+                        None,
+                        Some(0.0),
+                        None,
+                        Some(0.0),
+                        Some(10.0),
+                        Some(10.0),
+                        SystemCursorIcon::NwseResize,
+                    ),
+                ] {
+                    root.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: left.map(px).unwrap_or(Val::Auto),
+                            right: right.map(px).unwrap_or(Val::Auto),
+                            top: top.map(px).unwrap_or(Val::Auto),
+                            bottom: bottom.map(px).unwrap_or(Val::Auto),
+                            width: width.map(px).unwrap_or(Val::Auto),
+                            height: height.map(px).unwrap_or(Val::Auto),
+                            ..default()
+                        },
+                        Edge(scene, kind),
+                        Hit(scene),
+                        EntityCursor::System(cursor),
+                        Pickable::default(),
+                    ))
+                    .observe(press_window)
+                    .observe(begin_edge_drag)
+                    .observe(drag_edge)
+                    .observe(end_edge_drag);
+                }
             });
     }
 }
@@ -646,6 +814,7 @@ fn wm_place(
         Option<&WinStripe>,
         Option<&WinPlaceholder>,
         Option<&WinShot>,
+        Option<&Edge>,
     )>,
     mut titles: Query<(&WinTitleText, &mut TextColor)>,
     mut shots: Query<(&WinShot, &mut Node), Without<WinRoot>>,
@@ -668,7 +837,7 @@ fn wm_place(
         }
     }
     let active = windows.active;
-    for (mut visibility, body, stripe, placeholder, shot) in &mut vis {
+    for (mut visibility, body, stripe, placeholder, shot, edge) in &mut vis {
         let want = if let Some(body) = body {
             if windows.get(body.0).is_some_and(|w| w.collapsed) {
                 Visibility::Hidden
@@ -694,6 +863,12 @@ fn wm_place(
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
+            }
+        } else if let Some(edge) = edge {
+            if windows.get(edge.0).is_some_and(|w| w.collapsed) {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
             }
         } else {
             continue;
@@ -868,6 +1043,15 @@ fn wm_pointer_stage(
             })
             .normalize(None)
         });
+    // The active content area inset by the resize-handle thickness: a mouse
+    // press on a window edge/corner belongs to the chrome's resize handle,
+    // not to the scene UI underneath it.
+    let inner = windows
+        .active
+        .and_then(|scene| windows.get(scene))
+        .filter(|win| !win.collapsed)
+        .map(content_rect)
+        .map(|(x, y, w, h)| (x + 5.0, y, (w - 10.0).max(0.0), (h - 5.0).max(0.0)));
     let id = scene_pointer_id();
     for input in reader.read() {
         if input.pointer_id != PointerId::Mouse {
@@ -876,9 +1060,16 @@ fn wm_pointer_stage(
         let Some(target) = target.clone() else {
             continue;
         };
+        let Some((x, y, w, h)) = inner else {
+            continue;
+        };
+        let pos = input.location.position;
+        if pos.x < x || pos.x > x + w || pos.y < y || pos.y > y + h {
+            continue;
+        }
         let location = Location {
             target,
-            position: input.location.position,
+            position: pos,
         };
         stage
             .0
@@ -959,4 +1150,303 @@ fn click_box(mut click: On<PointerClick>, boxes: Query<&WinBox>, mut acts: ResMu
         });
     }
     click.propagate(false);
+}
+
+/// Start an edge drag: remember the window's rect and which edge.
+fn begin_edge_drag(
+    mut start: On<PointerDragStart>,
+    edges: Query<&Edge>,
+    windows: Res<Windows>,
+    mut commands: Commands,
+) {
+    if start.button != PointerButton::Primary {
+        return;
+    }
+    if let Ok(Edge(scene, kind)) = edges.get(start.event_target())
+        && let Some(win) = windows.get(*scene)
+    {
+        commands.entity(start.event_target()).insert(EdgeDrag {
+            scene: *scene,
+            kind: *kind,
+            x: win.x,
+            y: win.y,
+            w: win.width,
+            h: win.height,
+        });
+    }
+    start.propagate(false);
+}
+
+/// Drag an edge / corner: the new rect goes through `WmActs` as a `Move` (for
+/// the W/N edges, which shift the origin) and a `Resize` — the same queue
+/// every other window change uses.
+fn drag_edge(
+    mut drag: On<PointerDrag>,
+    drags: Query<&EdgeDrag>,
+    mut acts: ResMut<WmActs>,
+) {
+    if drag.button != PointerButton::Primary {
+        return;
+    }
+    if let Ok(edge) = drags.get(drag.event_target()) {
+        let base = (edge.x, edge.y, edge.w, edge.h);
+        let (x, y, w, h) = resized_rect(base, edge.kind, drag.distance);
+        if x != base.0 || y != base.1 {
+            acts.queue.push(WmAct::Move(edge.scene, x, y));
+        }
+        if w != base.2 || h != base.3 {
+            acts.queue.push(WmAct::Resize(edge.scene, w, h));
+        }
+    }
+    drag.propagate(false);
+}
+
+/// End the edge drag.
+fn end_edge_drag(
+    mut end: On<PointerDragEnd>,
+    drags: Query<(), With<EdgeDrag>>,
+    mut commands: Commands,
+) {
+    if drags.contains(end.event_target()) {
+        commands.entity(end.event_target()).remove::<EdgeDrag>();
+    }
+    end.propagate(false);
+}
+
+// -- headless edge-drag probe (`--edge-probe`) -------------------------------
+
+/// `--edge-probe`: drives the real pointer pipeline headlessly with synthetic
+/// `PointerInput` messages — the mouse pointer's messages are mirrored by
+/// `wm_pointer_stage`, so this is the same path a human drag takes. It drags
+/// the classic window's title bar and every edge/corner handle, checks the
+/// `Windows` rect after each drag against `resized_rect` / `moved_rect`, and
+/// prints `edge-probe … OK` lines plus `EDGE_OK` or `EDGE_FAIL`, then exits.
+pub struct EdgeProbePlugin;
+
+impl Plugin for EdgeProbePlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(EdgeProbe::new())
+            .add_systems(Update, edge_probe_run);
+    }
+}
+
+#[derive(Clone)]
+struct ProbeCase {
+    label: &'static str,
+    edge: Option<EdgeKind>,
+    delta: Vec2,
+}
+
+#[derive(Resource)]
+struct EdgeProbe {
+    wait: u32,
+    case: usize,
+    stage: u32,
+    frames_in_stage: u32,
+    base: Option<(f32, f32, f32, f32)>,
+    anchor: Vec2,
+    from: Vec2,
+    failures: usize,
+    passed: usize,
+    cases: Vec<ProbeCase>,
+    finished: bool,
+}
+
+impl EdgeProbe {
+    fn new() -> Self {
+        Self {
+            wait: 0,
+            case: 0,
+            stage: 0,
+            frames_in_stage: 0,
+            base: None,
+            anchor: Vec2::ZERO,
+            from: Vec2::ZERO,
+            failures: 0,
+            passed: 0,
+            finished: false,
+            cases: vec![
+                ProbeCase {
+                    label: "E edge",
+                    edge: Some(EdgeKind::E),
+                    delta: Vec2::new(-300.0, 0.0),
+                },
+                ProbeCase {
+                    label: "S edge",
+                    edge: Some(EdgeKind::S),
+                    delta: Vec2::new(0.0, -200.0),
+                },
+                ProbeCase {
+                    label: "SE corner",
+                    edge: Some(EdgeKind::Se),
+                    delta: Vec2::new(-140.0, -90.0),
+                },
+                ProbeCase {
+                    label: "W edge",
+                    edge: Some(EdgeKind::W),
+                    delta: Vec2::new(40.0, 0.0),
+                },
+                ProbeCase {
+                    label: "N edge",
+                    edge: Some(EdgeKind::N),
+                    delta: Vec2::new(0.0, 30.0),
+                },
+                ProbeCase {
+                    label: "SW corner",
+                    edge: Some(EdgeKind::Sw),
+                    delta: Vec2::new(30.0, 60.0),
+                },
+                ProbeCase {
+                    label: "title drag",
+                    edge: None,
+                    delta: Vec2::new(40.0, 30.0),
+                },
+            ],
+        }
+    }
+}
+
+/// Where on the desktop the drag for `kind` starts (inside that handle).
+fn probe_anchor(base: (f32, f32, f32, f32), kind: Option<EdgeKind>) -> Vec2 {
+    let (x, y, w, h) = base;
+    match kind {
+        None => Vec2::new(x + w * 0.5, y + 1.0 + kit::TITLE_H * 0.5),
+        Some(EdgeKind::N) => Vec2::new(x + w * 0.5, y + 2.0),
+        Some(EdgeKind::S) => Vec2::new(x + w * 0.5, y + h - 3.5),
+        Some(EdgeKind::E) => Vec2::new(x + w - 3.5, y + 1.0 + kit::TITLE_H + (h - 2.0 - kit::TITLE_H) * 0.5),
+        Some(EdgeKind::W) => Vec2::new(x + 3.5, y + 1.0 + kit::TITLE_H + (h - 2.0 - kit::TITLE_H) * 0.5),
+        Some(EdgeKind::Sw) => Vec2::new(x + 5.0, y + h - 7.0),
+        Some(EdgeKind::Se) => Vec2::new(x + w - 5.0, y + h - 7.0),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn edge_probe_run(
+    mut probe: ResMut<EdgeProbe>,
+    mut writer: MessageWriter<PointerInput>,
+    windows: Res<Windows>,
+    headless: Option<Res<crate::headless::Headless>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if probe.finished {
+        return;
+    }
+    if probe.wait < 40 {
+        probe.wait += 1;
+        return;
+    }
+    let Some(headless) = headless else {
+        println!("edge-probe: needs --headless");
+        probe.finished = true;
+        exit.write(AppExit::error());
+        return;
+    };
+    let Some(target) = RenderTarget::Image(ImageRenderTarget {
+        handle: headless.image.clone(),
+        scale_factor: 1.0,
+    })
+    .normalize(None)
+    else {
+        return;
+    };
+    const SETTLE: u32 = 14;
+    const STAGE_FRAMES: u32 = 2;
+
+    // Begin a case: capture the base rect and anchor, then emit hover.
+    if probe.base.is_none() {
+        let Some(win) = windows.get(Scene::Classic) else {
+            return;
+        };
+        let base = (win.x, win.y, win.width, win.height);
+        let case = probe.cases[probe.case].clone();
+        let anchor = probe_anchor(base, case.edge);
+        probe.base = Some(base);
+        probe.anchor = anchor;
+        probe.from = anchor;
+        probe.stage = 0;
+        probe.frames_in_stage = 0;
+    }
+
+    let case = probe.cases[probe.case].clone();
+    let base = probe.base.unwrap_or_default();
+    let emit = probe.frames_in_stage == 0;
+    if emit {
+        let (position, action) = match probe.stage {
+            0 => (
+                probe.anchor,
+                PointerAction::Move {
+                    delta: Vec2::new(0.001, 0.0),
+                },
+            ),
+            1 => (probe.anchor, PointerAction::Press(PointerButton::Primary)),
+            2 | 3 => {
+                let step = case.delta / 2.0;
+                probe.from += step;
+                (probe.from, PointerAction::Move { delta: step })
+            }
+            4 => (probe.from, PointerAction::Release(PointerButton::Primary)),
+            _ => (probe.from, PointerAction::Move { delta: Vec2::ZERO }),
+        };
+        if probe.stage <= 4 {
+            let location = Location { target, position };
+            writer.write(PointerInput::new(PointerId::Mouse, location, action));
+        }
+    }
+    probe.frames_in_stage += 1;
+    if probe.stage < 5 {
+        if probe.frames_in_stage >= STAGE_FRAMES {
+            probe.stage += 1;
+            probe.frames_in_stage = 0;
+        }
+        return;
+    }
+    if probe.frames_in_stage < SETTLE {
+        return;
+    }
+
+    // Settled: compare the window rect against the expected one.
+    let Some(win) = windows.get(Scene::Classic) else {
+        return;
+    };
+    let got = (win.x, win.y, win.width, win.height);
+    let want = match case.edge {
+        None => moved_rect(base, case.delta),
+        Some(kind) => resized_rect(base, kind, case.delta),
+    };
+    let close = |a: f32, b: f32| (a - b).abs() < 0.75;
+    let ok = close(got.0, want.0) && close(got.1, want.1) && close(got.2, want.2) && close(got.3, want.3);
+    println!(
+        "edge-probe {:<10} got ({:.0},{:.0},{:.0},{:.0}) want ({:.0},{:.0},{:.0},{:.0}) {}",
+        case.label,
+        got.0,
+        got.1,
+        got.2,
+        got.3,
+        want.0,
+        want.1,
+        want.2,
+        want.3,
+        if ok { "OK" } else { "FAIL" }
+    );
+    if ok {
+        probe.passed += 1;
+    } else {
+        probe.failures += 1;
+    }
+    probe.case += 1;
+    probe.base = None;
+    probe.stage = 0;
+    probe.frames_in_stage = 0;
+    if probe.case >= probe.cases.len() {
+        probe.finished = true;
+        if probe.failures == 0 {
+            println!("edge-probe {} / {} cases passed", probe.passed, probe.cases.len());
+            println!("EDGE_OK");
+            exit.write(AppExit::Success);
+        } else {
+            println!("edge-probe {} / {} cases passed", probe.passed, probe.cases.len());
+            println!("EDGE_FAIL");
+            exit.write(AppExit::error());
+        }
+    }
 }

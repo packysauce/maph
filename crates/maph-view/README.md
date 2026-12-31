@@ -80,6 +80,21 @@ marked `Chrome`, which `clear_scene` also spares.
   clipped box showing the cropped view image (`WinShot` shifted by the content
   origin): inactive windows just show their last frame (frozen), a scene
   never focused yet shows a title placeholder.
+- **Resize handles**: each window carries six invisible pickable `Edge`
+  handles over its frame — N (top 2 px, above the title bar so the boxes stay
+  clickable), S (bottom 5 px), E/W (5 px sides), and 10×10 SW/SE corners —
+  each with a resize `EntityCursor`. Dragging one records `EdgeDrag` from the
+  window rect at `PointerDragStart`; `drag_edge` computes the new rect with
+  `resized_rect` (min 220×(TITLE_H+32), clamped to the desktop) and pushes
+  `WmAct::Move` (for W/N, which shift the origin) + `WmAct::Resize` into
+  `WmActs`. Handles hide while a window is collapsed. The taskbar floats above
+  windows (`GlobalZIndex 100`), so a window's bottom-right corner sitting
+  under it is covered by the taskbar tabs (resize from another edge, or move
+  it clear). The scene picking mirror skips the outer 5 px of the content
+  area (the resize-handle thickness) so an edge press is not also a scene-UI
+  press.
+- **Headless verification**: `--edge-probe` drives this exact path — see
+  Flags; it verifies title drag, E, S, SE, W, N and SW drags end to end.
 - **Picking**: Bevy UI's picking backend only serves pointers whose render
   target equals the camera's target — and a scene camera targets an image.
   `wm_pointer_stage` / `wm_pointer_emit` mirror the mouse's `PointerInput`
@@ -107,10 +122,16 @@ App-level (read by `main.rs` / `shot.rs`):
 - `--auto-switch <frame>:<name>` — switch scenes at a frame (switch tests with
   no keyboard).
 - `--headless` — no window: the app runs on `ScheduleRunnerPlugin` (60 Hz,
-  `WinitPlugin` off), the scene camera renders into an offscreen
+  `WinitPlugin` off), the screen (chrome) camera renders into an offscreen
   `1292×820` `Rgba8UnormSrgb` target (`headless.rs`), and `--screenshot` /
   BRP `Snap` capture that image with `Screenshot::image`. The BRP loop then
   needs no window, no focus, and never yields black frames.
+- `--edge-probe` (with `--headless`) — after settling, synthesises mouse
+  `PointerInput` messages through the real picking pipeline to drag the
+  classic window's title bar and every resize handle (E, S, SE, W, N, SW),
+  checks `Windows` after each drag against `resized_rect`/`moved_rect`, prints
+  `edge-probe … OK/FAIL` lines and `EDGE_OK` / `EDGE_FAIL`, and exits with the
+  verdict.
 
 Scene-level (read by that scene's plugin): `--atlas`, `--evolve`, `--nca`,
 `--gauge` (donut); `--preset <name>`, `--seed`, `--palette`, `--bare`,

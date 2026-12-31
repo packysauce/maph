@@ -171,6 +171,12 @@ fn main() {
         app.insert_resource(AutoSwitch { at, to, frame: 0 })
             .add_systems(Update, auto_switch);
     }
+    // `--edge-probe` (with `--headless`): synthetic pointer drags over the
+    // window chrome — title bar and every resize edge/corner — checked
+    // against the window manager state; prints EDGE_OK / EDGE_FAIL and exits.
+    if std::env::args().any(|argument| argument == "--edge-probe") {
+        app.add_plugins(wm::EdgeProbePlugin);
+    }
     app.run();
 }
 
