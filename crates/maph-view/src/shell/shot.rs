@@ -10,6 +10,34 @@
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 
+/// BRP hook: spawn an entity carrying this component through the bevy-mcp
+/// bridge (`world.spawn_entity`, value `{"path": "…png"}`) and the primary
+/// window is captured to `path` a few frames later — no exit, unlike
+/// `--screenshot` (live iteration: dial, snap, look, repeat). Registered as
+/// a reflect component so BRP can see it.
+#[derive(Component, Reflect, Default, Clone, Debug)]
+#[reflect(Component)]
+pub struct Snap {
+    pub path: String,
+}
+
+/// Register the live-shot bridge: the `Snap` type for BRP and the system
+/// that fires one capture per `Snap` entity (in every scene).
+pub fn bridge(app: &mut App) {
+    app.register_type::<Snap>().add_systems(Update, take_snap);
+}
+
+/// Each `Snap` entity spawned over BRP fires one capture to its path and is
+/// despawned right away; the image lands a few frames later asynchronously.
+fn take_snap(requests: Query<(Entity, &Snap)>, mut commands: Commands) {
+    for (e, snap) in &requests {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(snap.path.clone()));
+        commands.entity(e).despawn();
+    }
+}
+
 /// Where a `--screenshot` run writes its frame, and how many frames it has
 /// waited while its scene was on screen.
 #[derive(Resource)]

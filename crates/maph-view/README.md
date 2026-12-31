@@ -15,7 +15,9 @@ three things:
 `default-members` entry and its `default-run` is `maph-shell`. The default
 features are exactly what the shell needs — `default = ["registry", "bevy3d"]`
 (`registry` keeps the graph editor's `#[maph]` row registered; `bevy3d` is
-`dep:bevy` plus `bevy/3d_bevy_render`). Nothing needs a `--features` flag.
+`dep:bevy`, `bevy/3d_bevy_render` and the skin's vector stack — `bevy_vello`
+(Vello, SVG by `vello_svg`), `usvg` and `tiny-skia-path`). Nothing needs a
+`--features` flag.
 
 - `cargo donut` (`.cargo/config.toml` alias) adds the `fast` feature: Bevy as a
   dynamic library so rebuilds relink instead of relinking the engine.
@@ -37,6 +39,7 @@ window title; `--scene <name>` picks the start scene.
 | 6 | `em` | electromagnetic field (2d) | TMz on 128² cells, GPU compute |
 | 7 | `em3` | electromagnetic field (3d) | the Yee cube, GPU compute |
 | 8 | `standard` | the standard model | one generation's exact ledger beside three live gauge link fields (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32²) |
+| 9 | `skin` | the skin | SVG-sourced skinning: the sheet and an ornament drawn by Vello (`UiVelloSvg`) and a live `UiVelloScene` beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`) |
 
 Every scene is a `Plugin` in `src/shell/<scene>.rs`: its systems gate on
 `in_state(Scene::…)` and it builds entities in `OnEnter(Scene::…)`.
@@ -66,19 +69,70 @@ Scene-level (read by that scene's plugin): `--atlas`, `--evolve`, `--nca`,
 
 `bevy::remote` is on natively, so the bevy-mcp bridge drives the window at
 `127.0.0.1:15702` — entities, components and resources, no restarts. (No web
-transport; the browser build has no BRP.)
+transport; the browser build has no BRP.) A `maph_shell::shot::Snap { path }`
+entity spawned over BRP captures the window to `path` without exiting (in any
+scene) — see `shot::bridge`.
+
+### The skin (`src/shell/skin/`, scene `9 skin`)
+
+SVG is the source of truth for interface visuals, two ways:
+
+- **SDF atlas + `UiMaterial`** (`sdf.rs`, `material.rs`, `assets/skin/skin.wgsl`).
+  On the first entry to the `skin` scene, `usvg` parses `assets/skin/shell.svg`;
+  every `<path id="…">` is flattened (`usvg` segments: lines, subdivided quads
+  and cubics, arcs already converted), moved into sheet space by the node's
+  absolute transform, and rasterised as the **exact signed distance** per texel
+  — unsigned distance to the nearest segment, sign from the fill rule's winding
+  / even-odd crossings. Entries become cells in an `R8Unorm` atlas
+  (`0.5 + 0.5·d/SPREAD`, clamped to ±1; `SPREAD = 10` texels, so cell borders
+  all decode to +1 and bilinear filtering cannot bleed between cells).
+  Any `Node` carrying [`skin::SkinNode`] gets a `SkinMaterial` in its layout
+  rect (`MaterialNode`): the fragment shader samples the distance, derives
+  anti-aliasing from `fwidth(sd)`, and composes fill (with a sheen), a rim band
+  (`rim_width`, `rim_inset`) carrying a slow running wave, and an outside halo
+  (`glow_radius`). Heat: `Hovered` (picking) → 1.0, `Pressed` (`Button` from
+  `bevy::ui_widgets`) → 1.7, animated into the uniform by `material::animate`:
+
+  ```rust
+  commands.spawn((
+      Node { width: px(210.0), height: px(79.0), ..default() },
+      SkinNode::new("button")
+          .fill(Color::srgb(0.07, 0.05, 0.2))
+          .rim(CYAN)
+          .glow(CYAN, 5.0)
+          .rim_width(2.2)
+          .rim_inset(2.2),
+      bevy::ui_widgets::Button,          // PointerPress inserts `Pressed`
+  ));
+  ```
+
+  The sheet's shape ids: `card`, `button`, `chip`, `ring`, `star4`, `diamond`,
+  `chevron`, `hex` (add a path with an `id` and it is in the atlas on the next
+  run; `SkinNode` logs a warning for unknown names).
+- **Vello** (`bevy_vello 0.15`, `VelloPlugin` in `main.rs`): the same sheet and
+  an ornament (`assets/skin/ornament.svg`) as `UiVelloSvg` nodes in UI space,
+  plus a hand-built `UiVelloScene` (kurbo shapes → `vello::Scene`) rewritten
+  every frame in `skin/scene.rs`. Vello composes on cameras carrying
+  `VelloView` (the `skin` scene's camera is the only one that has it).
+
+Note: the `SDF` cell pads ~7% on each side (the 10-texel SPREAD margin), so a
+node's visible silhouette is inset from its layout rect by that fraction; give
+children padding accordingly (the demo card uses 56/44 px on a 360×340 node).
 
 ### Layout of `src/shell/`
 
 ```
-main.rs     the one App::new: window, assets, theme, BRP, scene plugins, dev flags
+main.rs     the one App::new: window, assets, theme, BRP, Vello, scene plugins, dev flags
 scene.rs    Scene state, ActiveScene, Persistent furniture, scene bar, clear_scene
-shot.rs     --screenshot and the flag() helper
+shot.rs     --screenshot, flag(), and the BRP `Snap` live-shot bridge
 palette.rs  shared card palette, heat ramp, sheet/label/card/img builders
 orbit.rs    the shared orbit camera used by glyphs and play
 donut/      mod.rs (the app), machine (GPU readback machine), gauge (WGSL surface),
             party (theme), feathers (chrome), atlas (every torus on one screen)
 graph/      the editor: mod.rs, editor.rs, editor/{doc,inspector,interact,view}.rs
+skin/       mod.rs (atlas resource, attach/animate wiring), sdf.rs (usvg → SDF atlas,
+            tests), material.rs (SkinMaterial UiMaterial, SkinNode, heat test),
+            scene.rs (the `skin` showcase + the live vello scene)
 em_pump.rs  the one compute pump, included twice via #[path] (em.rs, em3.rs)
 nca.rs, glyphs.rs, play.rs, standard.rs
 ```

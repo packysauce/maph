@@ -23,6 +23,7 @@
 //! 6 em     · the 2D electromagnetic field (TMz, compute)
 //! 7 em3    · the 3D electromagnetic field (Yee cube, compute)
 //! 8 standard · the Standard Model: one generation's exact table (multiplets, 6Y, anomalies, gauge sector) beside the three gauge link fields live (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32² triangular)
+//! 9 skin   · SVG-sourced skinning: the sheet and ornament drawn by vello (`UiVelloSvg`, a live `UiVelloScene`) beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`)
 //! ```
 //!
 //! Scene-specific flags still work as before: they are read from the
@@ -51,6 +52,7 @@ mod palette;
 mod play;
 mod scene;
 mod shot;
+mod skin;
 mod standard;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
@@ -104,11 +106,17 @@ fn main() {
         bevy::remote::RemotePlugin::default(),
         bevy::remote::http::RemoteHttpPlugin::default(),
     ));
+    // Vello: the vector renderer the skin draws its SVG sources with (UI-space
+    // `UiVelloSvg` / `UiVelloScene` compose on cameras carrying `VelloView`).
+    app.add_plugins(bevy_vello::VelloPlugin::default());
+    // (The UI widget state machines — `Button`'s `Pressed` — come with
+    // `FeathersPlugins`; the skin reads `Pressed` beside picking's `Hovered`.)
     app.insert_resource(UiTheme(create_dark_theme()))
         .insert_resource(ClearColor(Color::srgb(0.018, 0.020, 0.026)))
         .insert_state(start)
         .add_plugins((
             scene::SceneBarPlugin,
+            skin::SkinPlugin,
             donut::DonutScene,
             nca::NcaScene,
             graph::GraphScene,
@@ -117,7 +125,11 @@ fn main() {
             em::EmScene,
             em3::Em3Scene,
             standard::StandardScene,
+            skin::SkinScene,
         ));
+    // The live-shot bridge: a `shot::Snap` entity spawned over BRP captures
+    // the window to its path without exiting (any scene).
+    shot::bridge(&mut app);
 
     // development helpers: exit after N frames (lets a scripted run end),
     // and switch scenes at a frame (exercise a switch with no keyboard).

@@ -32,11 +32,12 @@ pub enum Scene {
     Em,
     Em3,
     Standard,
+    Skin,
 }
 
 impl Scene {
     /// Every scene, in digit-key order.
-    pub const ALL: [Scene; 8] = [
+    pub const ALL: [Scene; 9] = [
         Scene::Donut,
         Scene::Nca,
         Scene::Graph,
@@ -45,6 +46,7 @@ impl Scene {
         Scene::Em,
         Scene::Em3,
         Scene::Standard,
+        Scene::Skin,
     ];
 
     /// The name on the bar and on `--scene`.
@@ -58,6 +60,7 @@ impl Scene {
             Scene::Em => "em",
             Scene::Em3 => "em3",
             Scene::Standard => "standard",
+            Scene::Skin => "skin",
         }
     }
 
@@ -72,6 +75,7 @@ impl Scene {
             Scene::Em => "electromagnetic field · 2d",
             Scene::Em3 => "electromagnetic field · 3d",
             Scene::Standard => "the standard model",
+            Scene::Skin => "the skin",
         }
     }
 
@@ -186,7 +190,7 @@ fn scene_keys(
     current: Res<State<Scene>>,
     mut next: ResMut<NextState<Scene>>,
 ) {
-    const DIGITS: [KeyCode; 8] = [
+    const DIGITS: [KeyCode; 9] = [
         KeyCode::Digit1,
         KeyCode::Digit2,
         KeyCode::Digit3,
@@ -195,6 +199,7 @@ fn scene_keys(
         KeyCode::Digit6,
         KeyCode::Digit7,
         KeyCode::Digit8,
+        KeyCode::Digit9,
     ];
     for (i, key) in DIGITS.iter().enumerate() {
         if keys.just_pressed(*key) && *current.get() != Scene::ALL[i] {

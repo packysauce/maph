@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <!-- The ornament the shell's skin scene hands to vello (`UiVelloSvg`):
+       a synthwave compass — rings, an eight-point star with a gradient, the
+       horizon arc and the centre diamond. Everything is vector; vello
+       rasterises it per frame at the window's own pixel grid. -->
+  <defs>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd479"/>
+      <stop offset="0.55" stop-color="#ff3fd0"/>
+      <stop offset="1" stop-color="#5a2bd8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="94" fill="none" stroke="#3fe0ff" stroke-width="1.4"/>
+  <circle cx="100" cy="100" r="86" fill="none" stroke="#ff3fd0" stroke-width="0.7" stroke-opacity="0.7"/>
+  <path d="M 100 14 L 113 87 L 186 100 L 113 113 L 100 186 L 87 113 L 14 100 L 87 87 Z" fill="url(#star)" fill-opacity="0.82"/>
+  <path d="M 60 40 L 78 78 L 40 60 Z M 140 40 L 122 78 L 160 60 Z M 60 160 L 78 122 L 40 140 Z M 140 160 L 122 122 L 160 140 Z" fill="#b48cff" fill-opacity="0.55"/>
+  <circle cx="100" cy="100" r="34" fill="none" stroke="#3fe0ff" stroke-width="1.1"/>
+  <path d="M 100 78 L 122 100 L 100 122 L 78 100 Z" fill="#ffffff" fill-opacity="0.92"/>
+  <path d="M 22 142 A 84 84 0 0 0 178 142" fill="none" stroke="#ff3fd0" stroke-width="1.2"/>
+  <path d="M 34 158 A 72 72 0 0 0 166 158" fill="none" stroke="#3fe0ff" stroke-width="0.8" stroke-opacity="0.8"/>
+</svg>

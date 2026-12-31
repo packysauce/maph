@@ -89,7 +89,6 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{PrimitiveTopology, TextureFormat, TextureUsages};
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::view::Tonemapping;
-use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::shader::Shader;
 
 use maph::pipeline::donut::{CELLS, SIDE, popcount};
@@ -113,16 +112,6 @@ use machine::*;
 const PIXELS: u32 = SIDE as u32;
 /// Auto-run advances one class every N frames.
 /// emitter reads; `DONUT_CHECKPOINT` overrides).
-
-/// BRP hook: spawn an entity carrying this component through the bevy-mcp
-/// bridge (`world.spawn_entity`, value `{"path": "…png"}`) and the primary
-/// window is captured to `path` a few frames later — no exit, unlike
-/// `--screenshot`. Registered as a reflect component so BRP can see it.
-#[derive(Component, Reflect, Clone, Debug)]
-#[reflect(Component)]
-pub struct Snap {
-    pub path: String,
-}
 
 /// On the web the query string is the command line: `?mode=gauge`
 /// becomes `--gauge` and so on, so the pane's URL IS the launch flags.
@@ -261,7 +250,6 @@ impl Plugin for DonutScene {
         ))
         .register_type::<Theme>()
         .register_type::<Party>()
-        .register_type::<Snap>()
         .register_type::<Orbit>()
         .insert_resource(Party(true))
         .insert_resource(Theme::party())
@@ -298,7 +286,6 @@ impl Plugin for DonutScene {
                 nca_reconfigure,
                 state_upload,
                 surface_cam,
-                take_snap,
             )
                 .run_if(in_state(crate::scene::Scene::Donut)),
         );
@@ -1320,15 +1307,4 @@ fn seed_class(host: &Host) -> usize {
         .iter()
         .position(|mask| *mask == host.seed)
         .unwrap_or(0)
-}
-
-/// Each `Snap` entity spawned over BRP fires one capture to its path and is
-/// despawned right away; the image lands a few frames later asynchronously.
-fn take_snap(requests: Query<(Entity, &Snap)>, mut commands: Commands) {
-    for (e, snap) in &requests {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(snap.path.clone()));
-        commands.entity(e).despawn();
-    }
 }
