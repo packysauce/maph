@@ -13,9 +13,7 @@
 //! chrome stays (its radio is the way back). The three columns live in a
 //! node that leaves the right 232 px free for that chrome.
 
-use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use maph::pipeline::donut::{SIDE as DONUT_SIDE, bit, ring_step};
 use maph::pipeline::link::{
@@ -27,58 +25,16 @@ use maph::structure::su2_lattice::{Su2Links, UNITS, action_of, plaquette as su2_
 use maph::structure::triangular::Triangular;
 
 use super::machine::Host;
+use crate::palette::{DIM, INK, TITLE, card_bg, heat, img, label, rgba};
 
 /// Marks the atlas overlay root (shown only in `Mode::Atlas`).
 #[derive(Component)]
 pub struct AtlasRoot;
 
-const CARD: Color = Color::srgb(0.051, 0.043, 0.133);
-const EDGE: Color = Color::srgb(0.227, 0.165, 0.416);
-const TITLE: Color = Color::srgb(1.0, 0.55, 0.94);
-const DIM: Color = Color::srgb(0.545, 0.569, 0.788);
-const INK: Color = Color::srgb(0.847, 0.863, 1.0);
-
 const OFF: [u8; 3] = [16, 14, 40];
 const GOLDRGB: [u8; 3] = [255, 212, 121];
 const VOIDRGB: [u8; 3] = [10, 8, 28];
 const TRI: [[u8; 3]; 3] = [[255, 212, 121], [255, 80, 208], [140, 255, 208]];
-const HEAT: [[f32; 3]; 5] = [
-    [10.0, 8.0, 28.0],
-    [58.0, 26.0, 128.0],
-    [192.0, 32.0, 160.0],
-    [255.0, 212.0, 121.0],
-    [255.0, 255.0, 255.0],
-];
-
-fn heat(t: f32) -> [u8; 3] {
-    let p = t.clamp(0.0, 1.0) * 4.0;
-    let i = (p.floor() as usize).min(3);
-    let f = p - i as f32;
-    let (a, b) = (HEAT[i], HEAT[i + 1]);
-    [
-        (a[0] + (b[0] - a[0]) * f) as u8,
-        (a[1] + (b[1] - a[1]) * f) as u8,
-        (a[2] + (b[2] - a[2]) * f) as u8,
-    ]
-}
-
-fn rgba(w: usize, h: usize, rgb: &[u8]) -> Image {
-    let mut data = Vec::with_capacity(w * h * 4);
-    for p in rgb.chunks_exact(3) {
-        data.extend_from_slice(&[p[0], p[1], p[2], 255]);
-    }
-    Image::new(
-        Extent3d {
-            width: w as u32,
-            height: h as u32,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        data,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::default(),
-    )
-}
 
 struct AtlasImages {
     machine: Handle<Image>,
@@ -244,44 +200,6 @@ fn build_images(host: &Host, images: &mut Assets<Image>) -> AtlasImages {
     }
 }
 
-fn label(font: &Handle<Font>, size: f32, color: Color, s: &str) -> (Text, TextFont, TextColor) {
-    (
-        Text::new(s.to_string()),
-        TextFont {
-            font: font.clone().into(),
-            font_size: FontSize::Px(size),
-            ..default()
-        },
-        TextColor(color),
-    )
-}
-
-fn card_bg() -> impl Bundle {
-    (
-        Node {
-            flex_direction: FlexDirection::Column,
-            row_gap: px(3),
-            padding: UiRect::all(px(6)),
-            border: UiRect::all(px(1)),
-            border_radius: BorderRadius::all(px(8)),
-            ..default()
-        },
-        BackgroundColor(CARD),
-        BorderColor::all(EDGE),
-    )
-}
-
-fn img(handle: &Handle<Image>, w: f32, h: f32) -> (ImageNode, Node) {
-    (
-        ImageNode::new(handle.clone()),
-        Node {
-            width: px(w),
-            height: px(h),
-            ..default()
-        },
-    )
-}
-
 /// Spawn the atlas overlay (hidden; `atlas_layout` shows it in `Mode::Atlas`).
 pub fn spawn(
     commands: &mut Commands,
@@ -443,7 +361,7 @@ pub fn spawn(
                         &mono,
                         10.0,
                         DIM,
-                        "plaquette action 2 − tr ∈ 0..4 · seed 1",
+                        "plaquette action 2 − tr in 0..4 · seed 1",
                     ));
                     c.spawn(img(&a.su2, 110.0, 110.0));
                 });
@@ -459,7 +377,7 @@ pub fn spawn(
                         &mono,
                         10.0,
                         DIM,
-                        "chamber · θ,E ∈ Z/65536 on 256² Links",
+                        "chamber · θ,E in Z/65536 on 256² Links",
                     ));
                 });
                 col.spawn(card_bg()).with_children(|c| {

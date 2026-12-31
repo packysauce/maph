@@ -20,6 +20,7 @@
 //! 5 play   · the fullscreen Material2d piece (play.wesl)
 //! 6 em     · the 2D electromagnetic field (TMz, compute)
 //! 7 em3    · the 3D electromagnetic field (Yee cube, compute)
+//! 8 standard · the Standard Model: one generation's exact table (multiplets, 6Y, anomalies, gauge sector) beside the three gauge link fields live (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32² triangular)
 //! ```
 //!
 //! Scene-specific flags still work as before: they are read from the
@@ -44,8 +45,10 @@ mod glyphs;
 mod graph;
 mod nca;
 mod orbit;
+mod palette;
 mod play;
 mod scene;
+mod standard;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
@@ -118,6 +121,7 @@ fn main() {
             play::PlayScene,
             em::EmScene,
             em3::Em3Scene,
+            standard::StandardScene,
         ));
 
     // development helpers: exit after N frames (lets a scripted run end),

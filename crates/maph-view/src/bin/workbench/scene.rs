@@ -31,11 +31,12 @@ pub enum Scene {
     Play,
     Em,
     Em3,
+    Standard,
 }
 
 impl Scene {
     /// Every scene, in digit-key order.
-    pub const ALL: [Scene; 7] = [
+    pub const ALL: [Scene; 8] = [
         Scene::Donut,
         Scene::Nca,
         Scene::Graph,
@@ -43,6 +44,7 @@ impl Scene {
         Scene::Play,
         Scene::Em,
         Scene::Em3,
+        Scene::Standard,
     ];
 
     /// The name on the bar and on `--scene`.
@@ -55,6 +57,7 @@ impl Scene {
             Scene::Play => "play",
             Scene::Em => "em",
             Scene::Em3 => "em3",
+            Scene::Standard => "standard",
         }
     }
 
@@ -68,6 +71,7 @@ impl Scene {
             Scene::Play => "play · the piece",
             Scene::Em => "electromagnetic field · 2d",
             Scene::Em3 => "electromagnetic field · 3d",
+            Scene::Standard => "the standard model",
         }
     }
 
@@ -82,17 +86,28 @@ impl Scene {
 #[derive(Component)]
 pub struct Chrome;
 
-/// App furniture: everything that existed before the first frame (the
+/// App furniture: everything that existed before any scene entered (the
 /// window and its monitor, plugin-installed observers, the remote
 /// protocol's registry, the picking pointer, …). Written once by
-/// [`mark_furniture`] at `PostStartup`; [`clear_scene`] never touches it.
+/// [`mark_furniture`] in the startup `StateTransition` schedule;
+/// [`clear_scene`] never touches it.
 #[derive(Component)]
 pub struct Persistent;
 
-/// Stamp every entity that exists at `PostStartup` as [`Persistent`]. A
-/// scene's entities are all born later, in `OnEnter`, so the two sets
-/// never overlap.
-fn mark_furniture(mut commands: Commands, all: Query<Entity>) {
+/// Stamp every entity that exists before the first scene's `OnEnter` as
+/// [`Persistent`].
+///
+/// This runs inside the startup-state `StateTransition` schedule, ordered
+/// before `EnterSchedules`: Bevy places that schedule *before* `PreStartup`
+/// (it is where the initial state's `OnEnter` runs), so a `PostStartup`
+/// stamp would already include the first scene's entities — which then
+/// survive every later switch. `Local<bool>` makes it one-shot; the
+/// schedule also runs after `PreUpdate` each frame.
+fn mark_furniture(mut commands: Commands, all: Query<Entity>, mut done: Local<bool>) {
+    if *done {
+        return;
+    }
+    *done = true;
     for e in &all {
         commands.entity(e).insert(Persistent);
     }
@@ -122,7 +137,10 @@ impl Plugin for SceneBarPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ActiveScene(Scene::default()))
             .add_plugins(ExtractResourcePlugin::<ActiveScene>::default())
-            .add_systems(PostStartup, mark_furniture)
+            .add_systems(
+                bevy::state::state::StateTransition,
+                mark_furniture.before(bevy::state::state::StateTransitionSystems::EnterSchedules),
+            )
             .add_systems(Startup, spawn_bar)
             .add_systems(Update, (scene_keys, paint_bar));
         for scene in Scene::ALL {
@@ -168,7 +186,7 @@ fn scene_keys(
     current: Res<State<Scene>>,
     mut next: ResMut<NextState<Scene>>,
 ) {
-    const DIGITS: [KeyCode; 7] = [
+    const DIGITS: [KeyCode; 8] = [
         KeyCode::Digit1,
         KeyCode::Digit2,
         KeyCode::Digit3,
@@ -176,6 +194,7 @@ fn scene_keys(
         KeyCode::Digit5,
         KeyCode::Digit6,
         KeyCode::Digit7,
+        KeyCode::Digit8,
     ];
     for (i, key) in DIGITS.iter().enumerate() {
         if keys.just_pressed(*key) && *current.get() != Scene::ALL[i] {
@@ -220,6 +239,10 @@ fn set_title(scene: Res<State<Scene>>, mut windows: Query<&mut Window, With<Prim
 /// `Add<Window>` observer that attaches `SyncToRenderWorld`, say — leaves
 /// the window alive but stops new scenes from presenting, and despawning
 /// the monitor entity closes the window outright ("No windows are open").
+/// `Observer` and `PointerId` entities are excluded outright as well:
+/// observers exist before the stamp (so are `Persistent`) or ride on their
+/// target's `ObservedBy`, and the picking pointer is spawned on first
+/// input, long after the stamp.
 fn clear_scene(
     mut commands: Commands,
     roots: Query<
@@ -231,6 +254,8 @@ fn clear_scene(
             Without<Monitor>,
             Without<ChildOf>,
             Without<bevy::ecs::resource::IsResource>,
+            Without<bevy::ecs::observer::Observer>,
+            Without<bevy::picking::pointer::PointerId>,
         ),
     >,
 ) {
