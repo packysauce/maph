@@ -2,11 +2,13 @@
 name = "maph-view"
 version = "0.1.0"
 edition = "2024"
+# `cargo run` at the workspace root (this crate is the one default member)
+# starts the shell: the Bevy workbench, one window, every scene.
+default-run = "maph-shell"
 
-# the core stays dependency-free; this sibling carries the rendering —
-# png now, bevy when the gallery wants engine-grade — the user's own
-# line: the mathematical core, then the other crates import whatever
-# silliness they want
+# The core stays dependency-free; this sibling carries the rendering: the
+# shell (the Bevy app, `src/shell/`), the PNG example gallery, and the
+# small helper binaries (CPU renderer, NCA verifier, web packer).
 [dependencies]
 maph = { path = "../maph", default-features = false, features = ["std", "registry", "search"] }
 maph-macros = { path = "../maph-macros" }
@@ -78,13 +80,14 @@ wasm-bindgen = "=0.2.121"
 web-sys = { version = "0.3", features = ["Window", "Document", "Element", "Location", "HtmlElement"] }
 
 [features]
-# `#[maph]` writes its registry rows behind `#[cfg(feature = "registry")]`, and that cfg is read in the crate that
-# *writes* the claim, not in `maph`. Declaring it here is what makes the editor's statement a row in this binary's
-# registry; without it the statement is still a compile-time check and a test, and the row is silently absent.
-default = ["registry"]
+# The shell is the default build: `cargo run` at the root must not need a feature flag.
+# `registry` stays on because `#[maph]` writes its rows behind `#[cfg(feature = "registry")]`
+# in the crate that writes the claim (the graph editor's doc), not in `maph`; without it the
+# statement is still a compile-time check and a test, and the row is silently absent.
+default = ["registry", "bevy3d"]
 bevy = ["dep:bevy"]
+# The shell's scenes need the 3D renderer (donut, glyphs, em3); the 2D half alone is `bevy`.
 bevy3d = ["bevy", "bevy/3d_bevy_render"]
-glyphs = ["bevy", "bevy/3d_bevy_render"]
 # The fast dev loop (Bevy's setup page): bevy as a dynamic library so each
 # rebuild relinks against libbevy_dylib instead of re-linking the engine.
 # Native-only and dev-only — never for wasm/shipping builds or trunk.
@@ -92,8 +95,8 @@ fast = ["bevy", "bevy/dynamic_linking"]
 registry = []
 
 [[bin]]
-name = "workbench"
-path = "src/bin/workbench/main.rs"
+name = "maph-shell"
+path = "src/shell/main.rs"
 required-features = ["bevy3d"]
 
 [[bin]]

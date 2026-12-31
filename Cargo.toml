@@ -21,16 +21,18 @@ members = [
 ]
 resolver = "3"
 
+default-members = ["crates/maph-view"]
+
 # `number::limbs` wraps its two-complement limbs intentionally, so the test
 # profile keeps overflow checks off: checked arithmetic would panic on correct code.
 [profile.test]
 overflow-checks = false
 
-[profile.dev]
 # Bevy's setup page: a little optimization for our crate, full for deps.
+[profile.dev]
 opt-level = 1
 
-# The workbench runs from the dev profile; unoptimized dependencies put the
+# The shell runs from the dev profile; unoptimized dependencies put the
 # renderer's whole stack (wgpu, naga, bevy_render) in debug codegen, which is
 # where the laptop's heat went. Optimize every dependency once; our crate stays
 # at dev opt-level 1 so rebuilds stay quick.

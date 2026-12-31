@@ -9,13 +9,12 @@
 //! opens directly. `import.meta.url` inside the glue is harmless because the
 //! wasm path is a full data URL and no relative resolution happens.
 //!
-//! Usage: pack_web.rs <dist_dir> <out.html> [--probe]
+//! Usage: pack-web <dist_dir> <out.html> [--probe]
 //!   --probe injects a never-hiding status corner (console/error capture +
 //!   adapter probe) for diagnosing a black frame inside an embedded webview.
 //!
-//! Build: rustc -O play/tools/pack_web.rs -o /tmp/pack_web
-//! Lane:  trunk build --release -C Trunk-donut.toml --features bevy3d
-//!        /tmp/pack_web play/dist-donut /tmp/web/donut.html
+//! Lane:  trunk build --release --cargo-profile web --dist dist
+//!        cargo run -p maph-view --bin pack-web -- dist out/shell.html
 use std::fs;
 use std::path::Path;
 

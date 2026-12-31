@@ -25,10 +25,9 @@ pub struct EmScene;
 
 impl Plugin for EmScene {
     fn build(&self, app: &mut App) {
-        let (shot, at) = pump::args_shot_at(120);
+        let at = pump::shot_frame(120);
         let spec = Spec {
             scene: Scene::Em,
-            window: "maph · electromagnetic field (compute)",
             panel_title: "maph / electromagnetic field · compute",
             headline: format!("TMz on {SIZE}\u{b2} cells"),
             blurb: "Two dispatches a step: H from the old E, then E from the new H. The kernel — the \
@@ -49,9 +48,8 @@ impl Plugin for EmScene {
             field_bytes: (SIZE * SIZE * core::mem::size_of::<f32>()) as u64,
             restart_seed: None,
             readout_tail: "gpu",
-            default_at: 120,
             uniform_x_source: |step| source(step as usize),
         };
-        pump::install(app, Scene::Em, spec, shot, at);
+        pump::install(app, Scene::Em, spec, at);
     }
 }

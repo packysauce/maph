@@ -1,7 +1,0 @@
-[build]
-target = "donut.html"
-dist = "dist-donut"
-
-[serve]
-addresses = ["127.0.0.1"]
-port = 8082

@@ -10,12 +10,10 @@
 //! uploaded once at setup and only deltas move through the machine.
 
 use std::borrow::Cow;
-use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 
-use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::prelude::*;
 use bevy::render::Render;
@@ -26,17 +24,16 @@ use bevy::render::render_resource::{
     AsBindGroup, BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries,
     Buffer, BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
     ComputePipelineDescriptor, PipelineCache, RenderPipelineDescriptor, ShaderStages, ShaderType,
-    SpecializedMeshPipelineError, StorageTextureAccess, TextureFormat, UniformBuffer,
+    StorageTextureAccess, TextureFormat,
     binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d, uniform_buffer},
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{RenderApp, RenderSystems};
 use bevy::shader::{Shader, ShaderRef};
 
-use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
+use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, primitive};
 use maph::pipeline::nca::{MultiField, MultiNca};
 
 use super::party::Theme;
@@ -689,7 +686,7 @@ impl Host {
     /// One NCA step: the CPU reference field advances through the same
     /// kernel the GPU runs; the panel reports their drift.
     pub fn nca_step(&mut self) {
-        let next = self.field.step(&self.nca);
+        let _next = self.field.step(&self.nca);
         self.step += 1;
         self.generation += 1;
     }
@@ -764,11 +761,8 @@ pub fn frame_of(host: &Host) -> Frame {
 
 #[derive(Clone)]
 pub struct Readback {
-    pub version: u64,
     pub step: u64,
     pub class: usize,
-    pub bits: Vec<bool>,
-    pub moved: Vec<bool>,
     /// The match verdict: how many of the 256 cells agree with the CPU.
     pub matches: usize,
     pub healed: bool,
@@ -878,7 +872,6 @@ pub struct DonutPipeline {
     pub nbr: Buffer,
     pub nca_a: Buffer,
     pub nca_b: Buffer,
-    pub nca_staging: Buffer,
     pub delta: Buffer,
     pub params: Buffer,
     pub staging: Buffer,
@@ -1018,11 +1011,6 @@ pub fn init_pipeline(
         nca_words,
         BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
     );
-    let nca_staging = buffer(
-        "donut.nca_readback",
-        nca_words,
-        BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-    );
     // The paint uniform: binding 3 of the kernel module (the palette
     // index). The donut's own look predates the palette — 0 = gray keeps
     // it, and the buffer exists because the module validates against it.
@@ -1045,7 +1033,6 @@ pub fn init_pipeline(
         nbr,
         nca_a,
         nca_b,
-        nca_staging,
         delta: buffer(
             "donut.delta",
             words,
@@ -1335,12 +1322,10 @@ pub fn readback(
 
     let mut matches = 0usize;
     let mut bits = vec![false; CELLS];
-    let mut moved = vec![false; CELLS];
     for cell in 0..CELLS {
         let gpu_bit = values[cell * 4] > 0.5;
         let cpu_bit = frame.expected[cell] > 0.5;
         bits[cell] = gpu_bit;
-        moved[cell] = values[cell * 4 + 1] > 0.5;
         if gpu_bit == cpu_bit {
             matches += 1;
         }
@@ -1378,13 +1363,10 @@ pub fn readback(
             exp
         );
     }
-    let version = READBACK_VERSION.fetch_add(1, Ordering::SeqCst) + 1;
+    READBACK_VERSION.fetch_add(1, Ordering::SeqCst);
     *readback_slot().lock().expect("readback lock") = Some(Readback {
-        version,
         step: frame.step as u64,
         class: frame.class as usize,
-        bits,
-        moved,
         matches,
         healed,
     });

@@ -9,16 +9,12 @@
 //! The register discipline is the FPGA one: data registers hold state
 //! (uploaded once at setup), controls ride in their own register.
 
-use std::borrow::Cow;
-use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 use bevy::asset::Asset;
 use bevy::prelude::*;
 use bevy::render::mesh::MeshVertexBufferLayoutRef;
-use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
-};
+use bevy::render::render_resource::{AsBindGroup, RenderPipelineDescriptor, ShaderType};
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 
@@ -27,13 +23,7 @@ use maph::pipeline::link::{
     matter_sweep, plaquette, relax_sweep, solve_gauss,
 };
 
-use super::DonutName;
 use super::machine::{HostResource, Mode};
-
-/// The wedge's opening: toroidal angles [0, CUT) hold no medium — the
-/// marcher skips them and the two cut faces sit at 0 and CUT·2π.
-/// (Mirrored in the WGSL consts.)
-pub const CUT: f32 = 0.125;
 
 /// The WGSL surface for the gauge mode: the solved U(1) field bound as
 /// two storage arrays (the matter phase, the plaquette flux distance),

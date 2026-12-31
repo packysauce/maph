@@ -26,7 +26,7 @@ pub struct Em3Scene;
 
 impl Plugin for Em3Scene {
     fn build(&self, app: &mut App) {
-        let (shot, at) = pump::args_shot_at(40);
+        let at = pump::shot_frame(40);
 
         // The seed is the CPU `Field`'s own, byte for byte: the oracle decides what the lattice starts as.
         let mut field = Field::new(SIZE);
@@ -39,7 +39,6 @@ impl Plugin for Em3Scene {
 
         let spec = Spec {
             scene: Scene::Em3,
-            window: "maph · electromagnetic field (3d compute)",
             panel_title: "maph / electromagnetic field · 3d compute",
             headline: format!("Yee cube, {SIZE}\u{b3} cells"),
             blurb: "Six components, two dispatches a step: H from the old E forward, then E from the \
@@ -66,9 +65,8 @@ impl Plugin for Em3Scene {
             // instead is a black cube at any step count, which reads exactly like a broken shader.
             restart_seed: Some((2, seed)),
             readout_tail: "gpu 3d",
-            default_at: 40,
             uniform_x_source: |_| f32::NAN,
         };
-        pump::install(app, Scene::Em3, spec, shot, at);
+        pump::install(app, Scene::Em3, spec, at);
     }
 }

@@ -7,7 +7,6 @@
 //! chrome is one bsn scene spawned at Startup.
 
 use bevy::feathers::{
-    FeathersPlugins,
     controls::{FeathersRadio, FeathersSlider, FeathersToggleSwitch},
     display::{caption, label},
 };
@@ -15,7 +14,7 @@ use bevy::prelude::*;
 use bevy::ui::Checked;
 use bevy::ui::PositionType;
 use bevy::ui_widgets::{
-    RadioGroup, SliderRange, SliderValue, ValueChange, checkbox_self_update, radio_self_update,
+    RadioGroup, SliderValue, ValueChange, checkbox_self_update, radio_self_update,
     slider_self_update,
 };
 

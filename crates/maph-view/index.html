@@ -18,7 +18,7 @@
   addEventListener('unhandledrejection', (event) => report('rejection: ' + ((event.reason && event.reason.message) || event.reason)));
   setTimeout(() => { if (boot.textContent === 'booting…') boot.style.display = 'none'; }, 4000);
 </script>
-<link data-trunk rel="rust" data-bin="bevy-play">
+<link data-trunk rel="rust" data-bin="maph-shell">
 <link data-trunk rel="copy-dir" href="assets">
 </body>
 </html>

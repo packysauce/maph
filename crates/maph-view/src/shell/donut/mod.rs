@@ -32,8 +32,8 @@
 //! (max/mean/ρ on the scalar channel) — the nca-verify contract: the f32
 //! kernel drifts between devices, and the number is shown, not hidden.
 //!
-//! `cargo run --features bevy3d --bin bevy-donut [-- --evolve | --nca [preset]]`
-//! `cargo run --features bevy3d --bin bevy-donut -- --screenshot out/donut.png`
+//! `maph-shell --evolve` · `maph-shell --nca [preset]` · `maph-shell --gauge`
+//! `maph-shell --screenshot out/donut.png` (the shell's `--scene donut` is this view)
 //! (`space` play/pause · `right` step forward · `left` rewind the lap ·
 //! `E` flip census lap ↔ evolve · `N` flip the NCA texture mode ·
 //! `G` the gauge mode: the solved U(1) field on the blanket lattice as
@@ -79,42 +79,21 @@
 //! palette (party/lab) and the mode chip wears the current view's accent.
 use std::borrow::Cow;
 use std::fmt::Write as _;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock, mpsc};
 
-use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
+use bevy::asset::RenderAssetUsages;
 use bevy::camera::Hdr;
-use bevy::core_pipeline::schedule::camera_driver;
-use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::pbr::MaterialPlugin;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
-use bevy::render::mesh::MeshVertexBufferLayoutRef;
-use bevy::render::render_asset::RenderAssets;
-use bevy::render::render_resource::{
-    AsBindGroup, BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries,
-    Buffer, BufferDescriptor, BufferUsages, CachedComputePipelineId, ComputePassDescriptor,
-    ComputePipelineDescriptor, Extent3d, PipelineCache, PrimitiveTopology,
-    RenderPipelineDescriptor, ShaderStages, ShaderType, StorageTextureAccess, TextureDimension,
-    TextureFormat, TextureUsages,
-    binding_types::{storage_buffer, storage_buffer_read_only, texture_storage_2d, uniform_buffer},
-};
-use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
+use bevy::render::render_resource::{PrimitiveTopology, TextureFormat, TextureUsages};
 use bevy::render::storage::ShaderBuffer;
-use bevy::render::texture::GpuImage;
 use bevy::render::view::Tonemapping;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
-use bevy::render::{Render, RenderApp, RenderSystems};
-use bevy::shader::{Shader, ShaderRef};
+use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use bevy::shader::Shader;
 
-use maph::pipeline::donut::{CELLS, Machine, Mask, SIDE, WORDS, bit, popcount, primitive};
-use maph::pipeline::link::{
-    Links, Matter, SIDE as GAUGE_SIDE, blanket_charges, flux_distance, matter_from_blanket,
-    matter_sweep, plaquette, solve_gauss,
-};
-use maph::pipeline::nca::{MultiField, MultiNca};
+use maph::pipeline::donut::{CELLS, SIDE, popcount};
+use maph::pipeline::nca::MultiNca;
 
 mod atlas;
 mod feathers;
@@ -126,10 +105,7 @@ use gauge::{
     GAUGE_SLICE_SHADER, GAUGE_SURFACE_SHADER, GaugeSlice, GaugeSliceMaterial, GaugeState,
     GaugeSurface, GaugeSurfaceMaterial, gauge_descend, gauge_drift, spawn_gauge,
 };
-use party::{
-    Party, PartyOnly, Theme, ThemeMaterials, apply as apply_party, make_theme, spawn_grid,
-    terrain_update,
-};
+use party::{Party, Theme, apply as apply_party, make_theme, spawn_grid, terrain_update};
 mod machine;
 use machine::*;
 
@@ -137,12 +113,6 @@ use machine::*;
 const PIXELS: u32 = SIDE as u32;
 /// Auto-run advances one class every N frames.
 /// emitter reads; `DONUT_CHECKPOINT` overrides).
-
-#[derive(Resource)]
-struct Shot {
-    path: String,
-    frames: u32,
-}
 
 /// BRP hook: spawn an entity carrying this component through the bevy-mcp
 /// bridge (`world.spawn_entity`, value `{"path": "…png"}`) and the primary
@@ -195,11 +165,6 @@ pub struct DonutScene;
 impl Plugin for DonutScene {
     fn build(&self, app: &mut App) {
         let arguments: Vec<String> = web_arguments();
-        let shot = arguments
-            .iter()
-            .position(|a| a == "--screenshot")
-            .and_then(|i| arguments.get(i + 1))
-            .cloned();
 
         let mut host = Host::load();
         if arguments.iter().any(|a| a == "--evolve") {
@@ -338,12 +303,7 @@ impl Plugin for DonutScene {
                 .run_if(in_state(crate::scene::Scene::Donut)),
         );
 
-        if let Some(path) = shot {
-            app.insert_resource(Shot { path, frames: 0 }).add_systems(
-                Update,
-                take_shot.run_if(in_state(crate::scene::Scene::Donut)),
-            );
-        }
+        crate::shot::install(app, crate::scene::Scene::Donut, 150);
     }
 }
 
@@ -387,38 +347,6 @@ enum Ink {
 const R_MAJOR: f32 = 1.0;
 const R_TUBE: f32 = 0.42;
 
-/// The vertex's position on the tape: the word's index in the de Bruijn
-/// cycle (`number::de_bruijn_sequence::<4, 4>`), the order where
-/// consecutive words are shift-related — each drops its oldest letter and
-/// appends one, sharing three of its four letters with its neighbour.
-fn tape_positions() -> &'static [usize; CELLS] {
-    static POSITIONS: OnceLock<[usize; CELLS]> = OnceLock::new();
-    POSITIONS.get_or_init(|| {
-        let mut positions = [0usize; CELLS];
-        for (position, &word) in maph::de_bruijn::de_bruijn_sequence::<4, 4>()
-            .iter()
-            .enumerate()
-        {
-            positions[word as usize] = position;
-        }
-        positions
-    })
-}
-
-/// The vertex's torus angles, on the tape: the word's de Bruijn position,
-/// wound as a (16, 1) coil — 16 poloidal laps per toroidal lap — so the
-/// tape reads along the donut the way the machine's own clock reads it,
-/// shift by shift, not in flat index order.
-fn vertex_angles(vertex: usize) -> (f32, f32) {
-    let position = tape_positions()[vertex];
-    (
-        std::f32::consts::TAU * (position % 16) as f32 / 16.0,
-        std::f32::consts::TAU * position as f32 / CELLS as f32,
-    )
-}
-
-/// Alice's (Z/2)² phase: each answer taken mod 2, the pair indexing the
-/// four phase colors.
 /// A point on the torus surface, the web page's `tp(u, v)` with the donut
 /// axis on Bevy's Y (so the height of a point is the tube's sine).
 fn torus_point(u: f32, v: f32) -> Vec3 {
@@ -655,7 +583,7 @@ fn probe_server(_s: Res<AssetServer>) {
 
 fn setup_surface(
     mut commands: Commands,
-    host: Res<HostResource>,
+    _host: Res<HostResource>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut surface_materials: ResMut<Assets<NcaSurfaceMaterial>>,
@@ -1392,20 +1320,6 @@ fn seed_class(host: &Host) -> usize {
         .iter()
         .position(|mask| *mask == host.seed)
         .unwrap_or(0)
-}
-
-fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
-    shot.frames += 1;
-    if shot.frames == 150 {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(shot.path.clone()))
-            .observe(
-                |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
-                    exit.write(AppExit::Success);
-                },
-            );
-    }
 }
 
 /// Each `Snap` entity spawned over BRP fires one capture to its path and is

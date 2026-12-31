@@ -1,16 +1,18 @@
-//! The workbench: one Bevy window, scenes as plugins.
+//! The shell: the maph workbench — one Bevy window, scenes as plugins.
 //!
-//! A mix of a game and a lab notebook: the window shows one **scene** at a
-//! time (`scene::Scene`, a Bevy state) and you switch between scenes with
-//! the digit keys `1..7`, `Tab`, or `--scene <name>`. Every scene used to
-//! be its own binary with its own `App::new()`; now each is a `Plugin`
-//! that adds its resources, its render-world pipelines and its systems
-//! gated on `in_state(Scene::…)`, and builds its entities in
-//! `OnEnter(Scene::…)`. The app owns only what outlives a switch: the
-//! window, the asset server, the glow, the reflection registry, the remote
-//! protocol server, and the scene bar. On every switch `scene::clear_scene`
-//! despawns everything that is not part of the bar, so a scene always
-//! enters an empty stage and there is no per-scene teardown to write.
+//! `cargo run` at the workspace root is this binary (`maph-view` is the one
+//! default member, its `default-run` is `maph-shell`). A mix of a game and a
+//! lab notebook: the window shows one **scene** at a time (`scene::Scene`, a
+//! Bevy state) and you switch between scenes with the digit keys `1..8`,
+//! `Tab`, or `--scene <name>`. Every scene used to be its own binary with its
+//! own `App::new()`; now each is a `Plugin` that adds its resources, its
+//! render-world pipelines and its systems gated on `in_state(Scene::…)`, and
+//! builds its entities in `OnEnter(Scene::…)`. The app owns only what outlives
+//! a switch: the window, the asset server, the glow, the reflection registry,
+//! the remote protocol server, and the scene bar. On every switch
+//! `scene::clear_scene` despawns everything that is not app furniture, so a
+//! scene always enters an empty stage and there is no per-scene teardown to
+//! write.
 //!
 //! ```text
 //! 1 donut  · the certified class machine on the torus (the home view: lap, evolve, nca, gauge, slice, atlas)
@@ -25,13 +27,13 @@
 //!
 //! Scene-specific flags still work as before: they are read from the
 //! process arguments by each scene's own plugin (`--atlas`, `--evolve`,
-//! `--preset worms`, `--bare`, …). `--screenshot <path>` is handled by
-//! each scene in its own way. The flags the app itself reads are
+//! `--preset worms`, `--bare`, …). `--screenshot <path>` is one shared system
+//! (`shot.rs`): every scene counts frames while it is on screen and asks for
+//! its own settle count (donut 150, nca 120, standard 90, graph 30, em/em3
+//! `--frames` or 120/40). The flags the app itself reads are
 //! `--scene <name>` and two development helpers: `--quit-after <n>`
 //! (quit after n frames) and `--auto-switch <frame>:<name>` (switch
 //! scenes at a frame, so a switch can be exercised without a keyboard).
-//! Note `--frames` is NOT the app's: the em pump reads it as its own
-//! shot frame (`--frames N --screenshot out.png`).
 //!
 //! Adding a scene: a variant in `scene::Scene` (`ALL`, `name`, `title`), a
 //! module exporting a `Plugin` (gated on `in_state`), and one line in the
@@ -48,6 +50,7 @@ mod orbit;
 mod palette;
 mod play;
 mod scene;
+mod shot;
 mod standard;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
@@ -57,15 +60,7 @@ use bevy::prelude::*;
 use scene::Scene;
 
 fn main() {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let value = |flag: &str| -> Option<String> {
-        arguments
-            .iter()
-            .position(|a| a == flag)
-            .and_then(|index| arguments.get(index + 1))
-            .cloned()
-    };
-    let start = value("--scene")
+    let start = shot::flag("--scene")
         .as_deref()
         .and_then(Scene::from_name)
         .unwrap_or_default();
@@ -126,11 +121,11 @@ fn main() {
 
     // development helpers: exit after N frames (lets a scripted run end),
     // and switch scenes at a frame (exercise a switch with no keyboard).
-    if let Some(frames) = value("--quit-after").and_then(|n| n.parse::<u32>().ok()) {
+    if let Some(frames) = shot::flag("--quit-after").and_then(|n| n.parse::<u32>().ok()) {
         app.insert_resource(FrameLimit { left: frames })
             .add_systems(Update, frame_limit);
     }
-    if let Some(spec) = value("--auto-switch")
+    if let Some(spec) = shot::flag("--auto-switch")
         && let Some((frame, name)) = spec.split_once(':')
         && let Some(to) = Scene::from_name(name)
         && let Ok(at) = frame.parse::<u32>()

@@ -209,6 +209,11 @@ pub fn write_workspace(products: &transcribe::Products) -> Result<(), String> {
         text.push_str(&format!("    \"examples/{name}\",\n"));
     }
     text.push_str("]\nresolver = \"3\"\n\n");
+    // `cargo run` at the root is the maph shell: the rendering crate is the one
+    // default member, and its `default-run` is the Bevy workbench (`maph-shell`).
+    // Every other crate is still a member: `--workspace`, `-p maph` and
+    // `--bin maph` reach it; only an unspecified cargo verb resolves to the shell.
+    text.push_str("default-members = [\"crates/maph-view\"]\n\n");
     // The profiles ride in the generated file because the file is wholly generated — a
     // hand-added tail below the workspace block is clobbered by the next `maph all`, the
     // same trap the exclude list documents above. The comments below are the file's own.
@@ -217,6 +222,19 @@ pub fn write_workspace(products: &transcribe::Products) -> Result<(), String> {
         "# profile keeps overflow checks off: checked arithmetic would panic on correct code.\n",
     );
     text.push_str("[profile.test]\noverflow-checks = false\n\n");
+    // The shell runs from the dev profile: unoptimized dependencies put the renderer's
+    // whole stack (wgpu, naga, bevy_render) in debug codegen, which is where the laptop's
+    // heat went. Every dependency is optimized once; our crate stays at dev opt-level 1 so
+    // rebuilds stay quick (Bevy's setup page).
+    text.push_str(
+        "# Bevy's setup page: a little optimization for our crate, full for deps.\n\
+         [profile.dev]\nopt-level = 1\n\n\
+         # The shell runs from the dev profile; unoptimized dependencies put the\n\
+         # renderer's whole stack (wgpu, naga, bevy_render) in debug codegen, which is\n\
+         # where the laptop's heat went. Optimize every dependency once; our crate stays\n\
+         # at dev opt-level 1 so rebuilds stay quick.\n\
+         [profile.dev.package.\"*\"]\nopt-level = 3\n\n",
+    );
     text.push_str("# The exact-arithmetic hot paths (i128 mul-add dots, the integer row\n");
     text.push_str("# elimination, the DD's cut loops) live on cross-function inlining and tight\n");
     text.push_str("# single-crate codegen loops. Cargo's release defaults split codegen into 16\n");
