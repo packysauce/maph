@@ -1,25 +1,24 @@
-//! SVG-sourced skinning: an SVG sheet is the source of truth for interface
-//! visuals, twice over.
+//! SVG-sourced skinning: an SVG sheet is the source of truth for the outline
+//! of interface visuals.
 //!
 //! - **SDF + `UiMaterial`** (`sdf.rs`, `material.rs`, `skin.wgsl`): the sheet
-//!   (`assets/skin/shell.svg`) is parsed with `usvg` when the `skin` scene is
-//!   first entered, and every path that carries an `id` becomes a cell in a
-//!   distance atlas — the exact signed distance of the outline per texel,
-//!   never a bitmap. Any `Node` wearing [`SkinNode`] gets a [`SkinMaterial`]
-//!   painted inside its layout rect: fill, rim and halo anti-aliased in the
-//!   shader at whatever size the node is, lit by a rim wave and heated by
-//!   picking's `Hovered` and the widget `Pressed` state.
-//! - **Vello** (`bevy_vello`, enabled in `main.rs`): the same sheet, and an
-//!   ornament, as `UiVelloSvg` nodes in UI space, plus a hand-built
-//!   `UiVelloScene` rewritten every frame — the vector source on screen,
-//!   rasterised per frame at the window's own pixel grid.
+//!   (`assets/skin/shell.svg`) is parsed with `usvg` at startup, and every
+//!   path that carries an `id` becomes a cell in a distance atlas — the exact
+//!   signed distance of the outline per texel, never a bitmap. Any `Node`
+//!   wearing [`SkinNode`] gets a [`SkinMaterial`] painted inside its layout
+//!   rect: fill, rim and halo anti-aliased in the shader at whatever size the
+//!   node is, lit by a rim wave and heated by picking's `Hovered` and the
+//!   widget `Pressed` state. The classic sheet's shapes (`tab`, `row`,
+//!   `button`) dress the scene bar and the Back to Classic login card.
+//! - **Vello** (`bevy_vello`, enabled in `main.rs`): the Back to Classic
+//!   window (`assets/classic/main_window.svg`, exported from the Figma
+//!   community kit) is drawn as a `UiVelloSvg` node in UI space —
+//!   rasterised per frame at the window's own pixel grid (`shell/classic/`).
 
 pub mod material;
-pub mod scene;
 pub mod sdf;
 
 pub use material::{SkinMaterial, SkinNode};
-pub use scene::SkinScene;
 pub use sdf::Atlas;
 
 use bevy::asset::RenderAssetUsages;
@@ -28,11 +27,6 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::ui::Pressed;
 use bevy::ui_render::prelude::{MaterialNode, UiMaterialPlugin};
-
-use crate::scene::Scene;
-
-/// The sheet's asset path: the file vello draws in the `skin` scene.
-pub const SHEET: &str = "skin/shell.svg";
 
 /// The SVG document the atlas is built from, compiled in so the atlas never
 /// depends on an asset load having finished.
@@ -52,8 +46,29 @@ impl SkinAtlas {
     }
 }
 
-/// The SVG-sourced skin: builds the atlas on first entering the `skin`
-/// scene, attaches a material to every [`SkinNode`], animates it.
+/// The node rect that shows a `visible` silhouette `(x, y, width, height)` of
+/// the sheet shape `shape` (its SVG bounding-box size): the atlas cell scales
+/// the shape's long side to [`sdf::TARGET`] texels and pads it by
+/// [`sdf::SPREAD`] on every side, so the silhouette sits inset and centred
+/// inside the node, not on its edges.
+pub fn node_rect(shape: (f32, f32), visible: (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
+    let scale = sdf::TARGET / shape.0.max(shape.1);
+    let cell_w = (shape.0 * scale).ceil() + 2.0 * sdf::SPREAD as f32;
+    let cell_h = (shape.1 * scale).ceil() + 2.0 * sdf::SPREAD as f32;
+    let fx = shape.0 * scale / cell_w;
+    let fy = shape.1 * scale / cell_h;
+    let width = visible.2 / fx;
+    let height = visible.3 / fy;
+    (
+        visible.0 - (width - visible.2) / 2.0,
+        visible.1 - (height - visible.3) / 2.0,
+        width,
+        height,
+    )
+}
+
+/// The SVG-sourced skin: builds the atlas at startup, attaches a material to
+/// every [`SkinNode`], animates it.
 pub struct SkinPlugin;
 
 impl Plugin for SkinPlugin {
@@ -64,7 +79,7 @@ impl Plugin for SkinPlugin {
             .register_type::<Pressed>()
             .register_type::<bevy::ui_widgets::Button>();
         app.add_plugins(UiMaterialPlugin::<SkinMaterial>::default())
-            .add_systems(OnEnter(Scene::Skin), build_atlas)
+            .add_systems(Startup, build_atlas)
             .add_systems(
                 Update,
                 (attach, material::animate).run_if(resource_exists::<SkinAtlas>),

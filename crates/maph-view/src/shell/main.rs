@@ -23,7 +23,7 @@
 //! 6 em     · the 2D electromagnetic field (TMz, compute)
 //! 7 em3    · the 3D electromagnetic field (Yee cube, compute)
 //! 8 standard · the Standard Model: one generation's exact table (multiplets, 6Y, anomalies, gauge sector) beside the three gauge link fields live (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32² triangular)
-//! 9 skin   · SVG-sourced skinning: the sheet and ornament drawn by vello (`UiVelloSvg`, a live `UiVelloScene`) beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`)
+//! 9 classic · Back to Classic: the Figma community kit's classic Mac window (`assets/classic/main_window.svg`, Vello) as the workbench's launcher — click a layer row, LOGIN / QUIT, the scene bar's SDF tabs
 //! ```
 //!
 //! Scene-specific flags still work as before: they are read from the
@@ -41,6 +41,7 @@
 //! `add_plugins` list below. Adding a view inside a scene: the scene's
 //! own mode switch (the donut's `Mode` enum is the model).
 
+mod classic;
 mod donut;
 mod em;
 mod em3;
@@ -89,7 +90,10 @@ fn main() {
                     #[cfg(target_arch = "wasm32")]
                     canvas: Some("#bevy".into()),
                     title: format!("maph · {}", start.title()),
-                    resolution: (1024u32, 1024u32).into(),
+                    resolution: match start {
+                        Scene::Classic => (1292u32, 820u32).into(),
+                        _ => (1024u32, 1024u32).into(),
+                    },
                     ..default()
                 }),
                 ..default()
@@ -125,7 +129,7 @@ fn main() {
             em::EmScene,
             em3::Em3Scene,
             standard::StandardScene,
-            skin::SkinScene,
+            classic::ClassicPlugin,
         ));
     // The live-shot bridge: a `shot::Snap` entity spawned over BRP captures
     // the window to its path without exiting (any scene).

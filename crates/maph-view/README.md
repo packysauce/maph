@@ -25,8 +25,8 @@ features are exactly what the shell needs — `default = ["registry", "bevy3d"]`
 
 ### Scenes
 
-Scenes are a Bevy state (`shell::scene::Scene`). Digit keys `1..8` or `Tab`
-switch; the current scene shows in the bottom-right scene bar and in the
+Scenes are a Bevy state (`shell::scene::Scene`). Digit keys `1..9`, the
+bottom-right scene-bar tabs or `Tab` switch; the current scene shows in the
 window title; `--scene <name>` picks the start scene.
 
 | # | name | title | what it is |
@@ -39,7 +39,7 @@ window title; `--scene <name>` picks the start scene.
 | 6 | `em` | electromagnetic field (2d) | TMz on 128² cells, GPU compute |
 | 7 | `em3` | electromagnetic field (3d) | the Yee cube, GPU compute |
 | 8 | `standard` | the standard model | one generation's exact ledger beside three live gauge link fields (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32²) |
-| 9 | `skin` | the skin | SVG-sourced skinning: the sheet and an ornament drawn by Vello (`UiVelloSvg`) and a live `UiVelloScene` beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`) |
+| 9 | `classic` | back to classic | the workbench in the Back to Classic Figma kit's classic Mac design, built as real Bevy UI from the `classic/kit.rs` widget kit (SDF skin shapes + nodes + text): click a layer row, LOGIN / QUIT / Enter; `V` flips to the Figma export drawn by Vello; the scene bar wears the skin sheet's `tab` |
 
 Every scene is a `Plugin` in `src/shell/<scene>.rs`: its systems gate on
 `in_state(Scene::…)` and it builds entities in `OnEnter(Scene::…)`.
@@ -73,66 +73,95 @@ transport; the browser build has no BRP.) A `maph_shell::shot::Snap { path }`
 entity spawned over BRP captures the window to `path` without exiting (in any
 scene) — see `shot::bridge`.
 
-### The skin (`src/shell/skin/`, scene `9 skin`)
+### The classic interface (`src/shell/classic/`, scene `9 classic`), the kit and the skin
 
-SVG is the source of truth for interface visuals, two ways:
+SVG is the source of truth for interface visuals, and the classic kit is a
+toolkit — real Bevy UI components, not a picture:
 
-- **SDF atlas + `UiMaterial`** (`sdf.rs`, `material.rs`, `assets/skin/skin.wgsl`).
-  On the first entry to the `skin` scene, `usvg` parses `assets/skin/shell.svg`;
-  every `<path id="…">` is flattened (`usvg` segments: lines, subdivided quads
-  and cubics, arcs already converted), moved into sheet space by the node's
-  absolute transform, and rasterised as the **exact signed distance** per texel
-  — unsigned distance to the nearest segment, sign from the fill rule's winding
-  / even-odd crossings. Entries become cells in an `R8Unorm` atlas
-  (`0.5 + 0.5·d/SPREAD`, clamped to ±1; `SPREAD = 10` texels, so cell borders
-  all decode to +1 and bilinear filtering cannot bleed between cells).
-  Any `Node` carrying [`skin::SkinNode`] gets a `SkinMaterial` in its layout
-  rect (`MaterialNode`): the fragment shader samples the distance, derives
-  anti-aliasing from `fwidth(sd)`, and composes fill (with a sheen), a rim band
-  (`rim_width`, `rim_inset`) carrying a slow running wave, and an outside halo
-  (`glow_radius`). Heat: `Hovered` (picking) → 1.0, `Pressed` (`Button` from
-  `bevy::ui_widgets`) → 1.7, animated into the uniform by `material::animate`:
+- **The widget kit** (`classic/kit.rs`): the Figma community kit *Back to
+  Classic Figma* as composable Bevy UI. Tokens are the kit's palette (ink
+  `#1A1A1A`, face `#CCCCCC`, paper `#DDDDDD`, light `#EEEEEE`, shade `#808080`,
+  desktop `#CCCCFF`, navy wordmark) and metrics (19 px title bar, 13 px
+  control box, 11 px body). Helpers spawn live entities and return them:
+  `window` (1 px ink frame, pinstriped title bar with the three boxes, body
+  column), `title_bar`, `tabs`, `panel`, `button` (skin `button` silhouette,
+  `ui_widgets::Button` for press heat), `field` (returns `(field, text)`),
+  `row` (skin `row` silhouette; `Row { selected }` flips it to the inverted
+  bar via `paint_rows`), `text`, `title_text`. Tabs and rows are the skin
+  sheet's `tab`/`row`/`button` shapes as `SkinNode`s; frames, boxes, fields,
+  title bars and pinstripes are plain `Node`s from the tokens. `Kit` is the
+  resource holding the body and title faces.
+- **The scene** (`classic/mod.rs`) is the workbench's launcher built with the
+  kit: classic Mac menu bar, the Figma sidebar (tabs + menu list) over the
+  Layers window listing the nine scenes (`# 1 donut` … `# 9 classic`), the
+  white canvas with the login card (`Name:`/`Scene:` fields + QUIT/LOGIN
+  buttons), and the inspector with live Selection/Workbench lines. Click a
+  row to select it; double-click, LOGIN or Enter opens it; QUIT leaves. The
+  window takes the kit's frame size (1292×820) while the scene is active and
+  is restored to 1024×1024 on the way out.
+- **The Figma export** (`classic/svg.rs`, `assets/classic/main_window.svg`) is
+  kept as the design source: pressing `V` flips between the kit-built UI and
+  the export itself, which the scene's `VelloView` camera draws through
+  `UiVelloSvg`. `svg.rs` walks the `usvg` tree itself because `vello_svg`'s
+  walker wraps every `<g>` in a bounding-box clip layer — the Figma export
+  has 2414 layers and Vello's renderer gives up past ~462 on this machine
+  (blank canvas), so a layer is pushed only for a clip path, group opacity
+  or blend mode (1049 with that rule). Raster images (Figma `<pattern>` fills
+  are embedded PNGs) are decoded with `png` into `peniko::ImageData` brushes
+  (`VelloImages` left the PNGs transparent); masks/filter effects (drop
+  shadows) are skipped, never red-boxed.
+- **SDF atlas + `UiMaterial`** (`skin/{sdf,material}.rs`, `assets/skin/skin.wgsl`).
+  At startup `usvg` parses `assets/skin/shell.svg`; every `<path id="…">` is
+  flattened (`usvg` segments: lines, subdivided quads and cubics, arcs already
+  converted), moved into sheet space by the node's absolute transform, and
+  rasterised as the **exact signed distance** per texel — unsigned distance to
+  the nearest segment, sign from the fill rule's winding / even-odd crossings.
+  Entries become cells in an `R8Unorm` atlas (`0.5 + 0.5·d/SPREAD`, clamped to
+  ±1; `SPREAD = 10` texels, so cell borders all decode to +1 and bilinear
+  filtering cannot bleed between cells). Any `Node` carrying [`skin::SkinNode`]
+  gets a `SkinMaterial` in its layout rect (`MaterialNode`): the fragment
+  shader samples the distance, derives anti-aliasing from `fwidth(sd)`, and
+  composes fill (with a sheen), a rim band (`rim_width`, `rim_inset`) carrying
+  a slow running wave, and an outside halo (`glow_radius`). Heat: `Hovered`
+  (picking) → 1.0, `Pressed` (`Button` from `bevy::ui_widgets`) → 1.7,
+  animated into the uniform by `material::animate`. The sheet's shapes are the
+  kit's controls in classic Mac geometry and colours (paper `#DDDDDD`, ink
+  `#1A1A1A`, the lavender `#CCCCFF` accent):
 
   ```rust
+  // the persistent scene bar's tab (scene.rs): 52×18 visible
+  let (_, _, width, height) = skin::node_rect((44.0, 18.0), (0.0, 0.0, 52.0, 18.0));
   commands.spawn((
-      Node { width: px(210.0), height: px(79.0), ..default() },
-      SkinNode::new("button")
-          .fill(Color::srgb(0.07, 0.05, 0.2))
-          .rim(CYAN)
-          .glow(CYAN, 5.0)
-          .rim_width(2.2)
-          .rim_inset(2.2),
-      bevy::ui_widgets::Button,          // PointerPress inserts `Pressed`
+      Node { width: px(width), height: px(height), ..default() },
+      SkinNode::new("tab").fill(PAPER).rim(INK),
   ));
   ```
 
-  The sheet's shape ids: `card`, `button`, `chip`, `ring`, `star4`, `diamond`,
-  `chevron`, `hex` (add a path with an `id` and it is in the atlas on the next
-  run; `SkinNode` logs a warning for unknown names).
-- **Vello** (`bevy_vello 0.15`, `VelloPlugin` in `main.rs`): the same sheet and
-  an ornament (`assets/skin/ornament.svg`) as `UiVelloSvg` nodes in UI space,
-  plus a hand-built `UiVelloScene` (kurbo shapes → `vello::Scene`) rewritten
-  every frame in `skin/scene.rs`. Vello composes on cameras carrying
-  `VelloView` (the `skin` scene's camera is the only one that has it).
-
-Note: the `SDF` cell pads ~7% on each side (the 10-texel SPREAD margin), so a
-node's visible silhouette is inset from its layout rect by that fraction; give
-children padding accordingly (the demo card uses 56/44 px on a 360×340 node).
+  Shape ids (all 100×100 squares so the atlas margin is the same fraction on
+  both axes; the node stretches them): `tab` (scene bar, kit tabs), `row`
+  (kit list rows and Back to Classic selection bar), `button` (kit buttons,
+  login card QUIT/LOGIN). `skin::node_rect` computes the layout rect a node
+  needs so the silhouette is drawn at the intended size: the atlas scales a
+  shape's long side to 128 texels and pads the cell by `SPREAD` on every
+  side, so the node is inset by that margin.
 
 ### Layout of `src/shell/`
 
 ```
 main.rs     the one App::new: window, assets, theme, BRP, Vello, scene plugins, dev flags
-scene.rs    Scene state, ActiveScene, Persistent furniture, scene bar, clear_scene
+scene.rs    Scene state, ActiveScene, Persistent furniture, SDF scene-bar tabs, clear_scene
 shot.rs     --screenshot, flag(), and the BRP `Snap` live-shot bridge
 palette.rs  shared card palette, heat ramp, sheet/label/card/img builders
 orbit.rs    the shared orbit camera used by glyphs and play
 donut/      mod.rs (the app), machine (GPU readback machine), gauge (WGSL surface),
             party (theme), feathers (chrome), atlas (every torus on one screen)
 graph/      the editor: mod.rs, editor.rs, editor/{doc,inspector,interact,view}.rs
-skin/       mod.rs (atlas resource, attach/animate wiring), sdf.rs (usvg → SDF atlas,
-            tests), material.rs (SkinMaterial UiMaterial, SkinNode, heat test),
-            scene.rs (the `skin` showcase + the live vello scene)
+skin/       mod.rs (atlas resource, attach/animate wiring, node_rect), sdf.rs (usvg → SDF
+            atlas, tests), material.rs (SkinMaterial UiMaterial, SkinNode, heat test)
+classic/    mod.rs (the Back to Classic scene: the workbench built from the kit),
+            kit.rs (the widget kit: tokens, window/title bar/tabs/panel/button/
+            field/row/text, Kit resource, paint_rows), svg.rs (Figma SVG →
+            VelloSvg source view: usvg walk, images/pattern fills, V toggle)
 em_pump.rs  the one compute pump, included twice via #[path] (em.rs, em3.rs)
 nca.rs, glyphs.rs, play.rs, standard.rs
 ```

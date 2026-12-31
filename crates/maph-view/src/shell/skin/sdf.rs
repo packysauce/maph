@@ -26,7 +26,7 @@ use usvg::FillRule;
 pub const SPREAD: u32 = 10;
 
 /// The longest side of a shape's tight box, in atlas texels.
-const TARGET: f32 = 128.0;
+pub(crate) const TARGET: f32 = 128.0;
 
 /// Atlas width in texels; rows wrap here.
 const WIDTH: u32 = 512;
