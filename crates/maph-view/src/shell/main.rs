@@ -52,6 +52,7 @@ mod orbit;
 mod palette;
 mod play;
 mod scene;
+mod headless;
 mod shot;
 mod skin;
 mod standard;
@@ -82,11 +83,14 @@ fn main() {
         ..default()
     };
 
+    let headless = headless::flag();
     let mut app = App::new();
-    app.add_plugins((
-        DefaultPlugins
-            .set(WindowPlugin {
-                primary_window: Some(Window {
+    let defaults = DefaultPlugins
+        .set(WindowPlugin {
+            primary_window: if headless {
+                None
+            } else {
+                Some(Window {
                     #[cfg(target_arch = "wasm32")]
                     canvas: Some("#bevy".into()),
                     title: format!("maph · {}", start.title()),
@@ -95,12 +99,31 @@ fn main() {
                         _ => (1024u32, 1024u32).into(),
                     },
                     ..default()
-                }),
-                ..default()
-            })
-            .set(asset_plugin),
-        FeathersPlugins,
-    ));
+                })
+            },
+            exit_condition: if headless {
+                bevy::window::ExitCondition::DontExit
+            } else {
+                bevy::window::ExitCondition::OnAllClosed
+            },
+            close_when_requested: !headless,
+            ..default()
+        })
+        .set(asset_plugin);
+    // `--headless`: no winit window — the app runs on ScheduleRunnerPlugin
+    // and the scene camera renders into an offscreen image (see headless.rs).
+    let defaults = if headless {
+        defaults.disable::<bevy::winit::WinitPlugin>()
+    } else {
+        defaults
+    };
+    app.add_plugins((defaults, FeathersPlugins));
+    if headless {
+        app.add_plugins((
+            bevy::app::ScheduleRunnerPlugin::run_loop(headless::STEP),
+            headless::HeadlessPlugin,
+        ));
+    }
     // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives the
     // window live — entities, components, resources, no restarts.
     // Native only: a browser tab cannot host the HTTP transport, and

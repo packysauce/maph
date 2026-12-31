@@ -29,11 +29,18 @@ pub fn bridge(app: &mut App) {
 
 /// Each `Snap` entity spawned over BRP fires one capture to its path and is
 /// despawned right away; the image lands a few frames later asynchronously.
-fn take_snap(requests: Query<(Entity, &Snap)>, mut commands: Commands) {
+/// With `--headless` it captures the offscreen render target instead.
+fn take_snap(
+    requests: Query<(Entity, &Snap)>,
+    headless: Option<Res<crate::headless::Headless>>,
+    mut commands: Commands,
+) {
     for (e, snap) in &requests {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(snap.path.clone()));
+        let shot = match &headless {
+            Some(headless) => Screenshot::image(headless.image.clone()),
+            None => Screenshot::primary_window(),
+        };
+        commands.spawn(shot).observe(save_to_disk(snap.path.clone()));
         commands.entity(e).despawn();
     }
 }
@@ -80,11 +87,19 @@ pub fn install<S: States>(app: &mut App, scene: S, at: u32) {
     }
 }
 
-fn take_shot(mut shot: ResMut<Shot>, mut commands: Commands) {
+fn take_shot(
+    mut shot: ResMut<Shot>,
+    headless: Option<Res<crate::headless::Headless>>,
+    mut commands: Commands,
+) {
     shot.frames += 1;
     if shot.frames == shot.at {
+        let image = match &headless {
+            Some(headless) => Screenshot::image(headless.image.clone()),
+            None => Screenshot::primary_window(),
+        };
         commands
-            .spawn(Screenshot::primary_window())
+            .spawn(image)
             .observe(save_to_disk(shot.path.clone()))
             .observe(
                 |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {

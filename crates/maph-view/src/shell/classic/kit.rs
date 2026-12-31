@@ -1,13 +1,29 @@
 //! The Back to Classic widget kit: the Figma community kit *Back to Classic
-//! Figma* rebuilt as general-purpose Bevy UI components.
+//! Figma* rebuilt as general-purpose Bevy UI components on top of Bevy's own
+//! widget infrastructure (`bevy_ui_widgets`, `bevy_input_focus`, picking).
 //!
 //! Design tokens (colours, sizes) come straight from the kit. Shapes that
 //! stretch — a tab, a list row, the bevel button — come from the SDF skin
 //! sheet (`assets/skin/shell.svg`) as `SkinNode`s, so their outline and
 //! hover/press heat are the SVG's; frames, title bars, fields and boxes are
-//! plain Bevy `Node`s built from the tokens. Every label is real Bevy text
-//! and every control is a live entity a scene can observe, restyle and
-//! reflow — nothing here is a screenshot.
+//! plain Bevy `Node`s built from the tokens. Every label is real Bevy text,
+//! and every control is wired the way Bevy expects:
+//!
+//! - buttons and rows carry [`WidgetButton`] (`bevy::ui_widgets::Button`):
+//!   picking sets `Pressed` (press heat), pointer clicks and Enter/Space on a
+//!   focused control fire [`bevy::ui_widgets::Activate`];
+//! - tabs are a headless `TabList` of `Tab`s: click, arrow keys or
+//!   Enter/Space select; the selected tab carries `bevy::ui::Selected`, which
+//!   [`paint_tabs`] turns into the white tab, wired with `tablist_self_update`;
+//! - [`text_input`] is a real editable field (`EditableText` + `TextInput`)
+//!   with Bevy's cursor, selection, clipboard and IME handling;
+//! - every control has a `TabIndex` (tab navigation comes from Feathers'
+//!   `TabNavigationPlugin`; the scene root carries a `TabGroup`), a pointer
+//!   `EntityCursor`, and a [`FocusRing`] the kit outlines with `Outline` when
+//!   keyboard focus is visible.
+//!
+//! Everything derives `Reflect`, so bevy-mcp/BRP can query entities and
+//! re-drive state live (flip `Row { selected }`, read `Text`, ...).
 //!
 //! ```ignore
 //! kit::window(ui, kit, "Figma", (276.0, 169.0), |body| {
@@ -18,9 +34,18 @@
 
 use bevy::ecs::relationship::RelatedSpawnerCommands;
 use bevy::feathers::constants::fonts;
+use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::input_focus::{InputFocus, InputFocusVisible};
+use bevy::picking::cursor::EntityCursor;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::text::{EditableText, LineBreak, TextCursorStyle, TextLayout};
+use bevy::ui::{Outline, Selected};
 use bevy::ui_render::prelude::MaterialNode;
+use bevy::ui_widgets::{
+    Button as WidgetButton, SelectedTab, Tab, TabList, TextInput, tablist_self_update,
+};
+use bevy::window::SystemCursorIcon;
 
 use crate::palette;
 use crate::skin::SkinMaterial;
@@ -35,8 +60,7 @@ pub const INK: Color = Color::srgb(0.102, 0.102, 0.102);
 pub const FACE: Color = Color::srgb(0.800, 0.800, 0.800);
 /// List body `#DDDDDD`.
 pub const PAPER: Color = Color::srgb(0.867, 0.867, 0.867);
-/// Highlight `#EEEEEE` (the kit's selected-tab fill is WHITE; kept as a token
-/// for scenes that want the lighter grey).
+/// Highlight `#EEEEEE` (the selected-tab fill is WHITE).
 pub const LIGHT: Color = Color::srgb(0.933, 0.933, 0.933);
 pub const WHITE: Color = Color::srgb(1.0, 1.0, 1.0);
 /// Shadow grey `#808080`.
@@ -76,35 +100,44 @@ impl FromWorld for Kit {
 }
 
 /// One of the three window control boxes.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default, Reflect)]
 pub enum BoxKind {
+    #[default]
     Close,
     Collapse,
     Zoom,
 }
 
 /// A list row's selected state; [`paint_rows`] colours the row's SDF
-/// silhouette and its ink from it.
-#[derive(Component, Clone, Copy, Default)]
+/// silhouette and its ink from it. Live-writable over BRP.
+#[derive(Component, Clone, Copy, Default, Reflect)]
+#[reflect(Component)]
 pub struct Row {
     pub selected: bool,
 }
 
 /// The text child of a [`Row`].
-#[derive(Component)]
+#[derive(Component, Reflect)]
+#[reflect(Component)]
 pub struct RowText;
 
-/// The text child of a [`field`]; read or rewrite its `Text` to change the
-/// value.
-#[derive(Component)]
+/// The text child of a display-only [`field`].
+#[derive(Component, Reflect)]
+#[reflect(Component)]
 pub struct FieldText;
 
-/// The kit's systems: paints every [`Row`] from its `selected` flag.
+/// Marks a control that shows the kit's keyboard-focus outline.
+#[derive(Component, Default, Reflect)]
+#[reflect(Component)]
+pub struct FocusRing;
+
+/// The kit's systems: row and tab painting, keyboard focus outline.
 pub struct KitPlugin;
 
 impl Plugin for KitPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Kit>().add_systems(Update, paint_rows);
+        app.init_resource::<Kit>()
+            .add_systems(Update, (paint_rows, paint_tabs, focus_ring));
     }
 }
 
@@ -208,61 +241,67 @@ fn control_box(parent: &mut RelatedSpawnerCommands<'_, ChildOf>, kind: BoxKind) 
     ));
 }
 
-/// A row of classic folder tabs; returns each tab's entity so the scene can
-/// observe clicks and mark the selected one.
+/// A strip of classic folder tabs: a headless [`TabList`] of [`Tab`]s with
+/// the SDF `tab` silhouette, self-updating through [`tablist_self_update`].
+/// Click a tab, or focus it (arrow keys / Tab) and press Enter or Space; the
+/// selected tab is marked `Selected` by the widget and [`paint_tabs`] turns
+/// it white. Returns the strip entity.
 pub fn tabs(
     parent: &mut RelatedSpawnerCommands<'_, ChildOf>,
     kit: &Kit,
     labels: &[&str],
     selected: usize,
-) -> Vec<Entity> {
+) -> Entity {
     let mut ids = Vec::new();
-    parent
-        .spawn((
-            Node {
-                width: percent(100),
-                height: px(23.0),
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::FlexEnd,
-                column_gap: px(1),
-                padding: UiRect::left(px(4)),
-                flex_shrink: 0.0,
-                ..default()
-            },
-            BackgroundColor(FACE),
-        ))
-        .with_children(|row| {
-            for (index, label) in labels.iter().enumerate() {
-                let (_, _, width, height) = node_rect(TAB_SHEET, (0.0, 0.0, 58.0, 18.0));
-                let tab = row
-                    .spawn((
-                        Node {
-                            width: px(width),
-                            height: px(height),
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        },
-                        SkinNode::new("tab")
-                            .fill(if index == selected { WHITE } else { FACE })
-                            .rim(INK)
-                            .glow(DESKTOP.with_alpha(0.0), 1.0)
-                            .rim_width(1.0)
-                            .rim_inset(1.0),
-                        Hovered::default(),
-                        Pickable::default(),
-                    ))
-                    .with_children(|tab| {
-                        tab.spawn((
-                            palette::label(&kit.mono, TEXT, INK, label),
-                            Pickable::IGNORE,
-                        ));
-                    })
-                    .id();
-                ids.push(tab);
-            }
-        });
-    ids
+    let mut strip = parent.spawn((
+        Node {
+            width: percent(100),
+            height: px(23.0),
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::FlexEnd,
+            column_gap: px(1),
+            padding: UiRect::left(px(4)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BackgroundColor(FACE),
+        TabList::default(),
+        SelectedTab(None),
+    ));
+    strip.with_children(|row| {
+        for (index, label) in labels.iter().enumerate() {
+            let (_, _, width, height) = node_rect(TAB_SHEET, (0.0, 0.0, 58.0, 18.0));
+            let tab = row
+                .spawn((
+                    Node {
+                        width: px(width),
+                        height: px(height),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        ..default()
+                    },
+                    SkinNode::new("tab")
+                        .fill(if index == selected { WHITE } else { FACE })
+                        .rim(INK)
+                        .glow(DESKTOP.with_alpha(0.0), 1.0)
+                        .rim_width(1.0)
+                        .rim_inset(1.0),
+                    Tab,
+                    FocusRing,
+                    EntityCursor::System(SystemCursorIcon::Pointer),
+                ))
+                .with_children(|tab| {
+                    tab.spawn((palette::label(&kit.mono, TEXT, INK, label), Pickable::IGNORE));
+                })
+                .id();
+            ids.push(tab);
+        }
+    });
+    let chosen = ids.get(selected).copied();
+    strip
+        .insert(SelectedTab(chosen))
+        .observe(tablist_self_update)
+        .id()
 }
 
 /// A white inset panel: the kit's content box, a one-shade frame.
@@ -287,8 +326,9 @@ pub fn panel(
 }
 
 /// One bevel button: the skin sheet's `button` silhouette, PAPER fill, ink
-/// rim and the kit's lavender hover halo. `bevy::ui_widgets::Button` drives
-/// the press heat; the scene puts its own observer on the returned entity.
+/// rim and the kit's lavender hover halo. A real `bevy::ui_widgets` button:
+/// press heat, pointer cursor, Tab focus, Enter/Space activation; the scene
+/// reacts to `bevy::ui_widgets::Activate` on the returned entity.
 pub fn button(
     parent: &mut RelatedSpawnerCommands<'_, ChildOf>,
     kit: &Kit,
@@ -312,7 +352,10 @@ pub fn button(
                 .glow(DESKTOP.with_alpha(0.35), 1.2)
                 .rim_width(1.4)
                 .rim_inset(0.9),
-            bevy::ui_widgets::Button,
+            WidgetButton,
+            TabIndex(0),
+            FocusRing,
+            EntityCursor::System(SystemCursorIcon::Pointer),
         ))
         .with_children(|button| {
             button.spawn((palette::label(&kit.mono, 10.5, INK, label), Pickable::IGNORE));
@@ -320,8 +363,9 @@ pub fn button(
         .id()
 }
 
-/// A sunken text field: white fill, one-ink frame, the value in body ink.
-/// Returns `(field, text)` — the text entity carries [`FieldText`].
+/// A display-only sunken field (a readout, not an input): white fill, one-ink
+/// frame, the value in body ink. Returns `(field, text)` — the text entity
+/// carries [`FieldText`]. For an editable field see [`text_input`].
 pub fn field(
     parent: &mut RelatedSpawnerCommands<'_, ChildOf>,
     kit: &Kit,
@@ -352,9 +396,62 @@ pub fn field(
     (field, text)
 }
 
+/// A real editable text field: `EditableText` + `TextInput` in the kit's
+/// sunken white frame, single line, mono body type, ink caret and desktop
+/// selection colour. Click to focus and type; arrows / Home / End / clipboard
+/// shortcuts, IME, Esc to blur and Enter (propagated, so a scene handler can
+/// submit) all come from Bevy's `TextInputPlugin` and `InputDispatchPlugin`.
+pub fn text_input(
+    parent: &mut RelatedSpawnerCommands<'_, ChildOf>,
+    kit: &Kit,
+    value: &str,
+    (width, height): (f32, f32),
+) -> Entity {
+    parent
+        .spawn((
+            Node {
+                width: px(width),
+                height: px(height),
+                border: UiRect::all(px(1)),
+                padding: UiRect::left(px(4)),
+                align_items: AlignItems::Center,
+                overflow: Overflow::clip(),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            BackgroundColor(WHITE),
+            BorderColor::all(INK),
+            TextInput,
+            EditableText::new(value),
+            TextFont {
+                font: bevy::text::FontSource::Handle(kit.mono.clone()),
+                font_size: bevy::text::FontSize::Px(TEXT),
+                ..default()
+            },
+            TextColor(INK),
+            TextLayout {
+                linebreak: LineBreak::NoWrap,
+                ..default()
+            },
+            TextCursorStyle {
+                color: INK,
+                selection_color: DESKTOP,
+                unfocused_selection_color: DESKTOP.with_alpha(0.5),
+                ..default()
+            },
+            TabIndex(0),
+            FocusRing,
+            EntityCursor::System(SystemCursorIcon::Text),
+        ))
+        .id()
+}
+
 /// One selectable list row: the skin sheet's `row` silhouette (PAPER while
-/// unselected, ink while [`Row`] is selected) and its label. The node's
-/// hidden SDF margin keeps rows on the kit's 19-pixel pitch.
+/// unselected, ink while [`Row`] is selected) and its label. A real
+/// `bevy::ui_widgets` button too: hover/press heat, pointer cursor, click or
+/// Enter/Space fires `Activate` (the scene selects on that; double-click is a
+/// `PointerClick` with `count >= 2`). `TabIndex(-1)`: click-focusable, not a
+/// Tab stop.
 pub fn row(parent: &mut RelatedSpawnerCommands<'_, ChildOf>, kit: &Kit, label: &str) -> Entity {
     let (_, _, width, height) = node_rect(ROW_SHEET, (0.0, 0.0, 246.0, 17.0));
     parent
@@ -374,6 +471,10 @@ pub fn row(parent: &mut RelatedSpawnerCommands<'_, ChildOf>, kit: &Kit, label: &
                 .rim_width(0.5)
                 .rim_inset(0.5),
             Hovered::default(),
+            WidgetButton,
+            TabIndex(-1),
+            FocusRing,
+            EntityCursor::System(SystemCursorIcon::Pointer),
             Row::default(),
         ))
         .with_children(|row| {
@@ -446,4 +547,57 @@ fn paint_rows(
             material.params.rim = want;
         }
     }
+}
+
+/// Paint every tab from the `Tab` widget's derived `Selected` marker: the
+/// chosen tab is WHITE, the rest FACE (their ink rim is set at spawn).
+fn paint_tabs(
+    tabs: Query<(Has<Selected>, &MaterialNode<SkinMaterial>), With<Tab>>,
+    mut materials: ResMut<Assets<SkinMaterial>>,
+) {
+    for (selected, node) in &tabs {
+        let flat = if selected { WHITE } else { FACE }.to_linear();
+        let want = Vec4::new(flat.red, flat.green, flat.blue, flat.alpha);
+        let Some(material) = materials.get(&node.0) else {
+            continue;
+        };
+        if material.params.fill != want
+            && let Some(mut material) = materials.get_mut(&node.0)
+        {
+            material.params.fill = want;
+        }
+    }
+}
+
+/// Outline the keyboard-focused control: when focus is visible (Tab / arrow
+/// keys; pointer clicks hide it) and lands on a [`FocusRing`] entity, that
+/// entity gets a 2px ink `Outline` offset 2px — the kit's focus ring.
+fn focus_ring(
+    focus: Res<InputFocus>,
+    visible: Res<InputFocusVisible>,
+    ringed: Query<(), With<FocusRing>>,
+    mut outlined: Local<Option<Entity>>,
+    mut commands: Commands,
+) {
+    let want = if visible.0 { focus.get() } else { None }.filter(|entity| ringed.contains(*entity));
+    if *outlined == want {
+        return;
+    }
+    if let Some(old) = outlined.take() {
+        if ringed.contains(old)
+            && let Ok(mut entity) = commands.get_entity(old)
+        {
+            entity.remove::<Outline>();
+        }
+    }
+    if let Some(new) = want
+        && let Ok(mut entity) = commands.get_entity(new)
+    {
+        entity.insert(Outline {
+            color: INK,
+            width: px(2),
+            offset: px(2),
+        });
+    }
+    *outlined = want;
 }

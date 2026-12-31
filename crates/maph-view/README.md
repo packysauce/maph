@@ -59,6 +59,11 @@ App-level (read by `main.rs` / `shot.rs`):
 - `--quit-after <frames>` — exit after n frames.
 - `--auto-switch <frame>:<name>` — switch scenes at a frame (switch tests with
   no keyboard).
+- `--headless` — no window: the app runs on `ScheduleRunnerPlugin` (60 Hz,
+  `WinitPlugin` off), the scene camera renders into an offscreen
+  `1292×820` `Rgba8UnormSrgb` target (`headless.rs`), and `--screenshot` /
+  BRP `Snap` capture that image with `Screenshot::image`. The BRP loop then
+  needs no window, no focus, and never yields black frames.
 
 Scene-level (read by that scene's plugin): `--atlas`, `--evolve`, `--nca`,
 `--gauge` (donut); `--preset <name>`, `--seed`, `--palette`, `--bare`,
@@ -67,11 +72,23 @@ Scene-level (read by that scene's plugin): `--atlas`, `--evolve`, `--nca`,
 
 ### Live bridge
 
-`bevy::remote` is on natively, so the bevy-mcp bridge drives the window at
+`bevy::remote` is on natively, so the bevy-mcp bridge drives the app at
 `127.0.0.1:15702` — entities, components and resources, no restarts. (No web
 transport; the browser build has no BRP.) A `maph_shell::shot::Snap { path }`
-entity spawned over BRP captures the window to `path` without exiting (in any
+entity spawned over BRP captures the frame to `path` without exiting (in any
 scene) — see `shot::bridge`.
+
+Run the loop headless (`maph-shell --scene classic --headless`) so no window
+is created and no focus is stolen; `Snap` then captures the offscreen target
+at 1292×820. In a windowed run a Snap only works while the window is
+frontmost — an occluded window captures pure black.
+
+The classic UI is driven through a reflected **action queue**: spawn or
+replace `maph_shell::classic::ClassicActs` over BRP with
+`{"queue": [{"Select": "Nca"}]}`, `{"queue": ["ToggleSource"]}`,
+`{"queue": ["Login"]}` or `{"queue": ["Quit"]}` and the same code path a
+click/keypress takes applies it. `Row { selected }`, `SelectedTab` (on the
+tab strip), `Choice` and `Text` are reflect-visible too.
 
 ### The classic interface (`src/shell/classic/`, scene `9 classic`), the kit and the skin
 
@@ -84,19 +101,30 @@ toolkit — real Bevy UI components, not a picture:
   desktop `#CCCCFF`, navy wordmark) and metrics (19 px title bar, 13 px
   control box, 11 px body). Helpers spawn live entities and return them:
   `window` (1 px ink frame, pinstriped title bar with the three boxes, body
-  column), `title_bar`, `tabs`, `panel`, `button` (skin `button` silhouette,
-  `ui_widgets::Button` for press heat), `field` (returns `(field, text)`),
-  `row` (skin `row` silhouette; `Row { selected }` flips it to the inverted
-  bar via `paint_rows`), `text`, `title_text`. Tabs and rows are the skin
-  sheet's `tab`/`row`/`button` shapes as `SkinNode`s; frames, boxes, fields,
-  title bars and pinstripes are plain `Node`s from the tokens. `Kit` is the
-  resource holding the body and title faces.
+  column), `title_bar`, `tabs` (a headless `TabList` of `Tab`s:
+  click/arrow/Enter select, `Selected` paints the active tab white),
+  `panel`, `button` (skin `button` silhouette, `ui_widgets::Button` for
+  press heat, `Activate` on click/Enter/Space, Tab focus + ink focus
+  `Outline`, pointer cursor), `field` (read-only readout, returns
+  `(field, text)`), `text_input` (real `EditableText` + `TextInput`: caret,
+  selection, clipboard, IME, Esc to blur, Enter propagates), `row` (skin
+  `row` silhouette; `Row { selected }` flips it to the inverted bar via
+  `paint_rows`; a `ui_widgets::Button` too, `TabIndex(-1)` so it is
+  click-focusable but not a Tab stop), `text`, `title_text`. All widgets
+  derive `Reflect`; the scene root carries a `TabGroup`. `Kit` is the resource
+  holding the body and title faces.
 - **The scene** (`classic/mod.rs`) is the workbench's launcher built with the
   kit: classic Mac menu bar, the Figma sidebar (tabs + menu list) over the
   Layers window listing the nine scenes (`# 1 donut` … `# 9 classic`), the
-  white canvas with the login card (`Name:`/`Scene:` fields + QUIT/LOGIN
-  buttons), and the inspector with live Selection/Workbench lines. Click a
-  row to select it; double-click, LOGIN or Enter opens it; QUIT leaves. The
+  white canvas with the login card (editable `Name:` `TextInput` — typing a
+  scene name selects it — a `Scene:` readout, QUIT/LOGIN buttons), and the
+  inspector with live Selection/Workbench lines. **Everything goes through an
+  action layer**: observers (`Activate`, `PointerClick` double click), the
+  keyboard (Enter, `V`), the text field and BRP all push into the reflected
+  `ClassicActs { queue: Vec<Act> }` resource; `apply_acts` is the only system
+  that mutates `Choice` / `NextState` / `SourceView` / exits. Acts:
+  `Select(Scene)`, `Open(Scene)`, `Login`, `Quit`, `ToggleSource`. Click a row
+  to select it; double-click, LOGIN or Enter opens it; QUIT leaves. The
   window takes the kit's frame size (1292×820) while the scene is active and
   is restored to 1024×1024 on the way out.
 - **The Figma export** (`classic/svg.rs`, `assets/classic/main_window.svg`) is
@@ -148,6 +176,7 @@ toolkit — real Bevy UI components, not a picture:
 ### Layout of `src/shell/`
 
 ```
+headless.rs --headless: ScheduleRunner loop, offscreen 1292×820 target, IsDefaultUiCamera
 main.rs     the one App::new: window, assets, theme, BRP, Vello, scene plugins, dev flags
 scene.rs    Scene state, ActiveScene, Persistent furniture, SDF scene-bar tabs, clear_scene
 shot.rs     --screenshot, flag(), and the BRP `Snap` live-shot bridge
