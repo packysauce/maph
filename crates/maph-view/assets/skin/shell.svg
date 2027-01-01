@@ -1,31 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="340" height="128" viewBox="0 0 340 128">
-  <!-- The maph skin sheet. Every path with an `id` is one SDF shape
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="140" viewBox="0 0 380 140">
+  <!-- The classic skin sheet. Every path with an `id` is one SDF shape
        (`shell/skin/sdf.rs` rasterises the exact signed distance of its
-       outline into the atlas); the same file is what vello draws in the
-       shell's `skin` scene. Units are arbitrary: the SDF is scaled to a
-       128-texel cell. -->
-  <g transform="translate(24 24)">
-    <path id="card" fill="#ff3fd0" d="M 6 0 H 54 L 64 10 V 60 L 60 64 H 6 L 0 58 V 6 Z"/>
+       outline into the atlas); `SkinNode` paints it at any size through
+       `SkinMaterial`. Shapes are square (100×100) so the atlas cell's
+       padding is the same fraction on both axes; the node stretches them
+       to the widget. They follow the Back to Classic Figma kit
+       (`classic/kit.rs`): a folder tab, a list row, a bevel button. -->
+  <g transform="translate(20 20)">
+    <path id="tab" fill="#dddddd" d="M 4 100 V 18 Q 4 4 18 4 H 82 Q 96 4 96 18 V 100 Z"/>
   </g>
-  <g transform="translate(120 44)">
-    <path id="button" fill="#3fe0ff" d="M 4 0 H 60 L 64 4 V 20 L 60 24 H 4 L 0 20 V 4 Z"/>
+  <g transform="translate(140 20)">
+    <path id="row" fill="#1a1a1a" d="M 0 0 H 100 V 100 H 0 Z"/>
   </g>
-  <g transform="translate(204 44)">
-    <path id="chip" fill="#ffd479" d="M 10 0 H 84 L 96 12 L 84 24 H 10 L 0 12 Z"/>
-  </g>
-  <g transform="translate(120 88)">
-    <path id="ring" fill="#b48cff" fill-rule="evenodd" d="M 1 12 A 11 11 0 1 0 23 12 A 11 11 0 1 0 1 12 Z M 7.4 12 A 4.6 4.6 0 1 1 16.6 12 A 4.6 4.6 0 1 1 7.4 12 Z"/>
-  </g>
-  <g transform="translate(160 88)">
-    <path id="star4" fill="#ff6fb4" d="M 12 0 L 15 9 L 24 12 L 15 15 L 12 24 L 9 15 L 0 12 L 9 9 Z"/>
-  </g>
-  <g transform="translate(200 88)">
-    <path id="diamond" fill="#5ff0c8" d="M 12 1 L 23 12 L 12 23 L 1 12 Z"/>
-  </g>
-  <g transform="translate(240 88)">
-    <path id="chevron" fill="#ff9a4d" d="M 6 2 L 20 12 L 6 22 L 3 19 L 13 12 L 3 5 Z"/>
-  </g>
-  <g transform="translate(280 88)">
-    <path id="hex" fill="#6fa8ff" d="M 12 0 L 22 6 V 18 L 12 24 L 2 18 V 6 Z"/>
+  <g transform="translate(260 20)">
+    <path id="button" fill="#dddddd" d="M 8 0 H 92 Q 100 0 100 8 V 92 Q 100 100 92 100 H 8 Q 0 100 0 92 V 8 Q 0 0 8 0 Z"/>
   </g>
 </svg>

@@ -6,7 +6,7 @@
 //! `OnEnter(Scene::…)`. The app itself owns only what outlives a switch:
 //! the window, the asset server, the glow, and this bar.
 //!
-//! Switching: digit keys `1..9` and `0` pick a scene directly, `Tab` cycles;
+//! Switching: digit keys `1..9` and `0` pick an app directly, `Tab` cycles;
 //! `--scene <name>` picks the starting one. On exit of any scene every
 //! root entity that is not [`Chrome`] (and not the window) is despawned,
 //! so a scene's `OnEnter` always starts from an empty stage: there is no
@@ -15,15 +15,20 @@
 //! Adding a scene: a variant here, `name`/`title`, a module that exports a
 //! `Plugin`, and one `add_plugins` line in `main.rs`.
 
+use bevy::picking::events::PointerClick;
 use bevy::prelude::*;
 use bevy::render::RenderApp;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
-use bevy::window::{Monitor, PrimaryWindow};
+use bevy::ui_render::prelude::MaterialNode;
+use bevy::window::Monitor;
+
+use crate::skin::SkinMaterial;
+use crate::skin::material::SkinNode;
+use crate::skin::node_rect;
 
 /// Which scene the window is showing.
 #[derive(States, Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Reflect)]
 pub enum Scene {
-    #[default]
     Donut,
     Nca,
     Graph,
@@ -32,13 +37,15 @@ pub enum Scene {
     Em,
     Em3,
     Standard,
-    Skin,
+    #[default]
+    Classic,
     Music,
+    Hyperspace,
 }
 
 impl Scene {
     /// Every scene, in digit-key order.
-    pub const ALL: [Scene; 10] = [
+    pub const ALL: [Scene; 11] = [
         Scene::Donut,
         Scene::Nca,
         Scene::Graph,
@@ -47,11 +54,14 @@ impl Scene {
         Scene::Em,
         Scene::Em3,
         Scene::Standard,
-        Scene::Skin,
+        Scene::Classic,
         Scene::Music,
+        Scene::Hyperspace,
     ];
 
-    /// The digit that picks the scene (`1..9`, then `0` for the music bench).
+    /// The digit that picks the app (`1..9`, `0` for music; `H` labels
+    /// Hyperspace, which opens from the taskbar, the classic launcher or a
+    /// portal).
     pub fn key(self) -> char {
         match self {
             Scene::Donut => '1',
@@ -62,8 +72,9 @@ impl Scene {
             Scene::Em => '6',
             Scene::Em3 => '7',
             Scene::Standard => '8',
-            Scene::Skin => '9',
+            Scene::Classic => '9',
             Scene::Music => '0',
+            Scene::Hyperspace => 'H',
         }
     }
 
@@ -78,8 +89,9 @@ impl Scene {
             Scene::Em => "em",
             Scene::Em3 => "em3",
             Scene::Standard => "standard",
-            Scene::Skin => "skin",
+            Scene::Classic => "classic",
             Scene::Music => "music",
+            Scene::Hyperspace => "hyperspace",
         }
     }
 
@@ -94,8 +106,9 @@ impl Scene {
             Scene::Em => "electromagnetic field · 2d",
             Scene::Em3 => "electromagnetic field · 3d",
             Scene::Standard => "the standard model",
-            Scene::Skin => "the skin",
+            Scene::Classic => "back to classic",
             Scene::Music => "cyclotomic music bench",
+            Scene::Hyperspace => "hyperspace",
         }
     }
 
@@ -149,12 +162,9 @@ fn set_active(scene: Res<State<Scene>>, mut active: ResMut<ActiveScene>) {
     active.0 = *scene.get();
 }
 
-/// One bar label; the paint system lights the active scene.
-#[derive(Component)]
-struct SceneLabel(Scene);
-
-/// The bottom-right scene bar: digits pick, `Tab` cycles, the active scene
-/// is lit.
+/// The scene bar: one classic-Mac tab per scene, bottom right. Digits pick,
+/// `Tab` cycles, the active tab is the light (selected) one; the bar steps
+/// aside in Back to Classic, whose layer list is the same navigation.
 pub struct SceneBarPlugin;
 
 impl Plugin for SceneBarPlugin {
@@ -165,50 +175,107 @@ impl Plugin for SceneBarPlugin {
                 bevy::state::state::StateTransition,
                 mark_furniture.before(bevy::state::state::StateTransitionSystems::EnterSchedules),
             )
-            .add_systems(Startup, spawn_bar)
+            .add_systems(Startup, (spawn_bar, paint_bar).chain())
             .add_systems(Update, (scene_keys, paint_bar));
         for scene in Scene::ALL {
-            app.add_systems(OnEnter(scene), (set_title, set_active));
+            app.add_systems(OnEnter(scene), set_active);
             app.add_systems(OnExit(scene), clear_scene);
         }
     }
 }
 
-fn spawn_bar(mut commands: Commands, assets: Res<AssetServer>) {
+/// The bar's root: a `Chrome` row of tabs at the window's bottom right.
+#[derive(Component)]
+struct SceneBar;
+
+/// A tab in the scene bar, wearing the skin sheet's `tab` shape.
+#[derive(Component)]
+struct SceneTab(Scene);
+
+const BAR_INK: Color = Color::srgb(0.102, 0.102, 0.102);
+const BAR_PAPER: Color = Color::srgb(0.867, 0.867, 0.867);
+const BAR_WHITE: Color = Color::srgb(1.0, 1.0, 1.0);
+
+/// The skin sheet's `tab` shape in SVG units (assets/skin/shell.svg).
+const TAB_SHAPE: (f32, f32) = (44.0, 18.0);
+
+fn spawn_bar(mut commands: Commands, assets: Res<AssetServer>, current: Res<State<Scene>>) {
+    let mono: Handle<Font> = assets.load(bevy::feathers::constants::fonts::MONO);
+    // 68×18 visible tabs, 2 px apart: eleven of them sit as the taskbar.
+    let (_, _, width, height) = node_rect(TAB_SHAPE, (0.0, 0.0, 68.0, 18.0));
+    let active = *current.get();
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: px(12),
-                bottom: px(8),
+                right: px(6),
+                bottom: px(4),
                 flex_direction: FlexDirection::Row,
-                column_gap: px(8),
+                align_items: AlignItems::FlexEnd,
+                column_gap: px(2),
                 ..default()
             },
+            GlobalZIndex(100),
+            SceneBar,
             Chrome,
         ))
         .with_children(|bar| {
-            for scene in &Scene::ALL {
+            for scene in Scene::ALL {
+                let label = format!("{} {}", scene.key(), scene.name());
+                let selected = scene == active;
                 bar.spawn((
-                    Text::new(format!("{}{}", scene.key(), scene.name())),
-                    TextFont {
-                        font: assets.load(bevy::feathers::constants::fonts::MONO).into(),
-                        font_size: FontSize::Px(10.0),
+                    Node {
+                        width: px(width),
+                        height: px(height),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
                         ..default()
                     },
-                    TextColor(Color::srgb(0.545, 0.569, 0.788)),
-                    SceneLabel(*scene),
-                ));
+                    SkinNode::new("tab")
+                        .fill(if selected { BAR_WHITE } else { BAR_PAPER })
+                        .rim(BAR_INK)
+                        .glow(Color::srgb(0.8, 0.8, 1.0).with_alpha(0.0), 1.0)
+                        .rim_width(1.0)
+                        .rim_inset(1.0),
+                    SceneTab(scene),
+                ))
+                .observe(click_tab)
+                .with_children(|tab| {
+                    tab.spawn((
+                        Text::new(label),
+                        TextFont {
+                            font: mono.clone().into(),
+                            font_size: FontSize::Px(8.5),
+                            ..default()
+                        },
+                        TextColor(BAR_INK),
+                        Pickable::IGNORE,
+                    ));
+                });
             }
         });
 }
 
-/// Digit keys pick a scene, `Tab` cycles. The scene bar is the one place
-/// the app reads the keyboard; scenes read it only while active.
+/// Clicking a tab opens (or focuses) its scene's window.
+fn click_tab(
+    mut click: On<PointerClick>,
+    tabs: Query<&SceneTab>,
+    mut wm: ResMut<crate::wm::WmActs>,
+) {
+    if click.button != PointerButton::Primary {
+        return;
+    }
+    if let Ok(tab) = tabs.get(click.event_target()) {
+        wm.queue.push(crate::wm::WmAct::Open(tab.0));
+    }
+    click.propagate(false);
+}
+
+/// Digit keys open a scene's window, `Tab` cycles to the next one.
 fn scene_keys(
     keys: Res<ButtonInput<KeyCode>>,
     current: Res<State<Scene>>,
-    mut next: ResMut<NextState<Scene>>,
+    mut wm: ResMut<crate::wm::WmActs>,
 ) {
     const DIGITS: [KeyCode; 10] = [
         KeyCode::Digit1,
@@ -224,7 +291,7 @@ fn scene_keys(
     ];
     for (i, key) in DIGITS.iter().enumerate() {
         if keys.just_pressed(*key) && *current.get() != Scene::ALL[i] {
-            next.set(Scene::ALL[i]);
+            wm.queue.push(crate::wm::WmAct::Open(Scene::ALL[i]));
         }
     }
     if keys.just_pressed(KeyCode::Tab) {
@@ -232,26 +299,32 @@ fn scene_keys(
             .iter()
             .position(|s| s == current.get())
             .unwrap_or(0);
-        next.set(Scene::ALL[(i + 1) % Scene::ALL.len()]);
+        wm.queue.push(crate::wm::WmAct::Open(
+            Scene::ALL[(i + 1) % Scene::ALL.len()],
+        ));
     }
 }
 
-fn paint_bar(current: Res<State<Scene>>, mut labels: Query<(&SceneLabel, &mut TextColor)>) {
-    if !current.is_changed() {
-        return;
-    }
-    for (label, mut color) in labels.iter_mut() {
-        color.0 = if label.0 == *current.get() {
-            Color::srgb(1.0, 0.55, 0.94)
-        } else {
-            Color::srgb(0.545, 0.569, 0.788)
+/// Paint the bar: the active tab's material turns white (the selected tab of
+/// the classic tab strip), the rest stay paper grey. The bar is the desktop's
+/// window dock and is always visible.
+fn paint_bar(
+    current: Res<State<Scene>>,
+    tabs: Query<(&SceneTab, &MaterialNode<SkinMaterial>)>,
+    mut materials: ResMut<Assets<SkinMaterial>>,
+) {
+    let scene = *current.get();
+    for (tab, handle) in &tabs {
+        let want = if tab.0 == scene { BAR_WHITE } else { BAR_PAPER }.to_linear();
+        let want = Vec4::new(want.red, want.green, want.blue, want.alpha);
+        let Some(material) = materials.get(&handle.0) else {
+            continue;
         };
-    }
-}
-
-fn set_title(scene: Res<State<Scene>>, mut windows: Query<&mut Window, With<PrimaryWindow>>) {
-    if let Ok(mut window) = windows.single_mut() {
-        window.title = format!("maph · {}", scene.get().title());
+        if material.params.fill != want
+            && let Some(mut material) = materials.get_mut(&handle.0)
+        {
+            material.params.fill = want;
+        }
     }
 }
 
@@ -296,17 +369,20 @@ mod tests {
 
     #[test]
     fn the_music_bench_is_scene_zero() {
-        assert_eq!(Scene::ALL.len(), 10);
+        assert_eq!(Scene::ALL.len(), 11);
+        assert_eq!(Scene::ALL[8], Scene::Classic);
         assert_eq!(Scene::ALL[9], Scene::Music);
+        assert_eq!(Scene::ALL[10], Scene::Hyperspace);
         assert_eq!(Scene::Music.key(), '0');
         assert_eq!(Scene::Music.name(), "music");
         assert_eq!(Scene::from_name("music"), Some(Scene::Music));
+        assert_eq!(Scene::from_name("hyperspace"), Some(Scene::Hyperspace));
         assert_eq!(
             Scene::ALL
                 .iter()
                 .map(|scene| scene.key())
                 .collect::<Vec<_>>(),
-            vec!['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+            vec!['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'H']
         );
     }
 }

@@ -66,7 +66,7 @@ impl UiMaterial for SkinMaterial {
 /// `Hovered` (picking) and `Pressed` (`bevy_ui_widgets`' button state)
 /// drive the heat.
 #[derive(Component, Clone, Debug)]
-#[require(Node, Hovered)]
+#[require(Node, Hovered, Pickable)]
 pub struct SkinNode {
     /// The `id` of the shape's path in `assets/skin/shell.svg`.
     pub shape: &'static str,
@@ -79,16 +79,17 @@ pub struct SkinNode {
 }
 
 impl SkinNode {
-    /// The default dark-glass skin of the named shape.
+    /// The default classic-Mac skin of the named shape: a paper-grey face,
+    /// a one-ink rim and a lavender halo on hover.
     pub fn new(shape: &'static str) -> Self {
         Self {
             shape,
-            fill: Color::srgb(0.055, 0.04, 0.15).to_linear() * 0.88,
-            rim: Color::srgb(1.0, 0.25, 0.84).to_linear(),
-            glow: Color::srgb(1.0, 0.2, 0.8).to_linear() * 0.55,
-            rim_width: 1.8,
-            rim_inset: 1.8,
-            glow_radius: 4.5,
+            fill: Color::srgb(0.867, 0.867, 0.867).to_linear(),
+            rim: Color::srgb(0.102, 0.102, 0.102).to_linear(),
+            glow: Color::srgb(0.8, 0.8, 1.0).to_linear() * 0.35,
+            rim_width: 1.4,
+            rim_inset: 1.0,
+            glow_radius: 1.2,
         }
     }
 

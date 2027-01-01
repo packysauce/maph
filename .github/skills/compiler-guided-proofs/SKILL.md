@@ -66,7 +66,7 @@ test is there so the same body also runs under the harness.
 **3. Compile it, then spend it.**
 
 ```sh
-cargo run                                       # the shell: the Bevy workbench (scenes 1..8)
+cargo run                                       # the shell: the classic-Mac desktop (1..9, 0 music, H hyperspace)
 cargo build -p maph                             # a build that succeeds has run the proofs
 cargo run -p maph --bin maph -- function sine   # the signature, the rules, the claims
 cargo run -p maph --bin maph -- verify          # all twelve gates, with a table at the end

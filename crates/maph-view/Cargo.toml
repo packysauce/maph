@@ -16,6 +16,7 @@ naga = { version = "30", features = ["wgsl-in"] }
 png = "0.18"
 pollster = "0.4"
 serde_json = "1"
+uuid = "1.21.0"
 wgpu = "30"
 # The skin's vector layers (feature `bevy3d`): Vello renders SVG in UI space,
 # and usvg/tiny-skia-path give the SDF atlas the exact outline of each shape.

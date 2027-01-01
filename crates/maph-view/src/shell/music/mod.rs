@@ -21,13 +21,14 @@ mod score;
 
 use bevy::asset::Asset;
 use bevy::feathers::constants::fonts;
+use bevy::picking::events::PointerClick;
+use bevy::picking::pointer::PointerButton;
 use bevy::prelude::*;
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::AsBindGroup;
 use bevy::render::view::Tonemapping;
 use bevy::shader::ShaderRef;
 use bevy::sprite_render::{Material2d, Material2dPlugin};
-use bevy::ui::RelativeCursorPosition;
 
 use crate::palette::{DIM, EDGE, INK, TITLE, label, new_image};
 use crate::scene::Scene;
@@ -59,11 +60,12 @@ pub struct MusicScene;
 impl Plugin for MusicScene {
     fn build(&self, app: &mut App) {
         app.add_plugins(Material2dPlugin::<MusicBackdrop>::default())
+            .register_type::<RollCanvas>()
             .add_systems(OnEnter(Scene::Music), setup)
             .add_systems(OnExit(Scene::Music), teardown)
             .add_systems(
                 Update,
-                (keys, click_roll, tick, paint, animate)
+                (keys, tick, paint, animate)
                     .chain()
                     .run_if(in_state(Scene::Music)),
             );
@@ -80,7 +82,8 @@ struct Canvases {
 }
 
 /// The roll image; clicks on it toggle written notes.
-#[derive(Component)]
+#[derive(Component, Reflect)]
+#[reflect(Component)]
 struct RollCanvas;
 
 /// A dynamic text line in the left column.
@@ -407,16 +410,18 @@ fn setup(
                         ..default()
                     })
                     .with_children(|frame| {
-                        frame.spawn((
-                            ImageNode::new(roll.clone()),
-                            Node {
-                                width: px(draw::ROLL_W as f32),
-                                height: px(draw::ROLL_H as f32),
-                                ..default()
-                            },
-                            RollCanvas,
-                            RelativeCursorPosition::default(),
-                        ));
+                        frame
+                            .spawn((
+                                ImageNode::new(roll.clone()),
+                                Node {
+                                    width: px(draw::ROLL_W as f32),
+                                    height: px(draw::ROLL_H as f32),
+                                    ..default()
+                                },
+                                RollCanvas,
+                                Pickable::default(),
+                            ))
+                            .observe(click_roll);
                         frame.spawn((
                             Node {
                                 position_type: PositionType::Absolute,
@@ -428,6 +433,7 @@ fn setup(
                             },
                             BackgroundColor(Color::srgba(1.0, 0.98, 0.9, 0.065)),
                             PlayheadBand,
+                            Pickable::IGNORE,
                         ));
                         frame.spawn((
                             Node {
@@ -440,6 +446,7 @@ fn setup(
                             },
                             BackgroundColor(Color::srgb(1.0, 0.96, 0.82)),
                             PlayheadLine,
+                            Pickable::IGNORE,
                         ));
                     });
                 });
@@ -519,29 +526,24 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut bench: ResMut<Bench>) {
     }
 }
 
-fn click_roll(
-    mouse: Res<ButtonInput<MouseButton>>,
-    roll: Query<&RelativeCursorPosition, With<RollCanvas>>,
-    mut bench: ResMut<Bench>,
-) {
-    if !mouse.just_pressed(MouseButton::Left) {
+/// A click on the roll image: the picking backend's `HitData.position` is
+/// normalized to the node with `(-0.5, -0.5)` at the top-left, so this works
+/// identically when the window manager mirrors the pointer into the app's
+/// sub-viewport and when the scene runs alone.
+fn click_roll(mut click: On<PointerClick>, mut bench: ResMut<Bench>) {
+    if click.button != PointerButton::Primary {
         return;
     }
-    let Ok(relative) = roll.single() else {
+    let Some(hit) = click.hit.position else {
         return;
     };
-    if !relative.cursor_over {
-        return;
-    }
-    let Some(normalized) = relative.normalized else {
-        return;
-    };
-    let Some((col, pc)) = draw::roll_cell_from_cursor([normalized.x, normalized.y]) else {
+    let Some((col, pc)) = draw::roll_cell_from_cursor([hit.x, hit.y]) else {
         return;
     };
     if bench.toggle_cell(col, pc) && !bench.playing {
         bench.play_current();
     }
+    click.propagate(false);
 }
 
 fn tick(time: Res<Time>, mut bench: ResMut<Bench>) {

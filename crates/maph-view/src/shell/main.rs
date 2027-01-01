@@ -23,8 +23,9 @@
 //! 6 em     · the 2D electromagnetic field (TMz, compute)
 //! 7 em3    · the 3D electromagnetic field (Yee cube, compute)
 //! 8 standard · the Standard Model: one generation's exact table (multiplets, 6Y, anomalies, gauge sector) beside the three gauge link fields live (U(1)_Y 256², SU(2)_L Hurwitz 32², SU(3)_c monomials 32² triangular)
-//! 9 skin   · SVG-sourced skinning: the sheet and ornament drawn by vello (`UiVelloSvg`, a live `UiVelloScene`) beside the same shapes as nodes wearing the SDF `UiMaterial` (`SkinNode`)
+//! 9 classic · Back to Classic: the Figma community kit's classic Mac window (`assets/classic/main_window.svg`, Vello) as the workbench's launcher — click a layer row, LOGIN / QUIT, the taskbar tabs
 //! 0 music  · the cyclotomic music bench: sheet → rule 110 CA, circle of fifths, exact Z[ζ₁₂] DFT readout, self-playing audio
+//! H hyperspace · the synthwave grid world: portals to the music bench, the donut, NCA and Back to Classic
 //! ```
 //!
 //! Scene-specific flags still work as before: they are read from the
@@ -42,11 +43,14 @@
 //! `add_plugins` list below. Adding a view inside a scene: the scene's
 //! own mode switch (the donut's `Mode` enum is the model).
 
+mod classic;
 mod donut;
 mod em;
 mod em3;
 mod glyphs;
 mod graph;
+mod headless;
+mod hyperspace;
 mod music;
 mod nca;
 mod orbit;
@@ -56,6 +60,7 @@ mod scene;
 mod shot;
 mod skin;
 mod standard;
+mod wm;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
@@ -83,22 +88,44 @@ fn main() {
         ..default()
     };
 
+    let headless = headless::flag();
     let mut app = App::new();
-    app.add_plugins((
-        DefaultPlugins
-            .set(WindowPlugin {
-                primary_window: Some(Window {
+    let defaults = DefaultPlugins
+        .set(WindowPlugin {
+            primary_window: if headless {
+                None
+            } else {
+                Some(Window {
                     #[cfg(target_arch = "wasm32")]
                     canvas: Some("#bevy".into()),
-                    title: format!("maph · {}", start.title()),
-                    resolution: (1024u32, 1024u32).into(),
+                    title: "maph · workbench".into(),
+                    resolution: (wm::DESKTOP.0 as u32, wm::DESKTOP.1 as u32).into(),
                     ..default()
-                }),
-                ..default()
-            })
-            .set(asset_plugin),
-        FeathersPlugins,
-    ));
+                })
+            },
+            exit_condition: if headless {
+                bevy::window::ExitCondition::DontExit
+            } else {
+                bevy::window::ExitCondition::OnAllClosed
+            },
+            close_when_requested: !headless,
+            ..default()
+        })
+        .set(asset_plugin);
+    // `--headless`: no winit window — the app runs on ScheduleRunnerPlugin
+    // and the scene camera renders into an offscreen image (see headless.rs).
+    let defaults = if headless {
+        defaults.disable::<bevy::winit::WinitPlugin>()
+    } else {
+        defaults
+    };
+    app.add_plugins((defaults, FeathersPlugins));
+    if headless {
+        app.add_plugins((
+            bevy::app::ScheduleRunnerPlugin::run_loop(headless::STEP),
+            headless::HeadlessPlugin,
+        ));
+    }
     // The Bevy Remote Protocol: the MCP bridge (bevy_mcp) drives the
     // window live — entities, components, resources, no restarts.
     // Native only: a browser tab cannot host the HTTP transport, and
@@ -127,8 +154,10 @@ fn main() {
             em::EmScene,
             em3::Em3Scene,
             standard::StandardScene,
-            skin::SkinScene,
+            classic::ClassicPlugin,
+            wm::WmPlugin,
             music::MusicScene,
+            hyperspace::HyperspaceScene,
         ));
     // The live-shot bridge: a `shot::Snap` entity spawned over BRP captures
     // the window to its path without exiting (any scene).
@@ -147,6 +176,18 @@ fn main() {
     {
         app.insert_resource(AutoSwitch { at, to, frame: 0 })
             .add_systems(Update, auto_switch);
+    }
+    // `--edge-probe` (with `--headless`): synthetic pointer drags over the
+    // window chrome — title bar and every resize edge/corner — checked
+    // against the window manager state; prints EDGE_OK / EDGE_FAIL and exits.
+    if std::env::args().any(|argument| argument == "--edge-probe") {
+        app.add_plugins(wm::EdgeProbePlugin);
+    }
+    // `--portal-probe` (with `--headless`): clicks the desktop's Hyperspace
+    // portal and the world's MUSIC BENCH card through the real picking path,
+    // checks the windows that open, and exits PORTAL_OK / PORTAL_FAIL.
+    if std::env::args().any(|argument| argument == "--portal-probe") {
+        app.add_plugins(wm::PortalProbePlugin);
     }
     app.run();
 }
@@ -172,9 +213,9 @@ struct AutoSwitch {
     frame: u32,
 }
 
-fn auto_switch(mut spec: ResMut<AutoSwitch>, mut next: ResMut<NextState<Scene>>) {
+fn auto_switch(mut spec: ResMut<AutoSwitch>, mut wm: ResMut<wm::WmActs>) {
     spec.frame += 1;
     if spec.frame == spec.at {
-        next.set(spec.to);
+        wm.queue.push(wm::WmAct::Open(spec.to));
     }
 }

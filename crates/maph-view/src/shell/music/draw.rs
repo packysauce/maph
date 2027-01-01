@@ -10,20 +10,20 @@ use super::score::{Analysis, CaRule, FIFTHS, N, NOTE_NAMES, SHEET_STEPS, STEPS, 
 
 /// The wheel canvas.
 pub const WHEEL_W: usize = 632;
-pub const WHEEL_H: usize = 300;
+pub const WHEEL_H: usize = 220;
 /// The sheet → CA roll canvas.
 pub const ROLL_W: usize = 632;
-pub const ROLL_H: usize = 330;
+pub const ROLL_H: usize = 250;
 /// The energy-spectrum canvas.
 pub const SPEC_W: usize = 632;
-pub const SPEC_H: usize = 150;
+pub const SPEC_H: usize = 118;
 
 /// The roll's grid origin and margins (used by both the painter and the
 /// click hit-test).
 pub const ROLL_X0: f32 = 50.0;
-pub const ROLL_Y0: f32 = 30.0;
+pub const ROLL_Y0: f32 = 24.0;
 pub const ROLL_RIGHT: f32 = 8.0;
-pub const ROLL_BOTTOM: f32 = 8.0;
+pub const ROLL_BOTTOM: f32 = 6.0;
 const ROLL_CW: f32 = (ROLL_W as f32 - ROLL_X0 - ROLL_RIGHT) / STEPS as f32;
 const ROLL_RH: f32 = (ROLL_H as f32 - ROLL_Y0 - ROLL_BOTTOM) / N as f32;
 
@@ -345,7 +345,7 @@ pub fn draw_wheel(active: u16, born: u16, evolved: bool) -> Canvas {
     let mut c = Canvas::new(WHEEL_W, WHEEL_H, BG);
     let cx = WHEEL_W as f32 * 0.5;
     let cy = WHEEL_H as f32 * 0.5;
-    let radius = 96.0f32;
+    let radius = 68.0f32;
 
     // The ground: a violet well, a faint 12-fold halo, and two guides.
     for y in 0..WHEEL_H {
@@ -459,7 +459,7 @@ pub fn draw_roll(frames: &[u16; STEPS], step: usize, ca_play: bool, rule: CaRule
     let born = current & !previous;
 
     // Header labels.
-    let header_y = 9.0;
+    let header_y = 5.0;
     let sheet_span = (SHEET_STEPS - 1) as f32 * ROLL_CW;
     let sheet_mid = ROLL_X0 + sheet_span * 0.5;
     let label = "SHEET";
