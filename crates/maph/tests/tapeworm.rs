@@ -1743,3 +1743,99 @@ fn the_qft_kernel_agrees_with_a_real_qft() {
     check::<8>();
     check::<16>();
 }
+
+/// Shor's readout, run for real on the smallest instances through the kernel.
+///
+/// `N = 15, a = 7` (order `r = 4`, `M = 16` — the aligned case) and
+/// `N = 21, a = 2` (order `r = 6`, `M = 32` — `r` does not divide `M`): the
+/// post-measurement `x`-coset has stride `r`, its readout weights are the
+/// kernel's `|F(k)|²`, and the top frequencies through continued fractions of
+/// `k/M` recover the order (with the standard `a^q ≡ -1 ⇒ r = 2q` step).
+/// Everything is exact in the ring except the f64 ordering of the weights.
+#[test]
+fn the_kernel_runs_shors_readout_for_fifteen_and_twenty_one() {
+    fn modpow(mut b: u128, mut e: u128, m: u128) -> u128 {
+        let mut out = 1u128;
+        b %= m;
+        while e > 0 {
+            if e & 1 == 1 {
+                out = out * b % m;
+            }
+            b = b * b % m;
+            e >>= 1;
+        }
+        out
+    }
+    fn cf_denominators(mut p: usize, mut q: usize) -> Vec<usize> {
+        let (mut h0, mut h1) = (0i64, 1i64);
+        let (mut k0, mut k1) = (1i64, 0i64);
+        let mut out = Vec::new();
+        while q != 0 {
+            let a = (p / q) as i64;
+            let h = a * h1 + h0;
+            let k = a * k1 + k0;
+            out.push(k as usize);
+            h0 = h1;
+            h1 = h;
+            k0 = k1;
+            k1 = k;
+            let r = p % q;
+            p = q;
+            q = r;
+        }
+        out
+    }
+    fn recover(n: u128, a: u128, k: usize, m: usize) -> Option<usize> {
+        let dens = cf_denominators(k, m);
+        for &q in dens.iter().rev() {
+            let q = q as u128;
+            if q >= n {
+                continue;
+            }
+            if modpow(a, q, n) == 1 {
+                return Some(q as usize);
+            }
+            if modpow(a, 2 * q, n) == 1 {
+                return Some((2 * q) as usize);
+            }
+        }
+        None
+    }
+
+    // N = 15, a = 7, r = 4, M = 16: support k ≡ 0 (mod 4), weight 16 each
+    let support: Vec<usize> = (0..16usize)
+        .filter(|&k| sq::<16>(k, 4) != Elem::<Root<16>>::zero())
+        .collect();
+    assert_eq!(
+        support,
+        vec![0, 4, 8, 12],
+        "the aligned support is the subcube"
+    );
+    for k in support.iter().copied().filter(|&k| k != 0) {
+        assert_eq!(recover(15, 7, k, 16), Some(4), "k={k} recovers r = 4");
+    }
+
+    // N = 21, a = 2, r = 6, M = 32: r does not divide M; the weights are
+    // irrational in the ring, so rank them by their f64 value.
+    let w: Vec<f64> = (0..32usize).map(|k| value::<32>(&sq::<32>(k, 6))).collect();
+    let mut order: Vec<usize> = (0..32).collect();
+    order.sort_by(|&i, &j| w[j].partial_cmp(&w[i]).unwrap());
+    let top: Vec<usize> = order[..6].iter().copied().collect();
+    assert_eq!(
+        {
+            let mut t = top.clone();
+            t.sort();
+            t
+        },
+        vec![0, 5, 11, 16, 21, 27],
+        "the six heaviest frequencies"
+    );
+    for k in [5usize, 11, 21, 27] {
+        assert_eq!(recover(21, 2, k, 32), Some(6), "k={k} recovers r = 6");
+    }
+    assert_eq!(
+        recover(21, 2, 16, 32),
+        None,
+        "k = 16 = M/2 is the unlucky one"
+    );
+}
