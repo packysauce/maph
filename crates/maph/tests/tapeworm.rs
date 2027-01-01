@@ -1979,3 +1979,110 @@ fn the_qft_size_catalog_body() {
         assert!(ok);
     }
 }
+
+/// The biggest end-to-end run the M = 512 box allows: factor 91 = 7·13.
+/// `a = 2` has order `r = 12` (even), and Shor's readout wants `M ≳ 2r² = 288`
+/// — M = 512 fits. Weights are ranked by f64 (the exact trit sign reaches
+/// M = 32 only: its Sturm sequence over `Frac` overflows `i128` by degree 16),
+/// then the continued fractions of `k/M` recover 12 and `gcd(2^6 + 1, 91) = 7`.
+/// The order `r` itself is brute-forced here: that is the quantum step, and
+/// the reason no formidable semiprime can be factored with this toolkit.
+#[test]
+fn shor_factors_91_at_the_m512_box() {
+    const M: usize = 512;
+    const N: u64 = 91;
+    const A: u64 = 2;
+    let mut r = 1usize;
+    let mut p = A % N;
+    while p != 1 {
+        p = p * A % N;
+        r += 1;
+    }
+    assert_eq!(r, 12, "order of 2 mod 91");
+    fn modpow(mut b: u64, mut e: u64, m: u64) -> u64 {
+        let mut out = 1u64;
+        while e > 0 {
+            if e & 1 == 1 {
+                out = out * b % m;
+            }
+            b = b * b % m;
+            e >>= 1;
+        }
+        out
+    }
+    fn gcd(mut a: u64, mut b: u64) -> u64 {
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        a
+    }
+    fn cf(mut p: usize, mut q: usize) -> Vec<usize> {
+        let (mut h0, mut h1) = (0i64, 1i64);
+        let (mut k0, mut k1) = (1i64, 0i64);
+        let mut out = Vec::new();
+        while q != 0 {
+            let a = (p / q) as i64;
+            let h = a * h1 + h0;
+            let k = a * k1 + k0;
+            out.push(k as usize);
+            h0 = h1;
+            h1 = h;
+            k0 = k1;
+            k1 = k;
+            let rem = p % q;
+            p = q;
+            q = rem;
+        }
+        out
+    }
+    // the packed ring at this size: Elem<Root<512, 513>, 513>
+    type E = Elem<Root<512, 513>, 513>;
+    let eval = |z: &E| -> f64 {
+        (0..M / 2)
+            .map(|k| z.coefficient(k) as f64 * (2.0 * PI * k as f64 / M as f64).cos())
+            .sum()
+    };
+    let w: Vec<f64> = (0..M)
+        .map(|k| eval(&qft::squared_modulus::<512, 513>(k, r, 0)))
+        .collect();
+    let mut order: Vec<usize> = (0..M).collect();
+    order.sort_by(|&i, &j| w[j].partial_cmp(&w[i]).unwrap());
+    let top: Vec<usize> = order.iter().copied().filter(|&k| k != 0).take(10).collect();
+    let mut factor: Option<u64> = None;
+    for &k in &top {
+        for &q in cf(k, M).iter().rev() {
+            let q = q as u64;
+            if q >= N || q == 0 {
+                continue;
+            }
+            let cand = if modpow(A, q, N) == 1 {
+                Some(q)
+            } else if modpow(A, 2 * q, N) == 1 {
+                Some(2 * q)
+            } else {
+                None
+            };
+            if let Some(rr) = cand {
+                if rr % 2 == 0 {
+                    let x = modpow(A, rr / 2, N);
+                    for g in [gcd((x + N - 1) % N, N), gcd(x + 1, N)] {
+                        if g > 1 && g < N {
+                            factor = Some(g);
+                        }
+                    }
+                }
+            }
+            if factor.is_some() {
+                break;
+            }
+        }
+        if factor.is_some() {
+            break;
+        }
+    }
+    let f = factor.expect("a peak recovers the order and factors 91");
+    assert!(f == 7 || f == 13, "factor {f}");
+    assert_eq!(91 / f * f, 91);
+}
