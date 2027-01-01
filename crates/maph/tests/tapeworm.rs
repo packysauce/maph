@@ -1547,3 +1547,53 @@ fn the_dirichlet_skirt_is_a_short_window() {
         );
     }
 }
+
+/// Winding is the **lift** of a U(1) holonomy. A μ_M link field on the ring
+/// carries an angle `e mod M`; the closed coset walk `e_t = t·d mod M`
+/// (`d = rk`, `J` steps) has loop product `ζ^{Jd} = 1` — invisible to the
+/// phase field. What survives is the integer lift `J·d = w·M`: the degree of
+/// the map `S¹ → U(1)`, the element of `π₁(U(1)) = Z`. Gauge transforms
+/// (`e_t → e_t + g(e_{t+1}) − g(e_t)` with `g` integer-valued) telescope
+/// around the closed walk, so the lift `w` is gauge-invariant. That's the
+/// winding: a U(1) field has only its holonomy `w_x, w_y` (H¹(T²;Z) = Z²), and
+/// it wants its own stride: `tower::interleave(phase, w)` — interleave the
+/// winding as another U(1) field.
+#[test]
+fn the_winding_is_the_lift_of_a_u1_holonomy() {
+    for m in [8usize, 16] {
+        for r in 1..m {
+            let j = (0..m).filter(|x| x % r == 0).count();
+            for k in 0..m {
+                if (r * k) % m != 0 {
+                    continue;
+                }
+                let w = j * r * k / m;
+                let d = r * k; // the unreduced step: the lift tracks the exponent, not the angle
+                // any integer gauge function on the M-ring
+                let g: Vec<i64> = (0..m).map(|i| (3 * i * i + 5 * i) as i64).collect();
+                let mut lift = 0i64;
+                for t in 0..j {
+                    let a = ((t * d) % m) as usize;
+                    let b = (((t + 1) * d) % m) as usize;
+                    let e = d as i64 + g[b] - g[a];
+                    lift += e;
+                }
+                assert_eq!(
+                    lift,
+                    (w * m) as i64,
+                    "M={m} r={r} k={k}: the lifted holonomy is w·M regardless of the gauge"
+                );
+                assert_eq!(
+                    lift % m as i64,
+                    0,
+                    "the μ_M holonomy itself is 1 (a full turn)"
+                );
+                assert_eq!(lift / m as i64, w as i64, "the winding is the degree");
+                // its own stride: interleave the winding with the phase word
+                let addr = interleave(w as u32, d as u32);
+                assert_eq!(coefficient_of(addr) as usize, w);
+                assert_eq!(exponent_of(addr) as usize, d);
+            }
+        }
+    }
+}
