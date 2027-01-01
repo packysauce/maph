@@ -2576,8 +2576,13 @@ pub fn facet_mask_family(
     family.into_iter().collect()
 }
 
-/// Hilbert index of (x, y) in a 2^bits × 2^bits grid (Wikipedia's xy2d).
-fn hilbert_index(x: u32, y: u32, bits: u32) -> u32 {
+/// Hilbert index of `(x, y)` in a `2^bits × 2^bits` grid (Wikipedia's `xy2d`).
+///
+/// The curve is the worm's scoop path: consecutive indices are 4-neighbours, and the top
+/// base-4 digit of the index is the quadrant code `(3·rx) ^ ry` — one digit per level, each
+/// level's copy turned a quarter turn, the same quarter turn that the square chart's rotor
+/// and `tower::interleave`'s even/odd strides carry.
+pub fn hilbert_index(x: u32, y: u32, bits: u32) -> u32 {
     let n = 1u32 << bits;
     let mut d = 0u32;
     let mut x = x;
