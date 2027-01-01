@@ -5,7 +5,7 @@
 //! phase ladder, winding, flux quantum, fourier matrix.
 //!
 //! The kernel is `F[x][y] = ζ_M^{xy} ∈ Z[ζ_M]` (a struct of `i64`
-//! coefficients, [`crate::gauss::Elem<Root<M>>`]). Every function here is a
+//! coefficients, [`crate::gauss::Elem<Root<M, C>, C>`]). Every function here is a
 //! `const fn` over that ring, so each law below is evaluated by the compiler
 //! and the last block is the receipt. This is the ring-specific twin of the
 //! ring-agnostic core in [`crate::search::fourier_ring`]: that one runs the DFT
@@ -17,9 +17,15 @@ use crate::number::poly;
 use crate::search::ternary::Trit;
 use crate::structure::gauss::{Elem, Root};
 
+/// The packed width for order `M` (a power of two, `M ≥ 8`): `ceiling_needed(M)`.
+/// Use it as the `C` in `Elem<Root<M, C>, C>` when the default `512` is waste.
+pub const fn packed_width(m: usize) -> usize {
+    crate::structure::gauss::ceiling_needed(m)
+}
+
 /// The Fourier kernel entry `F[x][y] = ζ_M^{x·y}`.
-pub const fn entry<const M: usize>(x: usize, y: usize) -> Elem<Root<M>> {
-    Elem::<Root<M>>::root((x * y) % M)
+pub const fn entry<const M: usize, const C: usize>(x: usize, y: usize) -> Elem<Root<M, C>, C> {
+    Elem::<Root<M, C>, C>::root((x * y) % M)
 }
 
 /// The number of elements of the coset `x ≡ x0 (mod r)` inside `0..M`.
@@ -38,12 +44,16 @@ pub const fn coset_size<const M: usize>(r: usize, x0: usize) -> usize {
 
 /// The coset transform: `F(k) = Σ_{x ≡ x0 (mod r), x < M} ζ_M^{x·k}` — the
 /// post-QFT amplitude at frequency `k` of the coset indicator.
-pub const fn coset<const M: usize>(k: usize, r: usize, x0: usize) -> Elem<Root<M>> {
+pub const fn coset<const M: usize, const C: usize>(
+    k: usize,
+    r: usize,
+    x0: usize,
+) -> Elem<Root<M, C>, C> {
     assert!(r > 0, "the coset stride r must be nonzero");
-    let mut acc = Elem::<Root<M>>::zero();
+    let mut acc = Elem::<Root<M, C>, C>::zero();
     let mut x = x0 % r;
     while x < M {
-        acc = acc.add(&Elem::<Root<M>>::root((x * k) % M));
+        acc = acc.add(&Elem::<Root<M, C>, C>::root((x * k) % M));
         x += r;
     }
     acc
@@ -51,8 +61,12 @@ pub const fn coset<const M: usize>(k: usize, r: usize, x0: usize) -> Elem<Root<M
 
 /// The squared magnitude `|F(k)|² = F̄(k)·F(k)` — a real element of the ring:
 /// a 2-unit for the non-aligned frequencies, `J²` for the aligned ones.
-pub const fn squared_modulus<const M: usize>(k: usize, r: usize, x0: usize) -> Elem<Root<M>> {
-    let f = coset::<M>(k, r, x0);
+pub const fn squared_modulus<const M: usize, const C: usize>(
+    k: usize,
+    r: usize,
+    x0: usize,
+) -> Elem<Root<M, C>, C> {
+    let f = coset::<M, C>(k, r, x0);
     f.conjugate().multiply(&f)
 }
 
@@ -71,14 +85,16 @@ pub const fn winding<const M: usize>(r: usize, k: usize) -> Option<usize> {
 /// The transform on an arbitrary input vector: `c[k] = Σ_x b[x]·ζ_M^{x·k}` —
 /// the QFT kernel applied to a vector of ring elements (the coset transform is
 /// the case where `b` is an indicator).
-pub const fn transform<const M: usize>(b: &[Elem<Root<M>>; M]) -> [Elem<Root<M>>; M] {
-    let mut out = [Elem::<Root<M>>::zero(); M];
+pub const fn transform<const M: usize, const C: usize>(
+    b: &[Elem<Root<M, C>, C>; M],
+) -> [Elem<Root<M, C>, C>; M] {
+    let mut out = [Elem::<Root<M, C>, C>::zero(); M];
     let mut k = 0;
     while k < M {
-        let mut acc = Elem::<Root<M>>::zero();
+        let mut acc = Elem::<Root<M, C>, C>::zero();
         let mut x = 0;
         while x < M {
-            acc = acc.add(&entry::<M>(x, k).multiply(&b[x]));
+            acc = acc.add(&entry::<M, C>(x, k).multiply(&b[x]));
             x += 1;
         }
         out[k] = acc;
@@ -89,11 +105,14 @@ pub const fn transform<const M: usize>(b: &[Elem<Root<M>>; M]) -> [Elem<Root<M>>
 
 /// The whole coset spectrum `[F(0), …, F(M−1)]` — the post-QFT readout as `M`
 /// structs: no amplitudes, no floats.
-pub const fn spectrum<const M: usize>(r: usize, x0: usize) -> [Elem<Root<M>>; M] {
-    let mut out = [Elem::<Root<M>>::zero(); M];
+pub const fn spectrum<const M: usize, const C: usize>(
+    r: usize,
+    x0: usize,
+) -> [Elem<Root<M, C>, C>; M] {
+    let mut out = [Elem::<Root<M, C>, C>::zero(); M];
     let mut k = 0;
     while k < M {
-        out[k] = coset::<M>(k, r, x0);
+        out[k] = coset::<M, C>(k, r, x0);
         k += 1;
     }
     out
@@ -103,19 +122,19 @@ pub const fn spectrum<const M: usize>(r: usize, x0: usize) -> [Elem<Root<M>>; M]
 /// and the zero struct otherwise, for every `d`. Assembling `F̄·F` entry by
 /// entry is this identity at `d = (x − y) mod M`, so `F̄·F = M·I` holds and the
 /// inverse of the transform is the conjugate transform over `M`.
-pub const fn root_powers_are_orthogonal<const M: usize>() -> bool {
+pub const fn root_powers_are_orthogonal<const M: usize, const C: usize>() -> bool {
     let mut d = 0;
     while d < M {
-        let mut acc = Elem::<Root<M>>::zero();
+        let mut acc = Elem::<Root<M, C>, C>::zero();
         let mut t = 0;
         while t < M {
-            acc = acc.add(&Elem::<Root<M>>::root((t * d) % M));
+            acc = acc.add(&Elem::<Root<M, C>, C>::root((t * d) % M));
             t += 1;
         }
         let ok = if d == 0 {
             matches!(acc.as_rational(), Some(v) if v == M as i64)
         } else {
-            acc.same(&Elem::<Root<M>>::zero())
+            acc.same(&Elem::<Root<M, C>, C>::zero())
         };
         if !ok {
             return false;
@@ -147,8 +166,8 @@ pub const fn kernel_carries_one_flux_quantum<const M: usize>() -> bool {
 }
 
 // The laws, evaluated by the compiler at both widths the lab uses.
-const _: () = assert!(root_powers_are_orthogonal::<8>());
-const _: () = assert!(root_powers_are_orthogonal::<16>());
+const _: () = assert!(root_powers_are_orthogonal::<8, 512>());
+const _: () = assert!(root_powers_are_orthogonal::<16, 512>());
 const _: () = assert!(kernel_carries_one_flux_quantum::<8>());
 const _: () = assert!(kernel_carries_one_flux_quantum::<16>());
 
@@ -204,7 +223,7 @@ fn mid(lo: Frac, hi: Frac) -> Frac {
 /// [`crate::poly`] isolate the largest root of `Ψ_M` inside a rational
 /// interval that carries no root of the remainder, and the remainder's sign
 /// there (one exact rational evaluation) is the sign of `z`.
-pub fn sign<const M: usize>(z: &Elem<Root<M>>) -> Trit {
+pub fn sign<const M: usize, const C: usize>(z: &Elem<Root<M, C>, C>) -> Trit {
     assert!(
         z.conjugate().same(z),
         "sign: the element must be real (fixed by conjugation)"

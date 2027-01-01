@@ -13,7 +13,18 @@ use maph::gauss::{Elem, Root};
 use maph::number::tower::{coefficient_of, exponent_of, interleave};
 use maph::pipeline::link::Links;
 use maph::search::pivot::hilbert_index;
-use maph::search::qft::{coset as coset_sum, sign as qft_sign, squared_modulus, transform};
+use maph::search::qft;
+
+/// The kernel at the default storage width (`C = 512`).
+fn coset_sum<const M: usize>(k: usize, r: usize, x0: usize) -> Elem<Root<M>> {
+    qft::coset::<M, 512>(k, r, x0)
+}
+fn qft_sign<const M: usize>(z: &Elem<Root<M>>) -> Trit {
+    qft::sign::<M, 512>(z)
+}
+fn transform<const M: usize>(b: &[Elem<Root<M>>; M]) -> [Elem<Root<M>>; M] {
+    qft::transform::<M, 512>(b)
+}
 use maph::search::ternary::Trit;
 use maph::structure::chart::{Chart, SQUARE_DIRECTIONS};
 use maph::structure::triangular::{self, NEIGHBOURS, Triangular};
@@ -1287,7 +1298,7 @@ fn the_spectrum_of_a_shor_coset_is_2_units() {
 }
 
 fn sq<const M: usize>(k: usize, r: usize) -> Elem<Root<M>> {
-    squared_modulus::<M>(k, r, 0)
+    qft::squared_modulus::<M, 512>(k, r, 0)
 }
 
 /// Evaluate a real element of `Z[ζ_M]` (M a power of two, degree M/2) as f64.
@@ -1926,6 +1937,45 @@ fn the_qft_size_catalog_body() {
     measure!(64);
     measure!(128);
     measure!(256);
-    // M = 512 needs CEIL >= 513 (ceiling_needed(512) = 513) > DEFAULT_CEIL = 512:
-    // the default struct ring caps the kernel at M = 256.
+    // The packed storage width: C = ceiling_needed(M) (the second const
+    // parameter of Root<M, C>), not the default 512. It only shrinks the struct.
+    println!(
+        "sizes: Elem<Root<256>> = {} bytes; packed Elem<Root<256, 257>, 257> = {} bytes",
+        core::mem::size_of::<Elem<Root<256>>>(),
+        core::mem::size_of::<Elem<Root<256, 257>, 257>>()
+    );
+    {
+        type P = Elem<Root<256, 257>, 257>;
+        let mut b = [P::zero(); 256];
+        b[1] = P::root(0);
+        let t0 = Instant::now();
+        let c = qft::transform::<256, 257>(&b);
+        let dt = t0.elapsed();
+        let ok = (0..256).all(|k| c[k] == P::root(k));
+        println!(
+            "packed M = 256 (C = 257): transform {:?}  (delta -> ζ^k: {})",
+            dt, ok
+        );
+        assert!(ok);
+    }
+    // M = 512 at the default width needs CEIL >= 513 (ceiling_needed(512)) >
+    // DEFAULT_CEIL = 512: it runs only in the packed width (C = 513).
+    println!(
+        "packed Elem<Root<512, 513>, 513> = {} bytes",
+        core::mem::size_of::<Elem<Root<512, 513>, 513>>()
+    );
+    if !cfg!(debug_assertions) {
+        type P = Elem<Root<512, 513>, 513>;
+        let mut b = [P::zero(); 512];
+        b[1] = P::root(0);
+        let t0 = Instant::now();
+        let c = qft::transform::<512, 513>(&b);
+        let dt = t0.elapsed();
+        let ok = (0..512).all(|k| c[k] == P::root(k));
+        println!(
+            "packed M = 512 (C = 513): transform {:?}  (delta -> ζ^k: {})",
+            dt, ok
+        );
+        assert!(ok);
+    }
 }
