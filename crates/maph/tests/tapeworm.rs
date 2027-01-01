@@ -1617,3 +1617,60 @@ fn the_matrix_transpose_is_a_one_bit_shift_of_the_interleaved_word() {
         }
     }
 }
+
+/// Does the QFT kernel work? Round-trip it in the struct ring: with
+/// `F[x][y] = ζ_M^{xy}`, the transform `c[k] = Σ_x ζ^{xk} b[x]` inverts
+/// exactly (`b[y] = M⁻¹ Σ_k ζ^{-yk} c[k]`, computed as `M·b[y]` because the
+/// ring has no division), for the coset indicator and a delta. And the
+/// kernel's own phase field has uniform curvature: the plaquette holonomy
+/// `F(x+1,y+1)·F(x,y) / (F(x+1,y)·F(x,y+1))` is the single flux quantum ζ.
+#[test]
+fn the_qft_kernel_round_trips() {
+    fn check<const M: usize>() {
+        let f = |x: usize, y: usize| Elem::<Root<M>>::root((x * y) % M);
+        // the inverse: (F̄·F) b = M b, for a delta and for a coset indicator
+        let mut b = vec![Elem::<Root<M>>::zero(); M];
+        b[3 % M] = Elem::<Root<M>>::root(0);
+        for x in (0..M).step_by(2) {
+            b[x] = Elem::<Root<M>>::root(0);
+        }
+        for y in 0..M {
+            let mut acc = Elem::<Root<M>>::zero();
+            for k in 0..M {
+                let mut ck = Elem::<Root<M>>::zero();
+                for x in 0..M {
+                    if b[x] == Elem::<Root<M>>::zero() {
+                        continue;
+                    }
+                    ck = ck.add(&f(x, k));
+                }
+                acc = acc.add(&f(y, k).conjugate().multiply(&ck));
+            }
+            let want = if b[y] == Elem::<Root<M>>::zero() {
+                Elem::<Root<M>>::zero()
+            } else {
+                let mut m = Elem::<Root<M>>::zero();
+                for _ in 0..M {
+                    m = m.add(&Elem::<Root<M>>::root(0));
+                }
+                m
+            };
+            assert!(acc == want, "M={M} y={y}: the round trip must give M·b[y]");
+        }
+        // the kernel's plaquette holonomy is one flux quantum: ζ
+        for x in 0..M {
+            for y in 0..M {
+                let lhs = f((x + 1) % M, (y + 1) % M).multiply(&f(x, y));
+                let rhs = f((x + 1) % M, y)
+                    .multiply(&f(x, (y + 1) % M))
+                    .multiply(&Elem::<Root<M>>::root(1));
+                assert!(
+                    lhs == rhs,
+                    "M={M} ({x},{y}): the kernel carries one flux quantum per cell"
+                );
+            }
+        }
+    }
+    check::<8>();
+    check::<16>();
+}
