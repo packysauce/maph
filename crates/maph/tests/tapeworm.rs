@@ -2086,3 +2086,53 @@ fn shor_factors_91_at_the_m512_box() {
     assert!(f == 7 || f == 13, "factor {f}");
     assert_eq!(91 / f * f, 91);
 }
+
+/// The adjacent view: the phase-space (ambiguity) function of the coset state.
+/// `χ(a, b) = Σ_x ψ(x)·ψ̄(x+a)·ζ_M^{b·x}` lives on `M×M` points of the Weyl
+/// torus (one flux quantum per cell — the curvature we verified for the
+/// kernel). For the coset indicator the support in the `a`-coordinate is the
+/// difference set `C − C` (mod M): exactly the multiples of `r` when `r | M`,
+/// and `J²`-sparse in general — the `b`-projection of the same object is the
+/// `|F(k)|²` readout, so the period is readable in both coordinates of the
+/// phase space.
+#[test]
+fn the_ambiguity_function_support_is_the_difference_sublattice() {
+    fn check<const M: usize>(r: usize) {
+        let in_coset = |x: usize| x < M && x % r == 0;
+        for a in 0..M {
+            let mut in_diff = false;
+            for x in 0..M {
+                if in_coset(x) && in_coset((x + a) % M) {
+                    in_diff = true;
+                }
+            }
+            let mut any = false;
+            for b in 0..M {
+                let mut acc = Elem::<Root<M>>::zero();
+                for x in 0..M {
+                    if in_coset(x) && in_coset((x + a) % M) {
+                        acc = acc.add(&Elem::<Root<M>>::root((b * x) % M));
+                    }
+                }
+                if acc != Elem::<Root<M>>::zero() {
+                    any = true;
+                }
+            }
+            assert_eq!(
+                any, in_diff,
+                "M={M} r={r} a={a}: support is the difference set"
+            );
+            if M % r == 0 {
+                assert_eq!(
+                    in_diff,
+                    a % r == 0,
+                    "M={M} r={r}: aligned -> multiples of r"
+                );
+            }
+        }
+    }
+    check::<16>(4);
+    check::<16>(6);
+    check::<32>(6);
+    check::<32>(8);
+}
