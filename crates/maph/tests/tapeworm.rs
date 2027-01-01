@@ -1386,3 +1386,37 @@ fn the_rounding_sampler_is_not_the_distribution_and_rejection_costs_j() {
         check::<16>(r);
     }
 }
+
+/// The winding number is the log base of the phase ladder: the closed coset
+/// walk `e_j = j·rk mod M` takes `J` steps and makes `w = J·r·k/M` full turns
+/// (an integer exactly when `M | rk`). The output word is
+/// `Chart::word(w, e0)` = `tower::interleave(w, e0)`: the winding in the real
+/// stride, the starting phase `x0·k mod M` in the imaginary one. So the third
+/// discrete log: log-phase = exponent (base ζ), log-magnitude = valuation
+/// (base 2), log-winding = the turn count (base = the ladder's step).
+#[test]
+fn the_winding_number_is_the_log_base_of_the_ladder() {
+    for m in [8usize, 16] {
+        for r in 1..m {
+            let j = (0..m).filter(|x| x % r == 0).count();
+            for x0 in 0..r {
+                for k in 0..m {
+                    if (r * k) % m != 0 {
+                        continue;
+                    }
+                    let w = (j * r * k) / m;
+                    assert_eq!(w * m, j * r * k, "the winding is the exact turn count");
+                    let mut e = 0usize;
+                    for _ in 0..j {
+                        e = (e + r * k) % m;
+                    }
+                    assert_eq!(e, 0, "the closed ladder ends at exponent 0");
+                    let e0 = (x0 * k) % m;
+                    let word = interleave(w as u32, e0 as u32);
+                    assert_eq!(coefficient_of(word) as usize, w);
+                    assert_eq!(exponent_of(word) as usize, e0);
+                }
+            }
+        }
+    }
+}
