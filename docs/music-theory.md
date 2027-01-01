@@ -747,9 +747,9 @@ independent verification rather than printed by the example.
 ### The live bench
 
 The Bevy shell carries the same derivation as a self-playing app window on the
-classic-Mac desktop: `cargo run -- --scene music`, the `0 music` taskbar tab, or
-the `MUSIC BENCH` portal card in the Hyperspace grid world (the desktop's pink
-`Hyperspace` menu-bar portal opens the world). It reads the written sheet into
+classic-Mac desktop: `cargo run -- --app music`, the `4 music` taskbar tab, or
+the `MUSIC BENCH` portal card in the Hyperspace grid world (the default app; the
+desktop's pink `Hyperspace` menu-bar portal reopens it). It reads the written sheet into
 the warm half of a 24-column roll, seeds rule 110 from the last written column
 (the Bell machine's own `lane_rule`), grows the cool half, and plays every
 column through a small `rodio` synth. The left card shows the exact `Z[ζ₁₂]`
@@ -758,7 +758,7 @@ wheel, roll and energy bars are drawn on a software canvas. A playhead sweeps
 at frame rate while the images repaint once per column. Click a written cell to
 edit; `space` plays/pauses, `C` cycles rule 110/90, `[`/`]` sets the tempo, and
 `M` toggles sheet-only/sheet+CA. The app lives in
-[`crates/maph-view/src/shell/music/`](../crates/maph-view/src/shell/music/mod.rs);
+[`crates/maph-view/src/shell/apps/music/`](../crates/maph-view/src/shell/apps/music/mod.rs);
 the windowed desktop, controls and the profiling numbers are in
 [`crates/maph-view/README.md`](../crates/maph-view/README.md).
 

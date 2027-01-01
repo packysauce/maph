@@ -3,7 +3,7 @@ name = "maph-view"
 version = "0.1.0"
 edition = "2024"
 # `cargo run` at the workspace root (this crate is the one default member)
-# starts the shell: the Bevy workbench, one window, every scene.
+# starts the shell: the Bevy desktop, one window, a suite of apps.
 default-run = "maph-shell"
 
 # The core stays dependency-free; this sibling carries the rendering: the
@@ -18,9 +18,8 @@ pollster = "0.4"
 serde_json = "1"
 uuid = "1.21.0"
 wgpu = "30"
-# The skin's vector layers (feature `bevy3d`): Vello renders SVG in UI space,
-# and usvg/tiny-skia-path give the SDF atlas the exact outline of each shape.
-bevy_vello = { version = "0.15", optional = true, default-features = false, features = ["svg"] }
+# The skin's vector parser (feature `bevy3d`): usvg/tiny-skia-path give the
+# SDF atlas the exact outline of each shape in assets/skin/shell.svg.
 usvg = { version = "0.51", optional = true, default-features = false }
 tiny-skia-path = { version = "0.12", optional = true }
 
@@ -75,7 +74,7 @@ features = ["webgl2"]
 
 # Native sound for the music bench: rodio is already in the graph through
 # bevy_audio/bevy_dev_tools, so this adds no new packages and no decoders —
-# playback only. The browser build gets the same scene silent.
+# playback only. The browser build gets the same app silent.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.rodio]
 version = "0.22"
 default-features = false
@@ -101,9 +100,9 @@ web-sys = { version = "0.3", features = ["Window", "Document", "Element", "Locat
 # statement is still a compile-time check and a test, and the row is silently absent.
 default = ["registry", "bevy3d"]
 bevy = ["dep:bevy"]
-# The shell's scenes need the 3D renderer (donut, glyphs, em3); the 2D half alone is `bevy`.
-# `bevy3d` also carries the skin's vector stack: Vello (SVG in UI space) and usvg (SDF atlas).
-bevy3d = ["bevy", "bevy/3d_bevy_render", "dep:bevy_vello", "dep:usvg", "dep:tiny-skia-path"]
+# The shell's apps need the 3D renderer (donut, pieces, fields); the 2D half alone is `bevy`.
+# `bevy3d` also carries the skin's vector stack: usvg/tiny-skia-path for the SDF atlas.
+bevy3d = ["bevy", "bevy/3d_bevy_render", "dep:usvg", "dep:tiny-skia-path"]
 # The fast dev loop (Bevy's setup page): bevy as a dynamic library so each
 # rebuild relinks against libbevy_dylib instead of re-linking the engine.
 # Native-only and dev-only — never for wasm/shipping builds or trunk.

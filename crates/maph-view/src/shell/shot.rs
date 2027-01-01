@@ -1,11 +1,10 @@
-//! `--screenshot PATH`: one frame of the active scene, written, then exit.
+//! `--screenshot PATH`: one frame of the app in front, written, then exit.
 //!
-//! Every scene that takes a screenshot said the same thing in its own words:
-//! parse `--screenshot` from the process arguments, count frames while that
-//! scene is on screen, spawn a `Screenshot::primary_window()` when the count
-//! is reached, save to the path and exit. It lives here once; the scene only
-//! names the frame count it needs to settle (donut 150, nca 120, standard 90,
-//! graph 30, em/em3 `--frames` or 120/40).
+//! The settle count is part of the app registry (`apps::AppInfo::settle`):
+//! one system counts frames while any app is in front and captures when the
+//! current app's count is reached. `--frames N` overrides the count for a
+//! run. Apps do not install their own screenshot plumbing, so an app can
+//! never silently forget it.
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
@@ -48,12 +47,11 @@ fn take_snap(
 }
 
 /// Where a `--screenshot` run writes its frame, and how many frames it has
-/// waited while its scene was on screen.
+/// waited while the app has been in front.
 #[derive(Resource)]
 struct Shot {
     path: String,
     frames: u32,
-    at: u32,
 }
 
 /// A flag's value from the process arguments (`None` on the web: a browser
@@ -75,27 +73,25 @@ pub fn path() -> Option<String> {
     flag("--screenshot")
 }
 
-/// Take the frame after `at` frames of `scene` and exit. Frames are counted
-/// only while `scene` is active, so a switch keeps the count with the scene
-/// it belongs to.
-pub fn install<S: States>(app: &mut App, scene: S, at: u32) {
+/// Take the frame after the current app's settle count and exit.
+pub fn install(app: &mut App) {
     if let Some(path) = path() {
-        app.insert_resource(Shot {
-            path,
-            frames: 0,
-            at,
-        })
-        .add_systems(Update, take_shot.run_if(in_state(scene)));
+        app.insert_resource(Shot { path, frames: 0 })
+            .add_systems(Update, take_shot);
     }
 }
 
 fn take_shot(
     mut shot: ResMut<Shot>,
+    state: Res<State<crate::apps::AppId>>,
     headless: Option<Res<crate::headless::Headless>>,
     mut commands: Commands,
 ) {
     shot.frames += 1;
-    if shot.frames == shot.at {
+    let at = flag("--frames")
+        .and_then(|frames| frames.parse::<u32>().ok())
+        .unwrap_or_else(|| state.get().info().settle);
+    if shot.frames == at {
         let image = match &headless {
             Some(headless) => Screenshot::image(headless.image.clone()),
             None => Screenshot::primary_window(),

@@ -63,7 +63,7 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
 /// the windowing system renders — so only the chrome camera is retargeted.
 fn aim(
     headless: Res<Headless>,
-    mut cameras: Query<&mut RenderTarget, With<crate::wm::ChromeCamera>>,
+    mut cameras: Query<&mut RenderTarget, With<crate::desktop::wm::ChromeCamera>>,
 ) {
     for mut target in &mut cameras {
         let already = matches!(
