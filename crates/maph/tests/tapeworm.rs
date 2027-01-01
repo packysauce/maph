@@ -2172,3 +2172,51 @@ fn the_kernel_rotates_the_weyl_pair() {
     check::<8>();
     check::<16>();
 }
+
+/// The tapeworm metallizes: the worm's bodies are library nodes tagged
+/// `#[metal]`/`#[cuda]`, they agree with the test's own reference `t_worm`,
+/// and the walker emits both dialects from the same integer body.
+#[test]
+fn the_tapeworm_metallizes() {
+    use maph::search::tapeworm::{
+        inv5_mod, worm_inverse_x, worm_inverse_y, worm_twist, worm_x, worm_y,
+    };
+    for k in 3u32..=6 {
+        let mask = (1i64 << k) - 1;
+        assert_eq!((5 * inv5_mod(k)) & mask, 1, "5 inverse mod 2^{k}");
+        for a in 0..=mask {
+            for b in 0..=mask {
+                let got = (worm_x(a, b, k), worm_y(a, b, k));
+                assert_eq!(
+                    got,
+                    t_worm((a, b), k),
+                    "worm vs reference at ({a},{b}), k={k}"
+                );
+                assert_eq!(
+                    worm_twist(a, k),
+                    t_twist((a, b), 1i64 << k).0,
+                    "twist k={k}"
+                );
+                let back = (
+                    worm_inverse_x(got.0, got.1, k),
+                    worm_inverse_y(got.0, got.1, k),
+                );
+                assert_eq!(back, (a, b), "inverse round trip at ({a},{b}), k={k}");
+            }
+        }
+    }
+    let metal = maph::gl::metal_roots();
+    assert!(metal.contains("worm_x"), "the Metal module misses worm_x");
+    let at = metal.find("worm_x(").unwrap();
+    println!(
+        "{}",
+        &metal[at.saturating_sub(120)..metal.len().min(at + 700)]
+    );
+    let cuda = maph::gl::cuda_roots();
+    assert!(cuda.contains("worm_x"), "the CUDA module misses worm_x");
+    let at = cuda.find("worm_x(").unwrap();
+    println!(
+        "{}",
+        &cuda[at.saturating_sub(120)..cuda.len().min(at + 500)]
+    );
+}

@@ -59,6 +59,7 @@ pub mod pivot_isa;
 pub mod qft;
 pub mod quotient;
 pub mod spitter;
+pub mod tapeworm;
 pub mod ternary;
 pub mod theorems;
 pub mod wide;
