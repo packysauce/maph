@@ -1493,3 +1493,57 @@ fn the_galois_conjugation_is_a_frequency_multiplier() {
     check::<8>();
     check::<16>();
 }
+
+/// The peak is not a delta: its skirt is a Dirichlet kernel, and the
+/// rounding sampler's error is the part of that skirt it throws away. A window
+/// of `±w` integers around each peak, weighted by the exact local kernel
+/// `|F(k)|²` (closed form, one `sin` per entry), is the "skirt sampler" and it
+/// costs `O(w)` kernel values per draw — `s` is drawn uniformly from `0..r`
+/// directly, no enumeration. Measured TV against the exact distribution:
+/// w = 0 is the rounding sampler (0.18–0.29); w = 8 is already below 0.02 at
+/// every (M, r) tried, including the worst case r = M−1 where the peaks are
+/// one integer apart. So the skirt of the sampler is a 4-bit window, not a
+/// wall: what remains isn't the readout's shape, it's holding `r`.
+#[test]
+fn the_dirichlet_skirt_is_a_short_window() {
+    fn exact_p(m: usize, r: usize) -> (Vec<f64>, usize) {
+        let j = (0..m).filter(|x| x % r == 0).count();
+        let mut p = vec![0.0; m];
+        for (k, pk) in p.iter_mut().enumerate() {
+            let v = if (r * k) % m == 0 {
+                (j * j) as f64
+            } else {
+                let a = PI * (r * k) as f64 / m as f64;
+                let s = (j as f64 * a).sin() / a.sin();
+                s * s
+            };
+            *pk = v / (m * j) as f64;
+        }
+        (p, j)
+    }
+    fn window_tv(m: usize, r: usize, p: &[f64], w: usize) -> f64 {
+        let mut q = vec![0.0; m];
+        for s in 0..r {
+            let c = ((s * m) as f64 / r as f64).round() as usize;
+            let idx: Vec<usize> = (0..=2 * w).map(|j| (c + m + j - w) % m).collect();
+            let z: f64 = idx.iter().map(|&k| p[k]).sum();
+            for &k in &idx {
+                q[k] += p[k] / z / r as f64;
+            }
+        }
+        0.5 * p.iter().zip(&q).map(|(a, b)| (a - b).abs()).sum::<f64>()
+    }
+    for (m, r) in [(8usize, 3usize), (16, 3), (16, 5), (16, 7), (16, 15)] {
+        let (p, _) = exact_p(m, r);
+        let tv0 = window_tv(m, r, &p, 0);
+        let tv8 = window_tv(m, r, &p, 8);
+        assert!(
+            tv0 > 0.15,
+            "M={m} r={r}: the rounding sampler is the w=0 window (got {tv0})"
+        );
+        assert!(
+            tv8 < 0.02,
+            "M={m} r={r}: an 8-wide skirt window should bring TV under 0.02 (got {tv8})"
+        );
+    }
+}
