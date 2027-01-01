@@ -312,7 +312,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
             let marker = format_ident!("{}CudaShader", pascal_case(&name.to_string()));
             let text = syn::LitStr::new(&text, name.span());
             let template_text = syn::LitStr::new(&template_text, name.span());
-            let (field_item, field_value) = field_row(&function, "cuda");
+            let (field_item, field_value) = field_row(&function, "cuda", &arguments.consts);
             let signature_value = signature_row(&function);
             quote! {
                 #function

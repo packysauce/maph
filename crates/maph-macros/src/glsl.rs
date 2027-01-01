@@ -379,6 +379,7 @@ fn shape(ty: &syn::Type) -> Option<(&'static [&'static str], u8)> {
 pub(crate) fn field_row(
     function: &syn::ItemFn,
     prefix: &str,
+    consts: &[(String, String)],
 ) -> (proc_macro2::TokenStream, proc_macro2::TokenStream) {
     let none = || (quote!(), quote!(::core::option::Option::None));
     let mut cursor = 0u8;
@@ -426,11 +427,32 @@ pub(crate) fn field_row(
     };
     let inputs = syn::LitInt::new(&cursor.to_string(), name.span());
     let outputs = syn::LitInt::new(&outputs.to_string(), name.span());
+    // A const-generic body's shim has to pass the bound value: the function
+    // item alone does not infer `N` (the attribute binds `N = 8`, the Rust
+    // call still needs `::<8>`).
+    let mut bound: Vec<syn::LitInt> = Vec::new();
+    let mut all_bound = true;
+    for parameter in &function.sig.generics.params {
+        if let syn::GenericParam::Const(constant) = parameter {
+            let key = constant.ident.to_string();
+            match consts.iter().find(|(name, _)| *name == key) {
+                Some((_, value)) => {
+                    bound.push(syn::LitInt::new(value, constant.ident.span()))
+                }
+                None => all_bound = false,
+            }
+        }
+    }
+    let generic_call = if all_bound && !bound.is_empty() {
+        quote!(::<#(#bound),*>)
+    } else {
+        quote!()
+    };
     let item = quote! {
         /// The CPU evaluator for the shader body above, generated from its signature.
         #[allow(dead_code)]
         fn #shim(__input: &[f32]) -> [f32; 4] {
-            let result = #name(#(#arguments),*);
+            let result = #name #generic_call (#(#arguments),*);
             let mut out = [0.0f32; 4];
             #pack
             out
@@ -528,7 +550,7 @@ pub(crate) fn fn_rows(
         let error_field = option_lit(args.error.clone(), name.span());
         let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
         let text = syn::LitStr::new(&text, name.span());
-        let (field_item, field_value) = field_row(function, "glsl");
+        let (field_item, field_value) = field_row(function, "glsl", &[]);
         let signature_value = signature_row(function);
         // `#[glsl]` owns the item, so it emits it. `#[maph(shader(..))]` already emitted it in the ordinary path,
         // and emitting it twice is a duplicate definition.

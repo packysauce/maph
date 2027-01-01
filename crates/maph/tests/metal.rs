@@ -298,3 +298,14 @@ fn const_generic_parameters_are_cli_bindings() {
             .contains("missing value for const parameter `DIM`")
     );
 }
+
+#[test]
+fn the_generated_cyclotomic_phase_emits() {
+    let text = metal_roots();
+    let at = text
+        .find("cyclotomic_phase")
+        .expect("cyclotomic_phase in the Metal module");
+    println!("{}", &text[at.saturating_sub(60)..text.len().min(at + 700)]);
+    let cuda = maph::gl::cuda_roots();
+    assert!(cuda.contains("cyclotomic_phase"), "cuda miss");
+}

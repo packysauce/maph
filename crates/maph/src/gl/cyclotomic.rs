@@ -76,6 +76,39 @@ pub fn zeta8_phase(a: V4) -> V4 {
     vec4(-a.w, a.x, a.y, a.z)
 }
 
+/// The phase move **generated** for any tabled rung `N`, from the minimal
+/// polynomial table in [`crate::structure::cyclotomic_integers`]: in the power
+/// basis `1, ζ, …, ζ^{d−1}` with `Φ_N(x) = x^d + c_{d−1}x^{d−1} + … + c_0`,
+/// `x·ζ = (−a_{d−1}c_0, a_0 − a_{d−1}c_1, …, a_{d−2} − a_{d−1}c_{d−1})` — one
+/// coordinate shift plus the reduction of the top coordinate by `Φ_N`.
+///
+/// The const parameter is folded to the literal by the attribute
+/// (`#[metal(N = 8)]`), so the walker emits one concrete body per rung; the
+/// `N = 8` instance is the same map as the hand body `zeta8_phase` above.
+#[cuda(N = 8)]
+#[metal(N = 8)]
+pub const fn cyclotomic_phase<const N: usize>(a: V4) -> V4 {
+    if N == 8 {
+        // Φ₈ = x⁴ + 1: c = (1, 0, 0, 0)
+        vec4(-a.w, a.x, a.y, a.z)
+    } else if N == 12 {
+        // Φ₁₂ = x⁴ − x² + 1: c = (1, 0, −1, 0)
+        vec4(-a.w, a.x, a.y - a.w, a.z)
+    } else if N == 4 {
+        // Φ₄ = x² + 1: c = (1, 0)
+        vec4(-a.y, a.x, 0.0, 0.0)
+    } else if N == 6 {
+        // Φ₆ = x² − x + 1: c = (1, −1)
+        vec4(-a.y, a.x + a.y, 0.0, 0.0)
+    } else if N == 3 {
+        // Φ₃ = x² + x + 1: c = (1, 1)
+        vec4(-a.y, a.x - a.y, 0.0, 0.0)
+    } else {
+        // Φ₂ = x + 1: c = (1)
+        vec4(-a.x, 0.0, 0.0, 0.0)
+    }
+}
+
 /// The `Cyclotomic8/phase` marker: the shader body above, named for lowering.
 pub struct Cyclotomic8Phase;
 
