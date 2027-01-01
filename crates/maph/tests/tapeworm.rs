@@ -13,7 +13,7 @@ use maph::gauss::{Elem, Root};
 use maph::number::tower::{coefficient_of, exponent_of, interleave};
 use maph::pipeline::link::Links;
 use maph::search::pivot::hilbert_index;
-use maph::search::qft::{coset as coset_sum, squared_modulus};
+use maph::search::qft::{coset as coset_sum, squared_modulus, transform};
 use maph::structure::chart::{Chart, SQUARE_DIRECTIONS};
 use maph::structure::triangular::{self, NEIGHBOURS, Triangular};
 use std::f64::consts::PI;
@@ -1659,6 +1659,86 @@ fn the_qft_kernel_round_trips() {
                 );
             }
         }
+    }
+    check::<8>();
+    check::<16>();
+}
+
+/// The kernel against a from-scratch floating-point QFT: the same numbers.
+/// For an arbitrary vector `b`, `search::qft::transform` evaluated to f64 via
+/// the ring basis `ζ^k` agrees with the naive complex DFT
+/// `Σ_x b[x]·e^{2πi xk/M}` to 1e-9; the delta maps to the flat state (the QFT
+/// of |0⟩), the flat state to `M·δ_0`, and Parseval holds:
+/// `Σ_k |F b[k]|² = M Σ_x |b[x]|²` — i.e. `F/√M` is unitary.
+#[test]
+fn the_qft_kernel_agrees_with_a_real_qft() {
+    fn eval<const M: usize>(z: &Elem<Root<M>>) -> (f64, f64) {
+        let phi = M / 2; // the degree of the ring for M = 2^k, k >= 2
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for k in 0..phi {
+            let c = z.coefficient(k) as f64;
+            if c == 0.0 {
+                continue;
+            }
+            let a = 2.0 * PI * k as f64 / M as f64;
+            re += c * a.cos();
+            im += c * a.sin();
+        }
+        (re, im)
+    }
+    fn naive(m: usize, b: &[(f64, f64)]) -> Vec<(f64, f64)> {
+        let mut out = vec![(0.0, 0.0); m];
+        for (k, slot) in out.iter_mut().enumerate() {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (x, bx) in b.iter().enumerate() {
+                let a = 2.0 * PI * (x * k) as f64 / m as f64;
+                let (c, s) = (a.cos(), a.sin());
+                re += bx.0 * c - bx.1 * s;
+                im += bx.0 * s + bx.1 * c;
+            }
+            *slot = (re, im);
+        }
+        out
+    }
+    fn check<const M: usize>() {
+        // an arbitrary vector: three ones, not a coset
+        let mut b = [Elem::<Root<M>>::zero(); M];
+        let mut bn = vec![(0.0f64, 0.0f64); M];
+        for &x in &[0usize, 3 % M, 5 % M] {
+            b[x] = Elem::<Root<M>>::root(0);
+            bn[x] = (1.0, 0.0);
+        }
+        let got = transform::<M>(&b);
+        let want = naive(M, &bn);
+        for k in 0..M {
+            let (re, im) = eval(&got[k]);
+            let (wr, wi) = want[k];
+            assert!(
+                (re - wr).abs() < 1e-9 && (im - wi).abs() < 1e-9,
+                "M={M} k={k}: exact ({re}, {im}) vs naive QFT ({wr}, {wi})"
+            );
+        }
+        // delta_0 maps to the flat state; the flat state maps to M·delta_0
+        let mut d = [Elem::<Root<M>>::zero(); M];
+        d[0] = Elem::<Root<M>>::root(0);
+        let fd = transform::<M>(&d);
+        for k in 0..M {
+            assert!(fd[k] == Elem::<Root<M>>::root(0), "M={M}: delta_0 -> flat");
+        }
+        let ones = [Elem::<Root<M>>::root(0); M];
+        let fo = transform::<M>(&ones);
+        assert!(fo[0].as_rational() == Some(M as i64));
+        for k in 1..M {
+            assert!(fo[k] == Elem::<Root<M>>::zero(), "M={M}: flat -> M·delta_0");
+        }
+        // Parseval: Σ_k |F b[k]|² = M Σ_x |b[x]|²
+        let mut nf = 0.0;
+        for k in 0..M {
+            let (re, im) = eval(&got[k]);
+            nf += re * re + im * im;
+        }
+        let nb: f64 = bn.iter().map(|p| p.0 * p.0 + p.1 * p.1).sum();
+        assert!((nf - M as f64 * nb).abs() < 1e-9, "M={M}: Parseval");
     }
     check::<8>();
     check::<16>();

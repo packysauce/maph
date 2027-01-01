@@ -65,6 +65,25 @@ pub const fn winding<const M: usize>(r: usize, k: usize) -> Option<usize> {
     Some(coset_size::<M>(r, 0) * r * k / M)
 }
 
+/// The transform on an arbitrary input vector: `c[k] = Σ_x b[x]·ζ_M^{x·k}` —
+/// the QFT kernel applied to a vector of ring elements (the coset transform is
+/// the case where `b` is an indicator).
+pub const fn transform<const M: usize>(b: &[Elem<Root<M>>; M]) -> [Elem<Root<M>>; M] {
+    let mut out = [Elem::<Root<M>>::zero(); M];
+    let mut k = 0;
+    while k < M {
+        let mut acc = Elem::<Root<M>>::zero();
+        let mut x = 0;
+        while x < M {
+            acc = acc.add(&entry::<M>(x, k).multiply(&b[x]));
+            x += 1;
+        }
+        out[k] = acc;
+        k += 1;
+    }
+    out
+}
+
 /// The whole coset spectrum `[F(0), …, F(M−1)]` — the post-QFT readout as `M`
 /// structs: no amplitudes, no floats.
 pub const fn spectrum<const M: usize>(r: usize, x0: usize) -> [Elem<Root<M>>; M] {
