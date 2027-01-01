@@ -1889,3 +1889,43 @@ fn the_exact_sampler_decides_with_trits() {
     assert_eq!(qft_sign::<M>(&sq::<M>(8, R)), Trit::Zero);
     assert_eq!(qft_sign::<M>(&sq::<M>(24, R)), Trit::Zero);
 }
+
+/// How big can the exact kernel go? One full `transform` is `M²` ring
+/// multiplications over `Z[ζ_M]` (degree `φ(M) = M/2` coefficients), so the
+/// cost is roughly `M⁴` integer ops; the ring's fixed `CEIL = 512` caps `M` at
+/// 512. Measure the delta transform (exact answer `c[k] = ζ^k`) at each size.
+#[test]
+fn the_qft_size_catalog() {
+    // The state is M structs of 4 KB each (Elem is [i64; 512]) — at M = 256 that
+    // is a 1 MB array per vector, so the test runs on a thread with a big stack.
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(the_qft_size_catalog_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn the_qft_size_catalog_body() {
+    use std::time::Instant;
+    macro_rules! measure {
+        ($M:expr) => {{
+            let mut b = [Elem::<Root<$M>>::zero(); $M];
+            b[1] = Elem::<Root<$M>>::root(0);
+            let t0 = Instant::now();
+            let c = transform::<$M>(&b);
+            let dt = t0.elapsed();
+            let ok = (0..$M).all(|k| c[k] == Elem::<Root<$M>>::root(k));
+            println!("M = {:4}: transform {:?}  (delta -> ζ^k: {})", $M, dt, ok);
+            assert!(ok);
+        }};
+    }
+    measure!(8);
+    measure!(16);
+    measure!(32);
+    measure!(64);
+    measure!(128);
+    measure!(256);
+    // M = 512 needs CEIL >= 513 (ceiling_needed(512) = 513) > DEFAULT_CEIL = 512:
+    // the default struct ring caps the kernel at M = 256.
+}
