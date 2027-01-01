@@ -2136,3 +2136,39 @@ fn the_ambiguity_function_support_is_the_difference_sublattice() {
     check::<32>(6);
     check::<32>(8);
 }
+
+/// The Weyl pair the crate already carries in `structure::pauli` (there for
+/// qubits, `M = 2`) at general order `M`: `X` (shift) and `Z` (phase), with
+/// `Z X = ζ_M · X Z` — the one flux quantum. The QFT kernel is the 90° turn
+/// that rotates one into the other: `F X = Z F` (so `F X F̄ = M Z`).
+#[test]
+fn the_kernel_rotates_the_weyl_pair() {
+    fn check<const M: usize>() {
+        // vectors as δ_x
+        let e = |x: usize| {
+            let mut v = [Elem::<Root<M>>::zero(); M];
+            v[x % M] = Elem::<Root<M>>::root(0);
+            v
+        };
+        // (here X raises: X δ_x = δ_{x+1}; Z δ_x = ζ^x δ_x)
+        // F X δ_0 = F δ_1 = (ζ^k)_k = Z (F δ_0)
+        let fx = transform::<M>(&e(1));
+        let f0 = transform::<M>(&e(0));
+        for k in 0..M {
+            assert!(
+                fx[k] == f0[k].multiply(&Elem::<Root<M>>::root(k)),
+                "M={M}: F X = Z F at k={k}"
+            );
+        }
+        // X Z δ_0 = δ_1, Z X δ_0 = ζ δ_1: ZX = ζ XZ, the flux quantum
+        let mut zx = e(1);
+        zx[1] = zx[1].multiply(&Elem::<Root<M>>::root(1));
+        assert!(zx[1] == Elem::<Root<M>>::root(1), "M={M}: Z X δ_0 = ζ δ_1");
+        assert!(
+            !(e(1)[1] == zx[1]),
+            "M={M}: the pair must not commute (ζ ≠ 1)"
+        );
+    }
+    check::<8>();
+    check::<16>();
+}
