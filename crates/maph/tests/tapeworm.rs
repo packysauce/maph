@@ -1457,3 +1457,39 @@ fn the_fourier_matrix_is_invertible_over_the_struct_ring() {
     check::<8>();
     check::<16>();
 }
+
+/// The conjugate on the real subfield is not the bar. `Z[√2]` is the quotient
+/// `Z[x]/(x² − 2)` (the relation is the promise the root is a "future" of);
+/// there complex conjugation is the identity — the nontrivial involution is
+/// the Galois flip `√2 ↦ −√2`. On the Fourier spectrum the Galois `σ_a`
+/// (`ζ ↦ ζ^a`, `a` odd) is a **frequency multiplier**: `σ_a(|F(k)|²) =
+/// |F(a·k)|²`. The bar is the case `a = M−1` (`k ↦ −k`, fixed on `|F|²`
+/// since it is real); the √2-flip is another unit — at M=8, `a = 3`
+/// (`k ↦ 3k`), which swaps the pair `3 − 2√2 ↔ 3 + 2√2` (k = 1 ↔ 3).
+#[test]
+fn the_galois_conjugation_is_a_frequency_multiplier() {
+    fn check<const M: usize>() {
+        for r in [1usize, 2, 3, 5] {
+            for a in (1..M).step_by(2) {
+                for k in 0..M {
+                    let lhs = sq::<M>(k, r).galois(a);
+                    let rhs = sq::<M>((a * k) % M, r);
+                    assert!(
+                        lhs == rhs,
+                        "M={M} r={r} a={a} k={k}: σ_a(|F(k)|²) must be |F(a·k)|²"
+                    );
+                }
+            }
+            // the bar (a = M−1): |F|² is real, so the conjugate is fixed
+            for k in 0..M {
+                let bar = sq::<M>(k, r).galois(M - 1);
+                assert!(
+                    bar == sq::<M>(k, r),
+                    "M={M} r={r} k={k}: |F|² is fixed by the bar"
+                );
+            }
+        }
+    }
+    check::<8>();
+    check::<16>();
+}
