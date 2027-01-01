@@ -13,6 +13,7 @@ use maph::gauss::{Elem, Root};
 use maph::number::tower::{coefficient_of, exponent_of, interleave};
 use maph::pipeline::link::Links;
 use maph::search::pivot::hilbert_index;
+use maph::search::qft::{coset as coset_sum, squared_modulus};
 use maph::structure::chart::{Chart, SQUARE_DIRECTIONS};
 use maph::structure::triangular::{self, NEIGHBOURS, Triangular};
 use std::f64::consts::PI;
@@ -955,17 +956,6 @@ fn the_tape_is_the_chart_hilbert_scoop_path() {
     }
 }
 
-/// The exact coset sum `Σ_{x ≡ x0 (mod r), x < M} ζ_M^{x·k}` in `Z[ζ_M]`.
-fn coset_sum<const M: usize>(k: usize, r: usize, x0: usize) -> Elem<Root<M>> {
-    let mut acc = Elem::<Root<M>>::zero();
-    let mut x = x0 % r;
-    while x < M {
-        acc = acc.add(&Elem::<Root<M>>::root((x * k) % M));
-        x += r;
-    }
-    acc
-}
-
 fn zero<const M: usize>() -> Elem<Root<M>> {
     Elem::<Root<M>>::zero()
 }
@@ -1296,8 +1286,7 @@ fn the_spectrum_of_a_shor_coset_is_2_units() {
 }
 
 fn sq<const M: usize>(k: usize, r: usize) -> Elem<Root<M>> {
-    let f = coset_sum::<M>(k, r, 0);
-    f.conjugate().multiply(&f)
+    squared_modulus::<M>(k, r, 0)
 }
 
 /// Evaluate a real element of `Z[ζ_M]` (M a power of two, degree M/2) as f64.
