@@ -6,7 +6,7 @@ copy had drifted -- eight verbs missing, four it still offered. `maph schema` re
 catalog. The three you will type most:
 
 ```sh
-cargo run                            # the shell: the Bevy workbench (crates/maph-view)
+cargo run                            # the shell: the Bevy desktop (crates/maph-view)
 cargo run -p maph -- verify     # every gate, with a table at the end
 cargo run -p maph -- report     # write docs/report.html from the registries
 cargo test --workspace                # the harness's own tests (`cargo test` alone is default-members: maph-view)

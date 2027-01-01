@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="140" viewBox="0 0 380 140">
+  <!-- The classic skin sheet. Every path with an `id` is one SDF shape
+       (`shell/skin/sdf.rs` rasterises the exact signed distance of its
+       outline into the atlas); `SkinNode` paints it at any size through
+       `SkinMaterial`. Shapes are square (100×100) so the atlas cell's
+       padding is the same fraction on both axes; the node stretches them
+       to the widget. They follow the Back to Classic Figma kit
+       (`classic/kit.rs`): a folder tab, a list row, a bevel button. -->
+  <g transform="translate(20 20)">
+    <path id="tab" fill="#dddddd" d="M 4 100 V 18 Q 4 4 18 4 H 82 Q 96 4 96 18 V 100 Z"/>
+  </g>
+  <g transform="translate(140 20)">
+    <path id="row" fill="#1a1a1a" d="M 0 0 H 100 V 100 H 0 Z"/>
+  </g>
+  <g transform="translate(260 20)">
+    <path id="button" fill="#dddddd" d="M 8 0 H 92 Q 100 0 100 8 V 92 Q 100 100 92 100 H 8 Q 0 100 0 92 V 8 Q 0 0 8 0 Z"/>
+  </g>
+</svg>
