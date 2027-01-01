@@ -13,7 +13,8 @@ use maph::gauss::{Elem, Root};
 use maph::number::tower::{coefficient_of, exponent_of, interleave};
 use maph::pipeline::link::Links;
 use maph::search::pivot::hilbert_index;
-use maph::search::qft::{coset as coset_sum, squared_modulus, transform};
+use maph::search::qft::{coset as coset_sum, sign as qft_sign, squared_modulus, transform};
+use maph::search::ternary::Trit;
 use maph::structure::chart::{Chart, SQUARE_DIRECTIONS};
 use maph::structure::triangular::{self, NEIGHBOURS, Triangular};
 use std::f64::consts::PI;
@@ -1838,4 +1839,53 @@ fn the_kernel_runs_shors_readout_for_fifteen_and_twenty_one() {
         None,
         "k = 16 = M/2 is the unlucky one"
     );
+}
+
+/// The exact sampler decides with trits, not floats. For M = 32, r = 6 the
+/// prefix sums of `|F(k)|²` live exactly in the ring, and `qft::sign` compares
+/// them against a rational draw `a/64` — no float in the decision. The
+/// histogram the trit-driven walk produces is the exact integer table the
+/// distribution predicts (12 draws at each aligned frequency 0 and 16, 7 at
+/// each peak, 1 at the shoulders, 0 at the exact-zero magnitudes), and the
+/// ranking of the weights is exact too.
+#[test]
+fn the_exact_sampler_decides_with_trits() {
+    const M: usize = 32;
+    const R: usize = 6;
+    let total = (M as i64) * 6; // Parseval: M·J = 192
+    let mut prefix = vec![Elem::<Root<M>>::zero(); M + 1];
+    let mut run = Elem::<Root<M>>::zero();
+    for k in 0..M {
+        run = run.add(&sq::<M>(k, R));
+        prefix[k + 1] = run;
+    }
+    assert_eq!(prefix[M].as_rational(), Some(total));
+    let samples = 64i64;
+    let mut hist = vec![0u32; M];
+    for a in 0..samples {
+        let target = Elem::<Root<M>>::root(0).scale(-(a * total));
+        let mut k = 0;
+        while k < M {
+            let diff = prefix[k + 1].scale(samples).add(&target);
+            if qft_sign::<M>(&diff) == Trit::Pos {
+                break;
+            }
+            k += 1;
+        }
+        hist[k] += 1;
+    }
+    let want = [
+        12, 1, 0, 0, 1, 7, 1, 0, 0, 1, 1, 7, 1, 0, 0, 0, 12, 1, 0, 0, 1, 7, 1, 0, 0, 1, 1, 7, 1, 0,
+        0, 0,
+    ];
+    assert!(
+        hist == want,
+        "the exact trit-driven histogram, got {hist:?}"
+    );
+    // the ranking is exact: the aligned frequency 16 outweighs the shoulder 6
+    let diff = sq::<M>(16, R).add(&sq::<M>(6, R).neg());
+    assert_eq!(qft_sign::<M>(&diff), Trit::Pos);
+    // and the zero weights are exactly Trit::Zero
+    assert_eq!(qft_sign::<M>(&sq::<M>(8, R)), Trit::Zero);
+    assert_eq!(qft_sign::<M>(&sq::<M>(24, R)), Trit::Zero);
 }

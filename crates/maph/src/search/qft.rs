@@ -12,6 +12,9 @@
 //! over any [`crate::number::ring::Ring`]; this one is the cyclotomic
 //! instance, where the closed forms and the magnitudes are exact.
 
+use crate::number::frac::Frac;
+use crate::number::poly;
+use crate::search::ternary::Trit;
 use crate::structure::gauss::{Elem, Root};
 
 /// The Fourier kernel entry `F[x][y] = ζ_M^{x·y}`.
@@ -148,3 +151,129 @@ const _: () = assert!(root_powers_are_orthogonal::<8>());
 const _: () = assert!(root_powers_are_orthogonal::<16>());
 const _: () = assert!(kernel_carries_one_flux_quantum::<8>());
 const _: () = assert!(kernel_carries_one_flux_quantum::<16>());
+
+/// `2cos(kθ) = C_k(2cos θ)` in the variable `v = 2cos θ`: `C_0 = 2`, `C_1 = v`,
+/// `C_{k+1} = v·C_k − C_{k−1}`.
+fn chebyshev_c(k: usize) -> Vec<Frac> {
+    let mut prev: Vec<Frac> = vec![Frac::new(2, 1)];
+    if k == 0 {
+        return prev;
+    }
+    let mut cur: Vec<Frac> = vec![Frac::zero(), Frac::one()];
+    let v: Vec<Frac> = vec![Frac::zero(), Frac::one()];
+    for _ in 2..=k {
+        let next = poly::sub(&poly::mul(&v, &cur), &prev);
+        prev = cur;
+        cur = next;
+    }
+    cur
+}
+
+/// The minimal polynomial `Ψ_M` of `v = 2cos(2π/M)`: `Ψ_4(v) = v` and
+/// `Ψ_{2M}(v) = Ψ_M(v² − 2)` — all its roots are real and distinct, and the
+/// largest of them is `v`.
+fn psi<const M: usize>() -> Vec<Frac> {
+    let steps = (M.trailing_zeros() as usize).saturating_sub(2);
+    let mut p = vec![Frac::zero(), Frac::one()]; // v
+    let x2 = vec![Frac::new(-2, 1), Frac::zero(), Frac::one()]; // v² − 2
+    for _ in 0..steps {
+        let mut res: Vec<Frac> = vec![Frac::zero()];
+        for coeff in p.iter().rev() {
+            res = poly::mul(&res, &x2);
+            res = poly::add(&res, &[*coeff]);
+        }
+        p = res;
+    }
+    p
+}
+
+/// A rational exactly between two rationals.
+fn mid(lo: Frac, hi: Frac) -> Frac {
+    Frac::new(
+        lo.numerator() * hi.denominator() + hi.numerator() * lo.denominator(),
+        2 * lo.denominator() * hi.denominator(),
+    )
+}
+
+/// The exact sign of a **real** element of `Z[ζ_M]` (`M` a power of two,
+/// `M ≥ 4`) as a [`Trit`] — no floats anywhere.
+///
+/// `z = Σ c_k cos(2πk/M) = R(v)/2` where `R ∈ Z[v]` (`v = 2cos(2π/M)`), and
+/// `v` is the largest root of `Ψ_M`. `sign(z)` is `Trit::Zero` iff `Ψ_M`
+/// divides `R`; otherwise `R` is reduced mod `Ψ_M`, Sturm counts of
+/// [`crate::poly`] isolate the largest root of `Ψ_M` inside a rational
+/// interval that carries no root of the remainder, and the remainder's sign
+/// there (one exact rational evaluation) is the sign of `z`.
+pub fn sign<const M: usize>(z: &Elem<Root<M>>) -> Trit {
+    assert!(
+        z.conjugate().same(z),
+        "sign: the element must be real (fixed by conjugation)"
+    );
+    if M <= 4 {
+        let c = z.coefficient(0);
+        return Trit::from_sign(c.signum() as i32);
+    }
+    // R(v) = 2z = Σ c_k C_k(v)
+    let mut r: Vec<Frac> = vec![Frac::zero()];
+    for k in 0..M / 2 {
+        let c = z.coefficient(k);
+        if c == 0 {
+            continue;
+        }
+        let ck = chebyshev_c(k);
+        let term: Vec<Frac> = ck.iter().map(|q| q.mul(&Frac::new(c as i128, 1))).collect();
+        r = poly::add(&r, &term);
+    }
+    let psi = psi::<M>();
+    let rem = match poly::div_rem(&r, &psi) {
+        Some((_, rem)) => rem,
+        None => return Trit::Zero,
+    };
+    if poly::is_zero(&rem) {
+        return Trit::Zero;
+    }
+    // The largest root of Ψ_M is in (1, 2). Bisect keeping it inside; at each
+    // step evaluate the remainder over the interval in exact rational interval
+    // arithmetic. Once the interval image excludes zero, its sign is the sign
+    // of rem(v) = sign(z). (Sturm counting is only needed on Ψ_M itself.)
+    let (mut lo, mut hi) = (Frac::new(1, 1), Frac::new(2, 1));
+    let sturm = poly::sturm_sequence(&psi);
+    let at_infinity = poly::sign_variations_at_infinity(&sturm);
+    loop {
+        let (rl, rh) = poly_interval(&rem, lo, hi);
+        if rl > Frac::zero() {
+            return Trit::Pos;
+        }
+        if rh < Frac::zero() {
+            return Trit::Neg;
+        }
+        let m = mid(lo, hi);
+        if poly::sign_variations_at(&sturm, m) > at_infinity {
+            lo = m; // the largest root of Ψ_M is above m
+        } else {
+            hi = m;
+        }
+    }
+}
+
+/// Exact rational interval image of a polynomial over `[lo, hi]` (Horner's
+/// rule in interval arithmetic).
+fn poly_interval(coeffs: &[Frac], lo: Frac, hi: Frac) -> (Frac, Frac) {
+    let (mut rl, mut rh) = (Frac::zero(), Frac::zero());
+    for c in coeffs.iter().rev() {
+        let p = [rl.mul(&lo), rl.mul(&hi), rh.mul(&lo), rh.mul(&hi)];
+        let mut nl = p[0];
+        let mut nh = p[0];
+        for q in p.iter().skip(1) {
+            if *q < nl {
+                nl = *q;
+            }
+            if *q > nh {
+                nh = *q;
+            }
+        }
+        rl = nl.add(c);
+        rh = nh.add(c);
+    }
+    (rl, rh)
+}
