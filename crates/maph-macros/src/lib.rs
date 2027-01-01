@@ -6,6 +6,7 @@ use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
 mod ast;
 mod cuda;
+mod cyclotomic;
 mod formula;
 mod glsl;
 mod math;
@@ -45,6 +46,14 @@ pub fn wgsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn cuda(arguments: TokenStream, item: TokenStream) -> TokenStream {
     cuda::expand(arguments, item)
+}
+
+/// Generate a ring operation on `Z[ζ_N]` (a `V4` power-basis word) from `Φ_N`:
+/// `#[cyclotomic(8)]` on a `phase` or `conjugate` signature fills the body and
+/// applies the four shader attributes to the generated literal.
+#[proc_macro_attribute]
+pub fn cyclotomic(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    cyclotomic::expand(arguments, item)
 }
 
 /// The Metal Shading Language rendering of a Rust function body.

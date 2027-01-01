@@ -436,9 +436,7 @@ pub(crate) fn field_row(
         if let syn::GenericParam::Const(constant) = parameter {
             let key = constant.ident.to_string();
             match consts.iter().find(|(name, _)| *name == key) {
-                Some((_, value)) => {
-                    bound.push(syn::LitInt::new(value, constant.ident.span()))
-                }
+                Some((_, value)) => bound.push(syn::LitInt::new(value, constant.ident.span())),
                 None => all_bound = false,
             }
         }

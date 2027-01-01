@@ -300,12 +300,83 @@ fn const_generic_parameters_are_cli_bindings() {
 }
 
 #[test]
-fn the_generated_cyclotomic_phase_emits() {
+fn the_generated_cyclotomic_bodies_equal_the_hand_bodies() {
+    // #[cyclotomic(N)] fills the body from Φ_N at expansion time, so the
+    // walker sees a literal: the rung-8 instances are byte-identical to the
+    // hand-written `zeta8_phase` / `zeta8_conjugate`, in MSL and CUDA.
     let text = metal_roots();
-    let at = text
-        .find("cyclotomic_phase")
-        .expect("cyclotomic_phase in the Metal module");
-    println!("{}", &text[at.saturating_sub(60)..text.len().min(at + 700)]);
+    for (hand, made) in [
+        (
+            "float4 zeta8_phase(float4 a)",
+            "float4 cyclotomic_phase_8(float4 a)",
+        ),
+        (
+            "float4 zeta8_conjugate(float4 a)",
+            "float4 cyclotomic_conjugate_8(float4 a)",
+        ),
+    ] {
+        let body_of = |sig: &str| {
+            let at = text.find(sig).unwrap_or_else(|| panic!("missing {sig}"));
+            let open = text[at..].find('{').unwrap() + at;
+            let close = text[open..].find("}\n").unwrap() + open + 2;
+            text[open..close].to_string()
+        };
+        assert_eq!(body_of(hand), body_of(made), "{made} must equal {hand}");
+    }
+    // the rung-12 body from Φ_12 = x⁴ − x² + 1: z⁴ = z² − 1
+    assert!(
+        text.contains("float4 cyclotomic_phase_12(float4 a) {\n    return float4((-a.w), a.x, (a.y + a.w), a.z);\n}"),
+        "rung 12 phase body"
+    );
+    assert!(
+        text.contains("float4 cyclotomic_conjugate_12(float4 a) {\n    return float4((a.x + a.z), a.y, (-a.z), ((-a.y) - a.w));\n}"),
+        "rung 12 conjugate body"
+    );
     let cuda = maph::gl::cuda_roots();
-    assert!(cuda.contains("cyclotomic_phase"), "cuda miss");
+    assert!(
+        cuda.contains("cyclotomic_phase_8"),
+        "cuda: the generated rung is missing"
+    );
+    assert!(
+        cuda.contains("cyclotomic_conjugate_12"),
+        "cuda: the rung-12 conjugate is missing"
+    );
+    // numeric check: the generated maps act as advertised at ζ = e^{2πi/N}
+    type C = (f64, f64);
+    let cmul = |z: C, w: C| (z.0 * w.0 - z.1 * w.1, z.0 * w.1 + z.1 * w.0);
+    let cadd = |z: C, w: C| (z.0 + w.0, z.1 + w.1);
+    let eval = |a: [f64; 4], z: C| -> C {
+        let mut acc = (0.0, 0.0);
+        let mut p = (1.0, 0.0);
+        for v in a {
+            acc = cadd(acc, (v * p.0, v * p.1));
+            p = cmul(p, z);
+        }
+        acc
+    };
+    let a = [0.3, 0.5, -0.7, 0.11];
+    for n in [8usize, 12] {
+        let theta = 2.0 * std::f64::consts::PI / n as f64;
+        let z = (theta.cos(), theta.sin());
+        let (phase, conjugate) = if n == 8 {
+            ([-a[3], a[0], a[1], a[2]], [a[0], -a[3], -a[2], -a[1]])
+        } else {
+            (
+                [-a[3], a[0], a[1] + a[3], a[2]],
+                [a[0] + a[2], a[1], -a[2], -a[1] - a[3]],
+            )
+        };
+        let want = cmul(z, eval(a, z));
+        let got = eval(phase, z);
+        assert!(
+            (got.0 - want.0).abs() < 1e-12 && (got.1 - want.1).abs() < 1e-12,
+            "N={n}: generated phase body != x·ζ"
+        );
+        let want = eval(a, (z.0, -z.1));
+        let got = eval(conjugate, z);
+        assert!(
+            (got.0 - want.0).abs() < 1e-12 && (got.1 - want.1).abs() < 1e-12,
+            "N={n}: generated conjugate body != ζ → ζ⁻¹"
+        );
+    }
 }
