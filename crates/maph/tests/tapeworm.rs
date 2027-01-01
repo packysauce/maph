@@ -1597,3 +1597,23 @@ fn the_winding_is_the_lift_of_a_u1_holonomy() {
         }
     }
 }
+
+/// The interleave is the matrix read as a base-4 word: `interleave(x, y)` has
+/// digit `(x_k, y_k)` at place `4^k` (row = x in the even bits, column = y in
+/// the odd bits). Swapping the two pointer fields — transposing the matrix —
+/// is therefore just a one-bit shift with an alternating mask: the transpose
+/// is the shift, the log is the pointer.
+#[test]
+fn the_matrix_transpose_is_a_one_bit_shift_of_the_interleaved_word() {
+    for x in 0u32..256 {
+        for y in 0u32..256 {
+            let w = interleave(x, y);
+            let swapped = ((w & 0xAAAA_AAAA_AAAA_AAAA) >> 1) | ((w & 0x5555_5555_5555_5555) << 1);
+            assert_eq!(
+                swapped,
+                interleave(y, x),
+                "x={x} y={y}: transpose must be the swap"
+            );
+        }
+    }
+}
