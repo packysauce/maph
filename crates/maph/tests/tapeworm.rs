@@ -1420,3 +1420,40 @@ fn the_winding_number_is_the_log_base_of_the_ladder() {
         }
     }
 }
+
+/// Linear systems over big structs: the Fourier matrix `F[x][y] = ζ_M^{xy}` is
+/// a matrix whose entries are ring elements — the struct is `Elem<Root<M>>`,
+/// 512 i64 coefficients wide, so every scalar is a "big ol struct". Its
+/// inverse is `F̄/M`: `F·F̄ = M·I` exactly in Z[ζ_M] (Σ_t ζ^{t(x−y)} = M if
+/// x ≡ y, else 0). So the linear solve over the struct ring is just the
+/// conjugate transform and one division by M — the same 2-power denominator
+/// the √2 story is made of — and the rows are the coset sums already measured.
+#[test]
+fn the_fourier_matrix_is_invertible_over_the_struct_ring() {
+    fn check<const M: usize>() {
+        for x in 0..M {
+            for y in 0..M {
+                let mut acc = Elem::<Root<M>>::zero();
+                for t in 0..M {
+                    let f_xt = Elem::<Root<M>>::root((x * t) % M);
+                    let f_ty = Elem::<Root<M>>::root((t * y) % M).conjugate();
+                    acc = acc.add(&f_xt.multiply(&f_ty));
+                }
+                if x == y {
+                    assert_eq!(
+                        acc.as_rational(),
+                        Some(M as i64),
+                        "F·F̄ on the diagonal is M"
+                    );
+                } else {
+                    assert!(
+                        acc == Elem::<Root<M>>::zero(),
+                        "off-diagonal F·F̄ is exactly the zero struct (the cancellation)"
+                    );
+                }
+            }
+        }
+    }
+    check::<8>();
+    check::<16>();
+}
